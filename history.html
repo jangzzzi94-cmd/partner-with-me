@@ -1557,7 +1557,7 @@ document.getElementById("dlBtn").addEventListener("click", async ()=>{
       const path = uid + "/" + custId + "/hist_result_" + uuid() + ".xlsx";
       const up = await supabaseClient.storage.from(BUCKET).upload(path, blob, { contentType:XLSX_TYPE, upsert:false });
       if(up.error) throw up.error;
-      items.push({ key:"result", label: custName + "님 병력정리", path, type:XLSX_TYPE, size: blob.size, name: r.baseName + " 병력정리.xlsx", saved_at: new Date().toISOString() });
+      items.push({ key:"result", label: custName + "님 병력정리", path, type:XLSX_TYPE, size: blob.size, name: custName + "님 병력정리.xlsx", saved_at: new Date().toISOString() });
     }catch(e){ warn += (warn ? " / " : "") + "병력정리 엑셀: " + (e && e.message ? e.message : e); }
     if(!items.length) return { items: (oldFiles || []), warn }; // 하나도 못 올렸으면 기존 파일을 그대로 둔다
     const oldPaths = (oldFiles || []).map(x => x && x.path).filter(Boolean);

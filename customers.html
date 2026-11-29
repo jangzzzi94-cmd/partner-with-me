@@ -1514,7 +1514,11 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     setHfFold(true);
     $('hfFold').querySelector('.dot').style.display = items.length ? 'inline-block' : 'none';
     $('hfNone').style.display = items.length ? 'none' : 'block';
-    items.forEach(function(it){ renderPdfRow(list, it, it.label); });
+    items.forEach(function(it){
+      // 병력정리 결과 엑셀은 "□□□님 병력정리.xlsx"로 내려받게(예전에 원본 파일 이름으로 저장된 것도)
+      var f = (it.key === 'result' && it.label) ? Object.assign({}, it, { name: it.label + '.xlsx' }) : it;
+      renderPdfRow(list, f, it.label);
+    });
   }
   function setCovZoom(full){
     covFull = !!full;
