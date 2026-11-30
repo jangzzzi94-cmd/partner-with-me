@@ -251,7 +251,7 @@
       <div class="sch-legend" id="legendRow"></div>
       <div class="sch-scroll" id="calScroll"><div class="sch-inner">
         <div class="sch-weekdays">
-          <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span><span class="sun">일</span>
+          <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
         </div>
         <div class="sch-grid" id="calGrid"></div>
       </div></div>
@@ -500,7 +500,7 @@ async function loadCalendars(){
 
 function gridDates(){
   const first = new Date(ViewYear, ViewMonth - 1, 1);
-  const lead = (first.getDay() + 6) % 7; // 월요일 시작
+  const lead = first.getDay(); // 일요일 시작 (일 월 화 수 목 금 토)
   const total = Math.ceil((lead + daysInMonth(ViewYear, ViewMonth)) / 7) * 7;
   const list = [];
   for(let i = 0; i < total; i++) list.push(new Date(ViewYear, ViewMonth - 1, 1 - lead + i));
@@ -1617,6 +1617,35 @@ function wireUi(){
   document.getElementById('logoutLink').addEventListener('click', async function(e){ e.preventDefault(); await logout(); });
 }
 
+/* 휴대폰: 달력을 좌우로 밀어 보다가 끝(오른쪽 끝/왼쪽 끝)에서 한 번 더 밀면 다음 달/이전 달로 넘어간다.
+   다음 달로 가면 그 달의 처음(왼쪽 끝)부터, 이전 달로 가면 그 달의 끝(오른쪽 끝)부터 보인다. */
+function wireMonthSwipe(){
+  const sc = document.getElementById('calScroll');
+  if(!sc) return;
+  let sx = 0, sy = 0, atL = false, atR = false, on = false, busy = false;
+  sc.addEventListener('touchstart', function(e){
+    if(e.touches.length !== 1) { on = false; return; }
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = true;
+    const max = sc.scrollWidth - sc.clientWidth;
+    atL = sc.scrollLeft <= 2; atR = sc.scrollLeft >= max - 2;
+  }, { passive: true });
+  sc.addEventListener('touchend', async function(e){
+    if(!on || busy) return; on = false;
+    const t = e.changedTouches[0]; const dx = t.clientX - sx, dy = t.clientY - sy;
+    if(Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;   // 짧게 밀었거나 위아래로 민 건 무시
+    const max = sc.scrollWidth - sc.clientWidth;
+    let delta = 0;
+    if(dx < 0 && atR && sc.scrollLeft >= max - 2) delta = 1;    // 오른쪽 끝에서 더 밀기 → 다음 달
+    else if(dx > 0 && atL && sc.scrollLeft <= 2) delta = -1;    // 왼쪽 끝에서 더 밀기 → 이전 달
+    if(!delta) return;
+    busy = true;
+    try{
+      await changeMonth(delta);
+      sc.scrollLeft = delta > 0 ? 0 : sc.scrollWidth;
+    } finally { busy = false; }
+  }, { passive: true });
+}
+
 async function changeMonth(delta){
   ViewMonth += delta;
   if(ViewMonth < 1){ ViewMonth = 12; ViewYear--; }
@@ -1645,6 +1674,7 @@ async function changeMonth(delta){
   await Promise.all([loadHolidays(), loadCategories(), loadCalendars()]);
   document.getElementById('schBody').style.display = 'block';
   wireUi();
+  wireMonthSwipe();
   await refreshMonth();
   scrollToToday();
 })();

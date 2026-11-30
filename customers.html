@@ -1433,6 +1433,17 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     var a = document.createElement('a'); a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
   }
+  // 저장된 파일을 원하는 한글 이름으로 내려받는다.
+  // (저장소 주소로 바로 받으면 브라우저가 이름을 무시하고 "1111-..._hist_result_xxxx.xlsx" 같은 긴 영어 이름으로 저장해서,
+  //  파일을 받아 온 뒤 이 페이지에서 이름을 붙여 저장한다)
+  function cleanFileName(n){ return String(n || '파일').replace(/[\\/:*?"<>|]/g, '_').trim(); }
+  function extOf(pf){ var m = /\.([A-Za-z0-9]{1,6})$/.exec(pf.name || '') || /\.([A-Za-z0-9]{1,6})$/.exec(pf.path || ''); return m ? '.' + m[1].toLowerCase() : ''; }
+  async function downloadStored(pf, fname){
+    var u = await fileSignedUrl(pf, null);
+    var r = await fetch(u);
+    if(!r.ok) throw new Error('파일을 받지 못했어요 (' + r.status + ')');
+    saveBlobAs(await r.blob(), cleanFileName(fname));
+  }
   function renderPdfRow(container, pf, boldText, opts){
     var excel = isExcelFile(pf);
     var pname = pf.name || (excel ? '파일.xlsx' : '파일.pdf');
@@ -1450,11 +1461,14 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     var saveB = h('button', { type: 'button', class: 'cu-btn sm', text: excel ? '💾 엑셀 저장' : '💾 PDF 저장', onclick: async function(){
       saveB.disabled = true; var old = saveB.textContent;
       try{
+        // 내려받는 파일 이름: "홍길동님 기본.pdf", "홍길동님 병력정리.xlsx", "홍길동님 보장분석표.xlsx" 처럼
+        var fname = (opts && opts.fileName) || ((boldText || pname.replace(/\.[A-Za-z0-9]{1,6}$/, '')) + extOf(pf));
         if(opts && opts.buildBlob){
           saveB.textContent = '만드는 중…';
-          saveBlobAs(await opts.buildBlob(), pname.replace(/[\\/:*?"<>|]/g, '_'));
+          saveBlobAs(await opts.buildBlob(), cleanFileName(fname));
         } else {
-          var u = await fileSignedUrl(pf, pname); var a = document.createElement('a'); a.href = u; a.download = pname; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+          saveB.textContent = '받는 중…';
+          await downloadStored(pf, fname);
         }
       }
       catch(e){ showToast('저장하지 못했어요: ' + errText(e)); }
@@ -1515,7 +1529,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     });
     xlsxs.forEach(function(pf){
       var nm = covName;
-      renderPdfRow(pbox, pf, pf.dispLabel, { buildBlob: function(){ return buildCoverageXlsx(pf, nm); } });
+      renderPdfRow(pbox, pf, pf.dispLabel, { fileName: (nm || '고객') + '님 보장분석표.xlsx', buildBlob: function(){ return buildCoverageXlsx(pf, nm); } });
       pbox.style.display = 'block';
     });
     if(!items.length) return;
@@ -1545,10 +1559,11 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     setHfFold(true);
     $('hfFold').querySelector('.dot').style.display = items.length ? 'inline-block' : 'none';
     $('hfNone').style.display = items.length ? 'none' : 'block';
+    var cn = dispName(c) || '고객';
     items.forEach(function(it){
       // 병력정리 결과 엑셀은 "□□□님 병력정리.xlsx"로 내려받게(예전에 원본 파일 이름으로 저장된 것도)
-      var f = (it.key === 'result' && it.label) ? Object.assign({}, it, { name: it.label + '.xlsx' }) : it;
-      renderPdfRow(list, f, it.label);
+      var f = (it.key === 'result') ? Object.assign({}, it, { name: cn + '님 병력정리.xlsx' }) : it;
+      renderPdfRow(list, f, it.label, it.key === 'result' ? { fileName: cn + '님 병력정리.xlsx' } : null);
     });
   }
   function setCovZoom(full){
@@ -1579,10 +1594,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     var fname = (covName + '_' + (it.label || '보장분석표')).replace(/[\\/:*?"<>|]/g, '_') + '.' + ext;
     var btn = $('cvLbSave'); btn.disabled = true;
     try{
-      var res = await sb.storage.from(BUCKET).createSignedUrl(it.path, 120, { download: fname });
-      if(res.error || !res.data || !res.data.signedUrl) throw (res.error || new Error('주소를 만들지 못했어요'));
-      var a = document.createElement('a'); a.href = res.data.signedUrl; a.download = fname; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); a.remove();
+      await downloadStored(it, fname);
     }catch(e){
       showToast('저장하지 못했어요: ' + errText(e));
     }finally{ btn.disabled = false; }
