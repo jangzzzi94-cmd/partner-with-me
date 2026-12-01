@@ -2670,7 +2670,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     var seen = {}, total = 0, shown = 0;
     function mk(c, ci, depth){
       if(seen[c.id]) return null; seen[c.id] = 1;
-      var n = { id: c.id, label: dispName(c) || '(이름 없음)', ci: ci, depth: depth, ok: isContracted(c), ch: [] };
+      var n = { id: c.id, label: dispName(c) || '(이름 없음)', ci: ci, depth: depth, ok: ('__ok' in c) ? c.__ok : isContracted(c), ch: [] };
       (kids[c.id] || []).slice().sort(byKo).forEach(function(k){ var m = mk(k, ci, depth + 1); if(m) n.ch.push(m); });
       return n;
     }
@@ -2832,7 +2832,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
       try{
         var r0 = await sb.rpc('lineage_customers', { p_uid: target.uid });
         if(r0.error) throw r0.error;
-        src = (r0.data || []).map(function(r){ return { id: r.c_id, name: r.c_name || '', referrer_id: r.c_referrer_id, referrer_text: r.c_referrer_text || '', props: r.c_contracted ? { __contracted: true } : {}, created_at: r.c_created_at, personal_text: '' }; });
+        src = (r0.data || []).map(function(r){ return { id: r.c_id, name: r.c_name || '', referrer_id: r.c_referrer_id, referrer_text: r.c_referrer_text || '', props: {}, __ok: !!r.c_contracted, created_at: r.c_created_at, personal_text: '' }; });
       }catch(e){ console.error(e); em.textContent = '불러오지 못했어요: ' + errText(e); return; }
     } else me = await lnMyName();
     var data = lnBuild(mode, src);
