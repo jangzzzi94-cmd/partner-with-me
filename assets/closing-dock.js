@@ -65,6 +65,9 @@
     '@media print{#wpDock{display:none !important;}}'
   ].join('\n');
 
+  // supabase-client.js의 supabaseClient는 const라 window에 붙지 않는다 → 이름으로 직접 찾는다
+  function getSb(){ try{ if(typeof supabaseClient !== 'undefined') return supabaseClient; }catch(e){} return window.supabaseClient || null; }
+
   var st = { uid: null, today: null, S: DEF, day: {}, items: [], prof: null, loaded: false, busy: false };
   var root = null;
 
@@ -73,7 +76,7 @@
   function isDone(){ var w = windowOf(), s = (st.day && st.day.closingSavedAt) || 0; return s >= w.from && s <= w.to; }
 
   async function load(){
-    var sb = window.supabaseClient; if(!sb) return false;
+    var sb = getSb(); if(!sb) return false;
     var ses = (await sb.auth.getSession()).data.session;
     if(!ses) return false;
     st.uid = ses.user.id;
@@ -140,7 +143,7 @@
 
   /* 팀벌금의 saveClosing과 같은 방식: 서버의 최신 기록에 합쳐서 저장하고, 인정 시간 안이면 저장 시각을 찍는다 */
   async function save(showMsg){
-    var sb = window.supabaseClient;
+    var sb = getSb();
     var id = st.uid + '__' + st.today, now = Date.now(), w = windowOf(), inWin = now >= w.from && now <= w.to;
     var patch = { uid: st.uid, date: st.today, closingItems: st.items.map(function(x){ return { t: x.t, done: !!x.done }; }), updatedAt: now };
     if(inWin) patch.closingSavedAt = now;
