@@ -132,7 +132,10 @@
   .nn-scope{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;}
   .nn-scope button{border:none;background:#fff;padding:6px 13px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;}
   .nn-scope button.on{background:var(--navy-900);color:#fff;}
-  .nn-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .nn-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+  .nn-all{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--navy-800);cursor:pointer;font-family:inherit;}
+  .nn-all:hover{border-color:var(--navy-600);}
+  .nn-all:disabled{opacity:.4;cursor:default;}
   .nn-chips label{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer;user-select:none;}
   .nn-chips input{margin:0;}
   .nn-msg{font-size:12.5px;color:var(--muted);margin:2px 0 6px;line-height:1.6;}
@@ -3274,6 +3277,13 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     catch(e){ console.error(e); msgEl.textContent = '팀원 계약을 불러오지 못했어요: ' + errText(e) + ' (contracts_team_migration.sql을 먼저 실행해야 해요)'; return; }
     var cnt = {}; rows.forEach(function(r){ cnt[r.st] = (cnt[r.st] || 0) + 1; });
     chips.innerHTML = '';
+    // 상태 체크 한 번에: 전체 선택 / 전체 해제
+    var sts = Object.keys(cnt);
+    if(sts.length > 1){
+      var allOn = sts.every(function(st){ return !nnOff[st]; }), allOff = sts.every(function(st){ return nnOff[st]; });
+      chips.appendChild(h('button', { type: 'button', class: 'nn-all', text: '전체 선택', disabled: allOn ? 'disabled' : null, onclick: function(){ sts.forEach(function(st){ delete nnOff[st]; }); nnRender(); } }));
+      chips.appendChild(h('button', { type: 'button', class: 'nn-all', text: '전체 해제', disabled: allOff ? 'disabled' : null, onclick: function(){ sts.forEach(function(st){ nnOff[st] = true; }); nnRender(); } }));
+    }
     Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; }).forEach(function(st){
       var cb = h('input', { type: 'checkbox' }); cb.checked = !nnOff[st];
       cb.addEventListener('change', function(){ nnOff[st] = !cb.checked; nnRender(); });
@@ -3284,7 +3294,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     var team = nnScope === 'team';
     list.classList.toggle('team', team);
     var noLp = rows.filter(function(r){ return !r.x.lp; }).length;
-    msgEl.textContent = rows.length ? (rows.length + '건' + (noLp ? ' · 최종납입일이 없는 ' + noLp + '건은 맨 아래에 있어요 (계약리스트 엑셀을 다시 올리면 채워져요)' : '')) : '정상 외 계약이 없어요.';
+    msgEl.textContent = rows.length ? (rows.length + '건' + (noLp ? ' · 최종납입일이 없는 ' + noLp + '건은 맨 아래에 있어요 (계약리스트 엑셀을 다시 올리면 채워져요)' : '')) : (Object.keys(cnt).length ? '선택한 상태가 없어요. 위에서 보고 싶은 상태를 체크해 주세요.' : '정상 외 계약이 없어요.');
     if(!rows.length) return;
     var hd = h('div', { class: 'nn-row hd' });
     ['최종납입일', '상태', '피보험자', '보험사', '상품명', '보험료', '계약일', team ? '담당자' : ''].forEach(function(t){ hd.appendChild(h('div', { text: t })); });
