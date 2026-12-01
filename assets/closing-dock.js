@@ -47,12 +47,20 @@
     '#wpDock .ban{font-size:12.5px;line-height:1.6;border-radius:10px;padding:9px 11px;margin-bottom:12px;background:#eef4ff;color:#1e3a8a;}',
     '#wpDock .ban.s{background:#ecfdf5;color:#166534;}',
     '#wpDock .ban.w{background:#fff7ed;color:#9a3412;}',
-    '#wpDock .ck{display:flex;align-items:flex-start;gap:10px;padding:9px 4px;border-bottom:1px solid #f0f2f6;font-size:14px;line-height:1.45;color:#1b2a3d;cursor:pointer;user-select:none;}',
+    '#wpDock .ck{display:flex;align-items:flex-start;gap:10px;padding:7px 4px;border-bottom:1px solid #f0f2f6;font-size:14px;line-height:1.45;color:#1b2a3d;}',
     '#wpDock .ck:hover{background:#f8fafc;}',
-    '#wpDock .ck .bx{width:20px;height:20px;border-radius:6px;border:2px solid #b7c2d1;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;flex:none;margin-top:1px;}',
+    '#wpDock .ck .bx{width:20px;height:20px;border-radius:6px;border:2px solid #b7c2d1;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;flex:none;margin-top:2px;cursor:pointer;}',
+    '#wpDock .ck .t{flex:1;min-width:0;padding:1px 4px;border-radius:5px;outline:none;word-break:break-all;cursor:text;}',
+    '#wpDock .ck .t:focus{background:#fff;box-shadow:0 0 0 2px #2b6fd6;text-decoration:none !important;color:#1b2a3d !important;}',
+    '#wpDock .ck .t:empty::before{content:"할 일을 입력하세요";color:#94a3b8;}',
+    '#wpDock .ck .del{flex:none;border:none;background:none;color:#b0b8c5;font-size:13px;cursor:pointer;padding:3px 4px;border-radius:5px;line-height:1;}',
+    '#wpDock .ck .del:hover{color:#dc2626;background:#fee2e2;}',
+    '#wpDock .addrow{display:flex;align-items:center;justify-content:space-between;margin:10px 2px 12px;}',
+    '#wpDock .add{border:1px dashed #b7c2d1;background:#fff;color:#334155;border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;}',
+    '#wpDock .add:hover{border-color:#2b6fd6;color:#2b6fd6;}',
     '#wpDock .ck.done .bx{background:#2b6fd6;border-color:#2b6fd6;}',
     '#wpDock .ck.done .t{color:#8a94a6;text-decoration:line-through;}',
-    '#wpDock .cnt{font-size:12px;color:#8a94a6;text-align:right;margin:8px 2px 12px;}',
+    '#wpDock .cnt{font-size:12px;color:#8a94a6;}',
     '#wpDock .save{width:100%;padding:12px;border:none;border-radius:10px;background:var(--wpd-navy);color:#fff;font-weight:800;font-size:14.5px;cursor:pointer;font-family:inherit;}',
     '#wpDock .save:disabled{background:#a9b6c6;cursor:default;}',
     '#wpDock .msg{font-size:12.5px;text-align:center;margin-top:8px;min-height:18px;color:#64748b;}',
@@ -117,6 +125,9 @@
     bdg.textContent = exempt ? '면제' : done ? '완료' : '미완료';
     root.querySelector('#wpdDate').textContent = '📋 일마감 · ' + fmtToday();
     var body = root.querySelector('.wpd-bd');
+    // 항목 글자를 고치는 중이면 다시 그리지 않는다(입력 중인 글자가 날아가지 않게) - 다 고친 뒤에 그림
+    if(isEditing()){ st.pendingDraw = true; return; }
+    st.pendingDraw = false;
     var S = st.S;
     if(exempt){
       body.innerHTML = '<div class="ban s">오늘은 개직(휴가)이라 일마감이 면제예요.</div>';
@@ -127,22 +138,34 @@
       ? '<div class="ban s">✅ ' + tsHM(st.day.closingSavedAt) + ' 저장 완료 — 이후 수정은 자유롭게 하셔도 벌금과 무관해요.</div>'
       : inWin ? '<div class="ban">오늘 <b>' + esc(S.closingFrom) + ' ~ ' + esc(S.closingTo) + '</b> 사이에 <b>저장하기</b>를 한 번 누르면 인정돼요.</div>'
       : '<div class="ban w">인정 시간은 <b>' + esc(S.closingFrom) + ' ~ ' + esc(S.closingTo) + '</b> 이에요.' + (now < w.from ? ' 체크는 미리 해두셔도 돼요.' : ' 지금 저장해도 벌금은 면제되지 않아요.') + '</div>';
-    if(!st.items.length){
-      body.innerHTML = ban + '<div class="empty">아직 일마감 항목이 없어요.<br><a href="attendance.html">팀벌금 화면</a>에서 나만의 항목을 만들면<br>여기서 바로 체크할 수 있어요.</div>';
-      return;
-    }
     var n = st.items.filter(function(x){ return x.done; }).length;
     body.innerHTML = ban +
-      st.items.map(function(x, i){ return '<div class="ck' + (x.done ? ' done' : '') + '" data-i="' + i + '"><span class="bx">' + (x.done ? '✓' : '') + '</span><span class="t">' + (esc(x.t) || '<i style="color:#94a3b8">(빈 항목)</i>') + '</span></div>'; }).join('') +
-      '<div class="cnt">' + n + ' / ' + st.items.length + ' 완료</div>' +
-      '<button class="save" type="button" id="wpdSave"' + (st.busy ? ' disabled' : '') + '>저장하기</button>' +
+      st.items.map(function(x, i){
+        return '<div class="ck' + (x.done ? ' done' : '') + '"><span class="bx" data-tog="' + i + '" title="체크">' + (x.done ? '✓' : '') + '</span>' +
+          '<span class="t" contenteditable="true" spellcheck="false" data-tx="' + i + '">' + esc(x.t) + '</span>' +
+          '<button class="del" type="button" data-del="' + i + '" title="이 항목 삭제">✕</button></div>';
+      }).join('') +
+      (st.items.length ? '' : '<div class="empty">항목을 추가해 나만의 일마감 목록을 만들어보세요.<br>한 번 만들면 다음날에도 그대로 불러와요.</div>') +
+      '<div class="addrow"><button class="add" type="button" id="wpdAdd">＋ 항목 추가</button>' +
+        (st.items.length ? '<span class="cnt">' + n + ' / ' + st.items.length + ' 완료</span>' : '') + '</div>' +
+      (st.items.length ? '<button class="save" type="button" id="wpdSave">저장하기</button>' : '') +
       '<div class="msg" id="wpdMsg"></div>';
   }
 
+  // 글자를 고치던 중에 다른 버튼(체크·삭제·추가·저장)을 누르면, 고치던 글자부터 반영한다
+  function commitEdit(){
+    var a = document.activeElement;
+    if(!isEditing()) return;
+    var i = +a.getAttribute('data-tx'); if(st.items[i]) st.items[i].t = a.textContent.replace(/\s+/g, ' ').trim();
+    a.blur();
+  }
+  function isEditing(){ var a = document.activeElement; return !!(root && a && a.getAttribute && a.getAttribute('data-tx') != null && root.contains(a)); }
   function setMsg(t, k){ var m = root && root.querySelector('#wpdMsg'); if(m){ m.textContent = t || ''; m.className = 'msg' + (k ? ' ' + k : ''); } }
 
   /* 팀벌금의 saveClosing과 같은 방식: 서버의 최신 기록에 합쳐서 저장하고, 인정 시간 안이면 저장 시각을 찍는다 */
   async function save(showMsg){
+    // 저장 중에 또 바꾸면, 지금 저장이 끝난 뒤 최신 상태로 한 번 더 저장한다
+    if(st.busy){ st.again = true; if(showMsg) st.againMsg = true; return; }
     var sb = getSb();
     var id = st.uid + '__' + st.today, now = Date.now(), w = windowOf(), inWin = now >= w.from && now <= w.to;
     var patch = { uid: st.uid, date: st.today, closingItems: st.items.map(function(x){ return { t: x.t, done: !!x.done }; }), updatedAt: now };
@@ -165,9 +188,11 @@
       console.error(e); st.busy = false; draw();
       setMsg('저장하지 못했어요: ' + (e && e.message ? e.message : e), 'err');
     }
+    if(st.again){ var m = st.againMsg; st.again = false; st.againMsg = false; save(m); }
   }
 
   async function refresh(){
+    if(isEditing() || st.busy) return; // 고치는 중이거나 저장 중이면 서버 내용으로 덮어쓰지 않는다
     try{ if(await load()) draw(); }catch(e){ console.warn('일마감 도크:', e); }
   }
 
@@ -188,18 +213,49 @@
       if(open) refresh(); // 열 때마다 최신 상태로(다른 탭·휴대폰에서 체크했을 수 있음)
     });
     root.querySelector('.x').addEventListener('click', function(){ root.classList.remove('open'); });
-    document.addEventListener('keydown', function(e){ if(e.key === 'Escape') root.classList.remove('open'); });
-    root.querySelector('.wpd-bd').addEventListener('click', function(e){
-      if(st.busy) return;
-      if(e.target.closest('#wpdSave')){ save(true); return; }
-      var r = e.target.closest('[data-i]'); if(!r) return;
-      var it = st.items[+r.dataset.i]; if(!it) return;
-      it.done = !it.done; draw(); save(false); // 체크할 때마다 바로 저장(팀벌금과 같음)
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !isEditing()) root.classList.remove('open'); });
+    var bd = root.querySelector('.wpd-bd');
+    // 체크·추가·삭제·글자 수정 모두 바로 저장된다(팀벌금과 같음). 빈 항목도 지우지 않고 둔다 - 지우려면 ✕
+    bd.addEventListener('mousedown', function(e){ if(e.target.closest('[data-tog],[data-del],#wpdAdd,#wpdSave') && isEditing()) e.preventDefault(); });
+    bd.addEventListener('click', function(e){
+      if(e.target.closest('#wpdSave')){ commitEdit(); save(true); return; }
+      if(e.target.closest('#wpdAdd')){
+        commitEdit();
+        st.items.push({ t: '', done: false }); draw(); save(false);
+        var list = bd.querySelectorAll('[data-tx]'), last = list[list.length - 1];
+        if(last){ last.focus(); }
+        return;
+      }
+      var d = e.target.closest('[data-del]');
+      if(d){ commitEdit(); st.items.splice(+d.dataset.del, 1); draw(); save(false); return; }
+      var t = e.target.closest('[data-tog]');
+      if(t){ commitEdit(); var it = st.items[+t.dataset.tog]; if(!it) return; it.done = !it.done; draw(); save(false); }
+    });
+    // 글자 수정: 다른 곳을 누르거나 Enter를 치면 저장
+    bd.addEventListener('focusout', function(e){
+      var el = e.target; if(!el.getAttribute || el.getAttribute('data-tx') == null) return;
+      var i = +el.getAttribute('data-tx'), it = st.items[i];
+      setTimeout(function(){
+        if(it){ var v = el.textContent.replace(/\s+/g, ' ').trim(); if(v !== it.t){ it.t = v; save(false); } }
+        if(st.pendingDraw && !isEditing()) draw();
+      }, 0);
+    });
+    bd.addEventListener('keydown', function(e){
+      var el = e.target; if(!el.getAttribute || el.getAttribute('data-tx') == null) return;
+      if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); el.blur(); }
+      if(e.key === 'Escape'){ e.stopPropagation(); el.blur(); }
+    });
+    // 붙여넣기는 글자만(서식·줄바꿈 없이)
+    bd.addEventListener('paste', function(e){
+      var el = e.target; if(!el.getAttribute || el.getAttribute('data-tx') == null) return;
+      e.preventDefault();
+      var txt = ((e.clipboardData || window.clipboardData).getData('text') || '').replace(/\s+/g, ' ');
+      document.execCommand('insertText', false, txt);
     });
     // 다른 탭에 갔다 오면 최신 상태로
     document.addEventListener('visibilitychange', function(){ if(!document.hidden && st.loaded) refresh(); });
     // 날짜가 바뀌거나 인정 시간이 시작·끝나면 상태 표시가 바뀌도록 1분마다 다시 그림
-    setInterval(function(){ if(!st.loaded) return; if(dstr(new Date()) !== st.today) refresh(); else if(!st.busy) draw(); }, 60000);
+    setInterval(function(){ if(!st.loaded) return; if(dstr(new Date()) !== st.today) refresh(); else if(!st.busy && !isEditing()) draw(); }, 60000);
   }
 
   async function start(){
