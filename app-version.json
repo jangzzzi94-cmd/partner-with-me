@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "versionName": "1.13",
+  "versionCode": 15,
+  "versionName": "1.14",
   "apkUrl": "https://partner-with-me.vercel.app/app-release.apk",
-  "notes": "일정 이미지 저장 시 갤러리에 바로 저장"
+  "notes": "출근 사진 바로 촬영, 사진·청구서류 여러 장 한 번에 올리기"
 }
