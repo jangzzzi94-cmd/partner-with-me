@@ -16,7 +16,7 @@
 <style>
 :root{ --ink:#132a4c; --ink-soft:#5b6b7c; --paper:#f5f7fb; --panel:#fff; --line:#dfe5ec; --amber:#16305c; }
 *{box-sizing:border-box;}
-body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);margin:0;padding:24px;}
+body{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);margin:0;padding:0;}
 h1{font-size:20px;margin:0 0 4px;}
 h2{font-size:16px;margin:0 0 10px;}
 .sub{color:var(--ink-soft);font-size:13px;margin-bottom:20px;}
@@ -53,7 +53,7 @@ table.preview td.grouplabel{background:#eef2f8;font-weight:700;}
 table.preview td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.limit-warn-cell{background:#fdecea;outline:2px solid #e74c3c;outline-offset:-2px;cursor:help;}
-button.keep-btn.active-keep{background:#e8c547;color:#132a4c;border-color:#c9a227;}
+button.keep-btn.active-keep{background:#16a34a;color:#fff;border:1px solid #15803d;}
 table.grid{border-collapse:collapse;width:100%;font-size:12px;margin-top:10px;table-layout:fixed;}
 table.grid th,table.grid td{border:1px solid var(--line);padding:4px 6px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
 table.grid th{background:#eef2f8;}
@@ -297,6 +297,49 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
   .cv-actions button{min-height:50px;font-size:16px;}
   .cv-actions button:only-child{grid-column:1 / -1;}
 }
+
+/* ======================================================================
+   보장분석표(전)/(후) 넓게 보기
+   · 표 안쪽 스크롤 없이 페이지 전체를 위아래로 스크롤해서 본다
+   · 구분~계약자 줄은 아래로 내려도 위에 붙어 있다 (stick-top, 위치는 JS가 계산)
+   · 열을 계속 추가하면 페이지 자체가 오른쪽으로 넓어지고, 위쪽(메뉴·탭·파일 칸)은
+     오른쪽으로 밀어도 그대로 제자리에 있다 (sticky left:0, 폭 = 화면 폭)
+   · 표가 있는 아래쪽은 화면 끝까지 하얀 작업 화면
+   ====================================================================== */
+:root{--vw:100vw;--cov-pad:24px;}
+.cov-work{display:none;}
+html.cov-wide body{width:max-content;min-width:100%;}
+html.cov-wide .navbar, html.cov-wide .cov-top{position:sticky;left:0;width:var(--vw);}
+html.cov-wide .page-wrap{padding-bottom:0 !important;}
+html.cov-wide #sheet-before{margin-bottom:22px;}
+html.cov-wide .cov-work{display:block;width:max-content;min-width:var(--vw);min-height:70vh;background:#fff;border-top:1px solid var(--line);padding:18px var(--cov-pad) 140px;}
+.cov-work .work-pane{display:none;}
+.cov-work .work-pane.on{display:block;}
+.cov-work .card{border:none;border-radius:0;padding:0;margin:0;background:transparent;box-shadow:none;}
+.cov-work .work-head{position:sticky;left:var(--cov-pad);width:calc(var(--vw) - var(--cov-pad) * 2);}
+.cov-work .tablewrap{margin-top:12px;}
+.cov-work .tablewrap > table{margin-top:0;}
+/* 고정 칸이 겹칠 때 테두리가 사라지거나 틈으로 아래 글자가 비치지 않게 테두리 방식을 바꾼다 */
+.cov-work table.preview, .cov-work table.grid{border-collapse:separate;border-spacing:0;}
+.cov-work table.preview th, .cov-work table.preview td, .cov-work table.grid th, .cov-work table.grid td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+.cov-work table tr > :first-child{border-left:1px solid var(--line);}
+.cov-work table thead tr:first-child > *{border-top:1px solid var(--line);}
+table .stick-top{position:sticky;background-color:#fff;z-index:4 !important;}
+table .stick-top.stick-l0, table .stick-top.stick-l60, table .stick-top.stick-l210{z-index:6 !important;}
+table .stick-last{box-shadow:0 3px 0 -1px rgba(19,42,76,.14);}
+.act-row #runBtn{display:none !important;}
+.draft-info{font-size:12px;color:var(--ink-soft);margin-top:8px;}
+.draft-info:empty{display:none;}
+/* 휴대폰: 브라우저가 넓은 페이지를 통째로 밀어 버려서(위쪽 고정이 안 됨) 페이지 대신
+   화면 높이만 한 표 칸 안에서 위아래·좌우로 밀게 한다. 구분~계약자 줄 고정은 똑같이 된다. */
+@media (max-width:700px){
+  :root{--cov-pad:16px;}
+  html.cov-wide body{width:auto;min-width:0;}
+  html.cov-wide .navbar, html.cov-wide .cov-top{position:static;width:auto;}
+  html.cov-wide .cov-work{width:auto;min-width:0;padding:14px 16px 110px;}
+  .cov-work .work-head{position:static;width:auto;}
+  .cov-work .tablewrap{overflow:auto;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-left:1px solid var(--line);border-radius:12px;}
+}
 </style>
 </head>
 <body>
@@ -304,6 +347,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
 <a href="dashboard.html" class="brand">With <span>Partners</span></a>
 <nav><a href="profile.html">프로필</a><a href="dashboard.html">대시보드</a><a href="#" id="logoutLink">로그아웃</a></nav>
 </div>
+<div class="cov-top">
 <div class="page-wrap" style="max-width:1200px;margin:0 auto;padding:28px 24px 60px;">
 
 <h1>보장분석표</h1>
@@ -325,32 +369,13 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
       <button id="runBtn" disabled>가져오기 실행</button>
       <button id="dlBtn" class="secondary" disabled>전체 다운로드</button>
       <button id="saveCustBtn" class="secondary" type="button">👥 인적사항 추가</button>
+      <button id="newWorkBtn" class="secondary" type="button">🆕 새 작업 열기</button>
     </div>
-    <div id="pdfDropZone" style="margin-top:10px;border:2px dashed var(--line);border-radius:8px;padding:14px 12px;background:#fafbfd;text-align:center;font-size:13px;color:var(--ink-soft);">
-      📄 보장분석 <strong>PDF</strong>를 여기(또는 화면 아무 곳)로 끌어다 놓으면 바로 인식합니다
+    <div id="pdfDropZone" style="margin-top:10px;border:2px dashed var(--line);border-radius:8px;padding:14px 12px;background:#fafbfd;text-align:center;font-size:13px;color:var(--ink-soft);line-height:1.6;">
+      📄 보장분석 <strong>PDF</strong>(신규) 또는 📂 내려받은 보장분석표 <strong>엑셀(.xlsx)</strong>(이어서 수정)을<br class="d-only">여기(또는 화면 아무 곳)로 끌어다 놓으면 파일에 맞게 바로 불러옵니다
     </div>
     <div class="status" id="status"></div>
-    <div id="resumeDropZone" style="margin-top:12px;border:2px dashed var(--line);border-radius:12px;padding:38px 16px;min-height:150px;background:#fafbfd;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
-      <input type="file" id="resumeFileInput" accept=".xlsx" style="display:none;">
-      <div class="rz-text" style="font-size:15px;color:var(--ink-soft);line-height:1.6;">📂 이전에 내려받은 보장분석표 <strong>엑셀(.xlsx)</strong>을<span class="d-only"><br>여기로 끌어다 놓으세요</span><span class="m-only"><br>골라서 이어서 수정할 수 있어요</span> <span class="rz-sub" style="font-size:13px;">(이어서 수정)</span></div>
-      <button type="button" id="resumeUploadBtn" class="secondary">📂 이전 보장분석표 불러오기</button>
-      <div class="status" id="resumeStatus" style="margin:0;"></div>
-    </div>
-  </div>
-
-  <div class="card" id="previewCard" style="display:none;">
-    <div class="row" style="justify-content:space-between;">
-      <div><strong>보장분석표(전) 미리보기</strong> <span class="badge" id="countBadge"></span></div>
-      <div class="row" style="gap:8px;">
-        <button type="button" class="secondary undo-delete-btn" id="undoDeleteBtnBefore" disabled>되돌리기 (Ctrl+Z)</button>
-        <button type="button" id="addBeforeColBtn" class="secondary">열 추가</button>
-      </div>
-    </div>
-    <div class="row" style="align-items:center;gap:8px;margin-top:8px;">
-      <label for="customerNameInput" style="font-size:13px;white-space:nowrap;">고객명</label>
-      <input type="text" id="customerNameInput" placeholder="예: 홍길동 (자동 입력 · 직접 수정 가능)" style="flex:1;min-width:200px;">
-    </div>
-    <div class="scrollwrap"><table class="preview" id="previewTable"></table></div>
+    <div class="draft-info" id="draftInfo"></div>
   </div>
 
   <div class="card" id="logCard" style="display:none;">
@@ -359,20 +384,6 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
       <span class="badge" id="logToggleLabel">펼치기</span>
     </div>
     <div class="log" id="log" style="display:none;"></div>
-  </div>
-</div>
-
-<!-- ============================== 시트: 보장분석표(후) ============================== -->
-<div id="sheet-after" class="sheetpanel" style="display:none;">
-  <div class="card" id="afterCard">
-    <div class="row" style="justify-content:space-between;">
-      <h2>보장분석표(후) — 별칭 자동완성</h2>
-      <div class="row" style="gap:8px;">
-        <button type="button" class="secondary undo-delete-btn" id="undoDeleteBtnAfter" disabled>되돌리기 (Ctrl+Z)</button>
-        <button id="addColBtn" class="secondary">플랜 열 추가</button>
-      </div>
-    </div>
-    <div class="scrollwrap"><table class="grid" id="afterTable"></table></div>
   </div>
 </div>
 
@@ -410,6 +421,39 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
   </div>
 </div>
 
+</div>
+</div><!-- /cov-top -->
+
+<!-- ============ 보장분석표(전)/(후) 작업 화면 (하얀 화면 · 페이지 전체 스크롤) ============ -->
+<div class="cov-work" id="covWork">
+  <div class="work-pane on" id="work-before">
+    <div class="card" id="previewCard" style="display:none;">
+      <div class="row work-head" style="justify-content:space-between;">
+        <div><strong>보장분석표(전) 미리보기</strong> <span class="badge" id="countBadge"></span></div>
+        <div class="row" style="gap:8px;">
+          <button type="button" class="secondary undo-delete-btn" id="undoDeleteBtnBefore" disabled>되돌리기 (Ctrl+Z)</button>
+          <button type="button" id="addBeforeColBtn" class="secondary">열 추가</button>
+        </div>
+      </div>
+      <div class="row work-head" style="align-items:center;gap:8px;margin-top:8px;">
+        <label for="customerNameInput" style="font-size:13px;white-space:nowrap;">고객명</label>
+        <input type="text" id="customerNameInput" placeholder="예: 홍길동 (자동 입력 · 직접 수정 가능)" style="flex:1;min-width:200px;">
+      </div>
+      <div class="tablewrap"><table class="preview" id="previewTable"></table></div>
+    </div>
+  </div>
+  <div class="work-pane" id="work-after">
+    <div class="card" id="afterCard">
+      <div class="row work-head" style="justify-content:space-between;">
+        <h2>보장분석표(후) — 별칭 자동완성</h2>
+        <div class="row" style="gap:8px;">
+          <button type="button" class="secondary undo-delete-btn" id="undoDeleteBtnAfter" disabled>되돌리기 (Ctrl+Z)</button>
+          <button id="addColBtn" class="secondary">플랜 열 추가</button>
+        </div>
+      </div>
+      <div class="tablewrap"><table class="grid" id="afterTable"></table></div>
+    </div>
+  </div>
 </div>
 
 <div class="cv-back" id="cvModal"><div class="cv-card">
@@ -559,7 +603,7 @@ function deleteBeforeColumn(i){
   if(!lastResult || !lastResult.columns[i]) return;
   const removed = lastResult.columns.splice(i, 1)[0];
   pushDeleteHistory({ kind:"before", index:i, data: JSON.parse(JSON.stringify(removed)) });
-  if(!lastResult.columns.length) lastResult.columns = [blankBeforeColumn(), blankBeforeColumn()]; // (후)처럼 항상 빈 열은 남겨둔다
+  if(!lastResult.columns.length) lastResult.columns = blankBeforeColumns(COV_DEFAULT_COLS); // (후)처럼 항상 빈 열은 남겨둔다
   renderPreview(lastResult);
   syncAfterCarryoverFromBefore();
 }
@@ -573,7 +617,7 @@ function deleteAfterColumn(i){
     const src = lastResult.columns.find(c=>c.id === col.sourceId);
     if(src){ src.kept = false; applyKeptUI(); }
   }
-  if(!afterColumns.length) afterColumns = [blankAfterColumn(), blankAfterColumn()];
+  if(!afterColumns.length) afterColumns = blankAfterColumns(COV_DEFAULT_COLS);
   renderAfterSheet();
 }
 
@@ -1445,6 +1489,15 @@ let lastResult = null;
 let nextBeforeColId = 1;
 // 보장분석표(후)의 blankAfterColumn()과 같은 역할 -- 파일을 분석하지 않고 직접 손으로
 // 상품 한 칸을 추가로 적어 넣을 때(이미 분석한 결과에 상품을 더 추가할 때 포함) 쓰는 빈 컬럼.
+const COV_DEFAULT_COLS = 6; // (전)/(후) 기본 열 개수
+function blankBeforeColumns(n){ const a = []; for(let i=0;i<n;i++) a.push(blankBeforeColumn()); return a; }
+function isBlankBeforeCol(c){
+  if(!c || c.kept) return false;
+  const h = c.header || {};
+  return !["insurer","productName","duration","term","premium","holder"].some(k=> String(h[k]||"").trim())
+    && !Object.keys(c.amounts||{}).length && !(c.textTags||[]).length;
+}
+function padBeforeColumns(cols){ while(cols.length < COV_DEFAULT_COLS) cols.push(blankBeforeColumn()); return cols; }
 function blankBeforeColumn(){
   return {
     header: { insurer:"", productName:"", duration:"", term:"", premium:"", holder:"" },
@@ -1464,12 +1517,42 @@ const dlBtn = document.getElementById("dlBtn");
 const status = document.getElementById("status");
 const logBox = document.getElementById("log");
 
+// 파일을 고르면 바로 불러온다 (따로 "가져오기 실행"을 누를 필요 없음)
 fileInput.addEventListener("change", ()=>{
-  runBtn.disabled = !fileInput.files.length;
-  dlBtn.disabled = true;
-  status.textContent = fileInput.files.length ? `선택됨: ${fileInput.files[0].name}` : "파일을 선택하세요.";
-  status.className = "status";
+  const f = fileInput.files[0];
+  if(f) handleIncomingFile(f);
 });
+// PDF → 보장 새로 불러오기(신규) / With Partners에서 내려받은 보장분석표 엑셀 → 이어서 수정 /
+// 그 밖의 엑셀(Table N 시트) → 기존처럼 분석. 어느 탭에서 넣어도 파일 종류에 맞게 처리한다.
+async function handleIncomingFile(file){
+  if(!file) return;
+  const tab = document.querySelector('.sheettab[data-sheet="before"]');
+  const goBefore = ()=>{ if(tab && !tab.classList.contains("active")) tab.click(); };
+  const runAnalysis = ()=>{
+    if(beforeRunning) return;
+    goBefore();
+    const dt = new DataTransfer(); dt.items.add(file);
+    fileInput.files = dt.files;
+    runBtn.disabled = false;
+    runBtn.click(); // 클릭 핸들러가 파일을 바로 읽어 간다
+    fileInput.value = ""; // 같은 파일을 다시 골라도 다시 불러오도록
+  };
+  if(/\.pdf$/i.test(file.name)){ runAnalysis(); return; }
+  if(/\.(xlsx|xlsm)$/i.test(file.name)){
+    let isCoverageFile = false;
+    try{
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await file.arrayBuffer());
+      isCoverageFile = !!(wb.getWorksheet("보장분석표(전)") || wb.getWorksheet("보장분석표(후)"));
+    }catch(e){ console.warn("엑셀 확인 실패:", e); }
+    if(isCoverageFile){ goBefore(); fileInput.value = ""; loadResumeFile(file); }
+    else runAnalysis();
+    return;
+  }
+  fileInput.value = "";
+  status.className = "status err";
+  status.textContent = "PDF 또는 엑셀(.xlsx) 파일만 올릴 수 있어요.";
+}
 
 const logCard = document.getElementById("logCard");
 const logToggle = document.getElementById("logToggle");
@@ -1531,6 +1614,7 @@ runBtn.addEventListener("click", async ()=>{
       return { header: t.header, amounts, textTags, kept: false, id: "b" + (nextBeforeColId++) };
     });
 
+    padBeforeColumns(columns); // 기본 6열 (상품이 적으면 빈 열로 채움)
     lastResult = { columns, customerName, baseName: file.name.replace(/\.(pdf|xlsx|xlsm)$/i,"") };
     currentJobId = null; // 새로 분석한 결과이므로 이전에 이어서 작업하던 job과는 무관한 새 작업으로 취급
     renderPreview(lastResult);
@@ -1568,7 +1652,7 @@ document.getElementById("addBeforeColBtn").addEventListener("click", ()=>{
 // 별도의 "직접 추가" 버튼은 없다. 로그인 후 초기화 때 한 번 호출한다.
 function initBlankBefore(){
   if(lastResult) return;
-  lastResult = { columns: [blankBeforeColumn(), blankBeforeColumn()], customerName: "", baseName: "보장분석표(전)_직접입력" };
+  lastResult = { columns: blankBeforeColumns(COV_DEFAULT_COLS), customerName: "", baseName: "보장분석표(전)_직접입력" };
   currentJobId = null;
   renderPreview(lastResult);
 }
@@ -1590,22 +1674,9 @@ window.addEventListener("drop", (e)=>{
   e.preventDefault();
   dragDepth = 0;
   pdfDropZone.classList.remove("drop-hover");
-  if(e.__handledByResume) return;
   const files = Array.from(e.dataTransfer.files || []);
-  const pdf = files.find(f=> /\.pdf$/i.test(f.name));
-  if(!pdf){
-    status.className = "status err";
-    status.textContent = "PDF 파일만 끌어다 놓을 수 있습니다. (이전에 내려받은 엑셀은 \"이전 보장분석표 불러오기\" 칸에 놓아주세요)";
-    return;
-  }
-  if(beforeRunning) return;
-  const tab = document.querySelector('.sheettab[data-sheet="before"]');
-  if(tab) tab.click(); // 다른 탭을 보고 있었어도 (전) 탭으로 이동해서 결과를 보여준다
-  const dt = new DataTransfer();
-  dt.items.add(pdf);
-  fileInput.files = dt.files;
-  fileInput.dispatchEvent(new Event("change"));
-  runBtn.click();
+  const f = files.find(x=> /\.pdf$/i.test(x.name)) || files.find(x=> /\.(xlsx|xlsm)$/i.test(x.name)) || files[0];
+  if(f) handleIncomingFile(f); // 다른 탭을 보고 있었어도 (전) 탭으로 이동해서 결과를 보여준다
 });
 
 /* =========================================================================
@@ -1617,10 +1688,9 @@ window.addEventListener("drop", (e)=>{
    무료로 이어가게 하며, 그 확인 없이는(파일을 남에게 받았거나 job id가 없는
    경우) 다음 다운로드를 새 작업으로 취급해 정상적으로 포인트를 차감한다.
    ========================================================================= */
-const resumeFileInput = document.getElementById("resumeFileInput");
-const resumeUploadBtn = document.getElementById("resumeUploadBtn");
-const resumeStatus = document.getElementById("resumeStatus");
-const resumeDropZone = document.getElementById("resumeDropZone");
+// (예전 "이전 보장분석표 불러오기" 칸은 없앴다 -- 위쪽 파일 선택/끌어다 놓기에서 엑셀을 넣으면 여기로 온다)
+const resumeUploadBtn = { disabled:false };
+const resumeStatus = status;
 
 async function loadResumeFile(file){
   if(!file) return;
@@ -1670,6 +1740,7 @@ async function loadResumeFile(file){
       kept: !!(c.wasKept || (explicitKeptBeforeIdx && explicitKeptBeforeIdx.includes(i))),
       id: "b" + (nextBeforeColId++),
     }));
+    padBeforeColumns(beforeColumns);
     lastResult = {
       columns: beforeColumns,
       customerName: cellText(wsBefore.getCell("C2").value),
@@ -1698,7 +1769,7 @@ async function loadResumeFile(file){
     for(let i=pairCount;i<carryoverAfterCols.length;i++) carryoverAfterCols[i].source = "manual";
 
     afterColumns = rawAfterColumns;
-    if(!afterColumns.length) afterColumns = [blankAfterColumn(), blankAfterColumn()];
+    while(afterColumns.length < COV_DEFAULT_COLS) afterColumns.push(blankAfterColumn());
 
     renderPreview(lastResult);
     syncAfterCarryoverFromBefore(); // 위에서 짝지어둔 sourceId를 그대로 이어받아 렌더링(내부에서 renderAfterSheet 호출)
@@ -1738,7 +1809,7 @@ async function loadResumeFile(file){
     // 매칭 결과와 무관하게 안내 문구를 따로 보여준다.
     resumeStatus.className = "status ok";
     const loadedCountText = beforeRaw.length
-      ? `보장분석표(전) ${lastResult.columns.length}건` + (afterRaw.length ? `, (후) ${afterRaw.length}건` : "") + ", 유지 표시 포함"
+      ? `보장분석표(전) ${beforeRaw.length}건` + (afterRaw.length ? `, (후) ${afterRaw.length}건` : "") + ", 유지 표시 포함"
       : `보장분석표(전)은 비어 있어 (후) ${afterRaw.length}건만 불러옴`;
     resumeStatus.textContent = freeUnlimited
       ? `불러왔습니다 (${loadedCountText}). 관리자/골드 회원은 다운로드 시 포인트가 차감되지 않으니 걱정 없이 이어서 받으실 수 있습니다.`
@@ -1753,35 +1824,6 @@ async function loadResumeFile(file){
     resumeUploadBtn.disabled = false;
   }
 }
-
-resumeUploadBtn.addEventListener("click", (e)=>{ e.stopPropagation(); resumeFileInput.click(); });
-// 칸 어디를 눌러도 파일 선택창이 열리게 한다 (칸이 커진 만큼 누르기도 쉽게)
-resumeDropZone.addEventListener("click", (e)=>{ if(e.target.closest("button")) return; resumeFileInput.click(); });
-resumeFileInput.addEventListener("change", ()=>{
-  const file = resumeFileInput.files[0];
-  resumeFileInput.value = ""; // 같은 파일을 다시 골라도 change 이벤트가 뜨도록 초기화
-  loadResumeFile(file);
-});
-
-// 처음 분석용 파일 선택(fileInput)처럼, 이 영역에도 파일을 그냥 끌어다 놓을 수 있게 한다.
-["dragenter","dragover"].forEach(evt=>{
-  resumeDropZone.addEventListener(evt, (e)=>{
-    e.preventDefault();
-    resumeDropZone.classList.add("drop-hover");
-  });
-});
-["dragleave","drop"].forEach(evt=>{
-  resumeDropZone.addEventListener(evt, (e)=>{
-    e.preventDefault();
-    if(evt === "dragleave" && resumeDropZone.contains(e.relatedTarget)) return; // 자식 요소 사이를 지나갈 때는 무시
-    resumeDropZone.classList.remove("drop-hover");
-  });
-});
-resumeDropZone.addEventListener("drop", (e)=>{
-  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  e.__handledByResume = true; // 화면 전체 PDF 드롭 처리보다 먼저 실행되므로 표시해 둔다
-  if(file) loadResumeFile(file);
-});
 
 // 보험료 텍스트에서 "원"/","만 뗀 뒤 남은 문자열 전체가 순수한 숫자일 때만 그 값을 쓴다.
 // parseFloat는 "32,110원 (예상)"처럼 숫자 뒤에 다른 글자가 더 있어도 앞부분(32110)만 읽어
@@ -1829,7 +1871,8 @@ function applyKeptUI(){
   table.querySelectorAll(".keep-btn").forEach(btn=>{
     const i = Number(btn.dataset.col);
     const kept = !!(lastResult.columns[i] && lastResult.columns[i].kept);
-    btn.textContent = kept ? "유지 중 (해제하려면 클릭)" : "유지";
+    btn.textContent = "유지";
+    btn.title = kept ? "유지 중 · 다시 누르면 해제" : "누르면 유지 (보장분석표(후)로 넘어감)";
     btn.classList.toggle("active-keep", kept);
     btn.classList.toggle("secondary", !kept);
   });
@@ -1840,14 +1883,14 @@ function renderPreview(result){
   const table = document.getElementById("previewTable");
   const countBadge = document.getElementById("countBadge");
   card.style.display = "block";
-  countBadge.textContent = `상품 ${result.columns.length}건`;
+  countBadge.textContent = `상품 ${result.columns.filter(c=>!isBlankBeforeCol(c)).length}건`;
   const nameInput = document.getElementById("customerNameInput");
   if(nameInput) nameInput.value = result.customerName || "";
 
   let html = buildColgroupHtml([60,150,90], DATA_COL_WIDTH, result.columns.length);
   html += `<thead><tr><th class="stick-l0"></th><th class="stick-l60">구분</th><th class="stick-l210">합계<br>(D열)</th>`;
   result.columns.forEach((c,i)=> html += `<th>${String.fromCharCode(69+i)}열<br>`+
-    `<button type="button" class="keep-btn ${c.kept?'active-keep':'secondary'}" data-col="${i}" style="margin-top:4px;padding:3px 8px;font-size:11px;">${c.kept?'유지 중 (해제하려면 클릭)':'유지'}</button>`+
+    `<button type="button" class="keep-btn ${c.kept?'active-keep':'secondary'}" data-col="${i}" style="margin-top:4px;padding:3px 8px;font-size:11px;">유지</button>`+
     `<button type="button" class="danger" data-delbeforecol="${i}" style="margin-top:4px;margin-left:4px;padding:3px 8px;font-size:11px;">삭제</button></th>`);
   html += "</tr></thead><tbody>";
 
@@ -3001,7 +3044,13 @@ function blankAfterColumn(){
   return { source:"manual", sourceId:null, alias:"", lastMatchedPlanId:null,
            productName:"", insurer:"", duration:"", term:"", premium:"", holder:"", items:{} };
 }
-let afterColumns = [blankAfterColumn(), blankAfterColumn()];
+function blankAfterColumns(n){ const a = []; for(let i=0;i<n;i++) a.push(blankAfterColumn()); return a; }
+function isBlankAfterCol(c){
+  if(!c || c.source === "carryover") return false;
+  return !["alias","productName","insurer","duration","term","premium","holder"].some(k=> String(c[k]||"").trim())
+    && !Object.keys(c.items||{}).some(k=> String(c.items[k]==null?"":c.items[k]).trim());
+}
+let afterColumns = blankAfterColumns(COV_DEFAULT_COLS);
 
 // 보장분석표(전)에서 "유지"를 체크한 상품만 순서대로 (후) 시트 앞쪽에 자동
 // 연동한다 (유지를 누르지 않으면 후로 넘어가지 않는다). 이미 연동돼 있던 열은
@@ -3027,7 +3076,9 @@ function syncAfterCarryoverFromBefore(){
   });
   const manualColumns = afterColumns.filter(c=>c.source!=="carryover");
   afterColumns = [...newCarryover, ...manualColumns];
-  if(!afterColumns.length) afterColumns = [blankAfterColumn(), blankAfterColumn()];
+  // 기본 6열 유지: 유지 상품이 늘어나면 맨 뒤의 빈 열부터 줄이고, 줄어들면 빈 열로 채운다
+  while(afterColumns.length > COV_DEFAULT_COLS && isBlankAfterCol(afterColumns[afterColumns.length-1])) afterColumns.pop();
+  while(afterColumns.length < COV_DEFAULT_COLS) afterColumns.push(blankAfterColumn());
   renderAfterSheet();
 }
 
@@ -3089,6 +3140,7 @@ function buildAfterSheetSkeleton(){
 
   html += "</tbody>";
   table.innerHTML = html;
+  table.__colSig = afterColumns.map(c=> c.source + ":" + (c.sourceId||"")).join("|");
   wireExcelPaste(table);
   wireGridEnterNav(table);
   wireDragSelect(table);
@@ -3198,7 +3250,8 @@ function renderAfterSheet(){
   // 그 외의 호출은 각 열의 상태를 DOM에 patch만 해서 <input> 재생성/포커스
   // 유실을 피한다.
   const currentCols = table.querySelectorAll(".af-productname").length;
-  if(currentCols !== afterColumns.length){
+  const sig = afterColumns.map(c=> c.source + ":" + (c.sourceId||"")).join("|");
+  if(currentCols !== afterColumns.length || table.__colSig !== sig){
     buildAfterSheetSkeleton();
   } else {
     afterColumns.forEach((c,i)=> applyColumnValuesToDom(i));
@@ -3218,7 +3271,9 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     document.querySelectorAll(".sheettab").forEach(b=>b.classList.remove("active"));
     document.querySelectorAll(".sheetpanel").forEach(p=>p.style.display="none");
     btn.classList.add("active");
-    document.getElementById("sheet-"+btn.dataset.sheet).style.display = "block";
+    const panel = document.getElementById("sheet-"+btn.dataset.sheet);
+    if(panel) panel.style.display = "block";
+    setCovWide(btn.dataset.sheet);
     // 종합비교/보장차이는 입력이 없는 읽기전용 요약이라, 탭을 열 때마다
     // 보장분석표(전)/(후)의 최신 데이터로 다시 계산해서 그린다.
     if(btn.dataset.sheet === "summary") renderSummarySheet();
@@ -3226,6 +3281,184 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     try{ btn.scrollIntoView({ inline:"center", block:"nearest", behavior:"smooth" }); }catch(_){} // 폰에서 가로로 밀리는 탭 줄에서 고른 탭이 가운데 오게
   });
 });
+
+/* =========================================================================
+   보장분석표(전)/(후) 넓게 보기 -- 페이지 전체 스크롤 + 구분~계약자 줄 고정
+   ========================================================================= */
+function updateCovVw(){
+  document.documentElement.style.setProperty("--vw", Math.floor(document.documentElement.clientWidth) + "px");
+}
+function setCovWide(sheet){
+  const wide = sheet === "before" || sheet === "after";
+  document.documentElement.classList.toggle("cov-wide", wide);
+  const wb = document.getElementById("work-before"), wa = document.getElementById("work-after");
+  if(wb) wb.classList.toggle("on", sheet === "before");
+  if(wa) wa.classList.toggle("on", sheet === "after");
+  if(!wide && window.scrollX) window.scrollTo(0, window.scrollY);
+  updateCovVw();
+  requestAnimationFrame(layoutCovTables);
+}
+function covIsMobile(){ return window.matchMedia("(max-width:700px)").matches; }
+// 표 폭: 열 폭 합계(라벨 + 상품 140px씩). 화면보다 좁으면 화면 폭에 맞춰 늘리고, 넓으면 페이지가 오른쪽으로 넓어진다.
+function covTableWidth(table){
+  const dataCols = Math.max(0, table.querySelectorAll("colgroup col").length - 3);
+  const label = covIsMobile() ? (36 + 84 + 74) : (60 + 150 + 90);
+  const pad = covIsMobile() ? 17 : 24;
+  const avail = Math.floor(document.documentElement.clientWidth) - pad * 2;
+  return Math.max(label + dataCols * DATA_COL_WIDTH, avail);
+}
+// 머리줄 + 앞쪽 n줄(보험회사~계약자, (후)는 별칭 줄 포함)을 위에 고정. 줄 높이가 바뀌면(상품명 칸 늘리기 등) 다시 계산한다.
+function applyCovSticky(table, bodyRows){
+  if(!table || !table.tHead || !table.tBodies[0]) return;
+  const rows = [...table.tHead.rows, ...Array.from(table.tBodies[0].rows).slice(0, bodyRows)];
+  let acc = 0;
+  rows.forEach((tr, ri)=>{
+    const h = tr.getBoundingClientRect().height;
+    Array.from(tr.cells).forEach(td=>{
+      td.classList.add("stick-top");
+      td.classList.toggle("stick-last", ri === rows.length - 1);
+      td.style.top = acc + "px";
+    });
+    acc += h;
+  });
+}
+const covResizeObs = (typeof ResizeObserver === "function") ? new ResizeObserver(()=> requestAnimationFrame(layoutCovStickyOnly)) : null;
+function layoutCovStickyOnly(){
+  applyCovSticky(document.getElementById("previewTable"), 6);
+  applyCovSticky(document.getElementById("afterTable"), 7);
+}
+function layoutCovTables(){
+  ["previewTable", "afterTable"].forEach(id=>{
+    const t = document.getElementById(id); if(!t) return;
+    t.style.width = covTableWidth(t) + "px";
+    if(covResizeObs && !t.__covObserved){ covResizeObs.observe(t); t.__covObserved = true; }
+  });
+  layoutCovStickyOnly();
+}
+window.addEventListener("resize", ()=>{ updateCovVw(); layoutCovTables(); });
+
+/* =========================================================================
+   자동 저장 -- 새로고침·창 닫힘·컴퓨터 꺼짐에도 작업 중이던 (전)/(후) 내용을 이 브라우저에
+   계속 저장해 두고, 다시 들어오면 가장 최근 상태로 이어서 연다. 「새 작업 열기」로 비우고 새로 시작.
+   (회원별로 따로 저장. 원본 PDF는 용량 때문에 IndexedDB에 따로 둔다)
+   ========================================================================= */
+let draftReady = false, draftTimer = null, draftPdfRef;
+function draftKey(){ return "wp_cov_draft_v1_" + (currentUserId || "anon"); }
+function covIdb(){
+  return new Promise((res, rej)=>{
+    try{
+      const rq = indexedDB.open("wp-coverage", 1);
+      rq.onupgradeneeded = ()=> rq.result.createObjectStore("kv");
+      rq.onsuccess = ()=> res(rq.result);
+      rq.onerror = ()=> rej(rq.error);
+    }catch(e){ rej(e); }
+  });
+}
+async function covIdbSet(key, val){
+  const db = await covIdb();
+  await new Promise((res, rej)=>{ const tx = db.transaction("kv", "readwrite"); if(val == null) tx.objectStore("kv").delete(key); else tx.objectStore("kv").put(val, key); tx.oncomplete = res; tx.onerror = ()=> rej(tx.error); });
+  db.close();
+}
+async function covIdbGet(key){
+  const db = await covIdb();
+  const v = await new Promise((res, rej)=>{ const rq = db.transaction("kv").objectStore("kv").get(key); rq.onsuccess = ()=> res(rq.result); rq.onerror = ()=> rej(rq.error); });
+  db.close(); return v;
+}
+function covHasData(){
+  return !!((lastResult && lastResult.columns.some(c=> !isBlankBeforeCol(c))) || (lastResult && String(lastResult.customerName||"").trim())
+    || afterColumns.some(c=> !isBlankAfterCol(c)));
+}
+function fmtDraftTime(t){ const d = new Date(t), p = n=> String(n).padStart(2, "0"); return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function showDraftInfo(t){ const el = document.getElementById("draftInfo"); if(el) el.textContent = t ? `💾 자동 저장됨 · ${fmtDraftTime(t)}` : ""; }
+function saveDraftNow(){
+  if(!draftReady || !currentUserId) return;
+  clearTimeout(draftTimer); draftTimer = null;
+  const now = Date.now();
+  try{
+    localStorage.setItem(draftKey(), JSON.stringify({ v:1, savedAt: now, lastResult, afterColumns, nextBeforeColId, currentJobId }));
+    showDraftInfo(now);
+  }catch(e){ console.warn("자동 저장 실패:", e); }
+  const pdf = window.__sourcePdf || null;
+  if(pdf !== draftPdfRef){
+    draftPdfRef = pdf;
+    const val = (pdf && !window.__sourcePdfWasLocked) ? { blob: pdf, name: pdf.name || "원본.pdf" } : null;
+    covIdbSet("pdf_" + currentUserId, val).catch(e=> console.warn("원본 PDF 자동 저장 실패:", e));
+  }
+}
+function scheduleDraftSave(){
+  if(!draftReady) return;
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(saveDraftNow, 500);
+}
+async function restoreCoverageDraft(){
+  let d = null;
+  try{ d = JSON.parse(localStorage.getItem(draftKey()) || "null"); }catch(e){ d = null; }
+  if(!d || !d.lastResult || !Array.isArray(d.lastResult.columns)) return false;
+  lastResult = d.lastResult;
+  lastResult.columns.forEach(c=>{ c.header = c.header || {}; c.amounts = c.amounts || {}; c.textTags = c.textTags || []; });
+  let maxId = 0;
+  lastResult.columns.forEach(c=>{ const n = parseInt(String(c.id||"").replace(/^b/, ""), 10); if(n > maxId) maxId = n; });
+  nextBeforeColId = Math.max(Number(d.nextBeforeColId) || 1, maxId + 1);
+  afterColumns = Array.isArray(d.afterColumns) && d.afterColumns.length ? d.afterColumns : blankAfterColumns(COV_DEFAULT_COLS);
+  afterColumns.forEach(c=>{ c.items = c.items || {}; });
+  currentJobId = null;
+  renderPreview(lastResult);
+  document.getElementById("afterTable").__colSig = null; // 별칭 칸까지 새로 그리기
+  renderAfterSheet();
+  dlBtn.disabled = !covHasData();
+  status.className = "status ok";
+  status.textContent = `${fmtDraftTime(d.savedAt || Date.now())}에 하던 작업을 이어서 불러왔어요. 처음부터 하려면 「🆕 새 작업 열기」를 눌러 주세요.`;
+  showDraftInfo(d.savedAt);
+  // 원본 PDF(인적사항 추가 때 같이 저장되는 파일)
+  try{
+    const pv = await covIdbGet("pdf_" + currentUserId);
+    if(pv && pv.blob){ window.__sourcePdf = new File([pv.blob], pv.name || "원본.pdf", { type:"application/pdf" }); window.__sourcePdfWasLocked = false; }
+  }catch(e){}
+  draftPdfRef = window.__sourcePdf || null;
+  // 결제했던 작업 이어받기 표시는 내 작업으로 다시 확인될 때만 되살린다
+  if(d.currentJobId){
+    getOwnCoverageJob(d.currentJobId).then(owned=>{ if(owned && owned.id === d.currentJobId && !currentJobId) currentJobId = d.currentJobId; }).catch(()=>{});
+  }
+  return true;
+}
+function startNewWork(){
+  if(covHasData() && !confirm("지금 작업 중인 보장분석표(전)/(후) 내용을 지우고 새로 시작할까요?\n(자동 저장된 내용도 지워져요)")) return;
+  lastResult = null;
+  initBlankBefore();
+  afterColumns = blankAfterColumns(COV_DEFAULT_COLS);
+  document.getElementById("afterTable").__colSig = null; // 별칭 칸까지 새로 그리기
+  renderAfterSheet();
+  currentJobId = null;
+  window.__sourcePdf = null; window.__sourcePdfDoc = null; window.__sourcePdfWasLocked = false;
+  deleteHistory = []; updateUndoButtons();
+  fileInput.value = "";
+  logBox.textContent = ""; logCard.style.display = "none";
+  dlBtn.disabled = true;
+  status.className = "status ok";
+  status.textContent = "새 작업을 시작했어요. PDF나 보장분석표 엑셀을 올리거나 표에 바로 적어 주세요.";
+  try{ localStorage.removeItem(draftKey()); }catch(e){}
+  draftPdfRef = undefined;
+  saveDraftNow();
+  const tab = document.querySelector('.sheettab[data-sheet="before"]'); if(tab && !tab.classList.contains("active")) tab.click();
+  window.scrollTo(0, 0);
+}
+document.getElementById("newWorkBtn").addEventListener("click", startNewWork);
+// 그리기/입력이 있을 때마다 저장 예약 + 표 폭·고정줄 다시 맞추기
+renderPreview = (function(orig){ return function(){ const r = orig.apply(this, arguments); requestAnimationFrame(layoutCovTables); scheduleDraftSave(); return r; }; })(renderPreview);
+renderAfterSheet = (function(orig){ return function(){ const r = orig.apply(this, arguments); requestAnimationFrame(layoutCovTables); scheduleDraftSave(); return r; }; })(renderAfterSheet);
+applyKeptUI = (function(orig){ return function(){ const r = orig.apply(this, arguments); scheduleDraftSave(); return r; }; })(applyKeptUI);
+document.addEventListener("input", (e)=>{
+  if(!(e.target && e.target.closest)) return;
+  if(e.target.closest("#previewTable, #afterTable, #customerNameInput")) scheduleDraftSave();
+  if(e.target.closest("#previewTable") && lastResult){
+    const cb = document.getElementById("countBadge");
+    if(cb) cb.textContent = `상품 ${lastResult.columns.filter(c=>!isBlankBeforeCol(c)).length}건`;
+  }
+});
+window.addEventListener("pagehide", saveDraftNow);
+window.addEventListener("beforeunload", saveDraftNow);
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) saveDraftNow(); });
+setCovWide("before");
 
 /* =========================================================================
    로그인 -- 사이트 공용 로그인(assets/supabase-client.js)을 그대로 사용한다.
@@ -3236,7 +3469,11 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
   const session = await requireLogin(); // 세션 없으면 여기서 login.html로 리다이렉트되고 아래 코드는 실행되지 않음
   if(!session) return;
   currentUserId = session.user.id;
-  initBlankBefore(); // (전)도 (후)처럼 파일 없이 처음부터 빈 표로 시작
+  // 자동 저장된 작업이 있으면 그대로 이어서 열고, 없으면 (후)처럼 파일 없이 빈 표(기본 6열)로 시작
+  let restored = false;
+  try{ restored = await restoreCoverageDraft(); }catch(e){ console.warn("자동 저장 불러오기 실패:", e); }
+  if(!restored){ initBlankBefore(); renderAfterSheet(); }
+  draftReady = true;
 
   // 관리자/골드 회원은 엑셀 다운로드 시 포인트 차감 없이 무제한 이용.
   // 일반 회원은 다운로드 버튼에 차감될 포인트를 표시해준다.
@@ -3673,7 +3910,7 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) syncAdm
     });
     clone.querySelectorAll("button").forEach(b => b.remove());
     clone.querySelectorAll("[class]").forEach(el => {
-      el.className = String(el.className).replace(/stick-l\d+/g, "").replace(/limit-warn-cell/g, "").replace(/range-selected/g, "").trim();
+      el.className = String(el.className).replace(/stick-l\d+/g, "").replace(/\bstick-(top|last)\b/g, "").replace(/limit-warn-cell/g, "").replace(/range-selected/g, "").trim();
       el.removeAttribute("title");
     });
     clone.querySelectorAll("[data-gridrow]").forEach(el => el.classList.remove("range-selected"));
