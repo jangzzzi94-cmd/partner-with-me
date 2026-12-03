@@ -3269,22 +3269,26 @@ function lwOpen(td){
   const body = panel.querySelector(".lw-body");
   infos.forEach(info=>{
     const src = otherCompanySourceMap[info.key] || {};
-    const files = Array.isArray(src.files) ? src.files : [];
+    const ex = ((otherCompanyLimitsMap[info.key] || {})[info.row] || {}).extra || {};
+    // 이 담보가 적혀 있던 자료(담보마다 따로 기억)를 먼저 보여 주고, 지정이 없으면 그 보험사 자료를 최신순으로
+    const allFiles = (Array.isArray(src.files) ? src.files : []).map(f=> ({ ...f, uploaded_at: f.uploaded_at || src.updated_at }))
+      .sort((a, b)=> String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")));
+    const files = ex.src_file ? [{ ...ex.src_file, uploaded_at: ex.src_file.uploaded_at || src.updated_at }] : allFiles;
     const sec = document.createElement("div"); sec.className = "lw-sec";
-    const date = src.updated_at ? `<span class="lw-date">최신화 ${lwDate(src.updated_at)}</span>` : "";
+    const dIso = files.length ? files[0].uploaded_at : src.updated_at;
+    const date = dIso ? `<span class="lw-date">${ex.src_file ? "이 담보 자료" : "최신화"} ${lwDate(dIso)}</span>` : "";
     sec.innerHTML = `<div class="lw-ins">${(info.key || info.insurer).replace(/</g, "&lt;")} ${date}</div><div class="lw-why">${info.reasons.slice(1).map(t=> t.replace(/</g, "&lt;")).join("<br>")}</div>`;
     if(!files.length){
-      const n = document.createElement("div"); n.className = "lw-loading"; n.textContent = "아직 올라온 원본 자료가 없어요. (관리자: 당타사한도 관리 화면에서 「파일 올리기」)"; sec.appendChild(n);
+      const n = document.createElement("div"); n.className = "lw-loading"; n.textContent = "아직 올라온 원본 자료가 없어요. (관리자: 당타사한도 관리 화면에서 「파일 추가」)"; sec.appendChild(n);
     }
-    const ex = ((otherCompanyLimitsMap[info.key] || {})[info.row] || {}).extra || {};
     const terms = lwTerms(ex.src, info.row);
     files.forEach(f=>{
       const bar = document.createElement("div"); bar.className = "lw-file";
-      const nm = document.createElement("span"); nm.textContent = f.name; bar.appendChild(nm);
+      const nm = document.createElement("span"); nm.textContent = f.name + (f.uploaded_at ? " · " + lwDate(f.uploaded_at) : ""); bar.appendChild(nm);
       const big = document.createElement("button"); big.type = "button"; big.className = "secondary"; big.textContent = "크게 보기";
       big.onclick = async ()=>{ const w = window.open("", "_blank"); try{ const b = await lwGetBlob(f.path); const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: f.type })); if(w) w.location.href = u; }catch(e){ if(w) w.close(); alert(e.message); } };
       const dl = document.createElement("button"); dl.type = "button"; dl.className = "secondary"; dl.textContent = "다운로드";
-      dl.onclick = async ()=>{ try{ const b = await lwGetBlob(f.path); const ext = (f.name.match(/\.[a-z0-9]+$/i) || [""])[0]; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = lwSafeName(`${info.key} 당타사한도${src.updated_at ? "(" + lwDate(src.updated_at) + ")" : ""}${files.length > 1 ? "_" + f.name.replace(/\.[a-z0-9]+$/i, "") : ""}${ext}`); document.body.appendChild(a); a.click(); a.remove(); }catch(e){ alert(e.message); } };
+      dl.onclick = async ()=>{ try{ const b = await lwGetBlob(f.path); const ext = (f.name.match(/\.[a-z0-9]+$/i) || [""])[0]; const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = lwSafeName(`${info.key} 당타사한도${f.uploaded_at ? "(" + lwDate(f.uploaded_at) + ")" : ""}${files.length > 1 ? "_" + f.name.replace(/\.[a-z0-9]+$/i, "") : ""}${ext}`); document.body.appendChild(a); a.click(); a.remove(); }catch(e){ alert(e.message); } };
       if(lwKind(f) === "xlsx") big.style.display = "none"; // 엑셀은 새 창에서 열리지 않아서 다운로드만
       bar.appendChild(big); bar.appendChild(dl); sec.appendChild(bar);
       const view = document.createElement("div"); view.className = "lw-view"; sec.appendChild(view);
