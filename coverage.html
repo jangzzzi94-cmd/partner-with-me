@@ -311,6 +311,8 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
 html.cov-wide body{width:max-content;min-width:100%;}
 html.cov-wide .navbar, html.cov-wide .cov-top{position:sticky;left:0;width:var(--vw);}
 html.cov-wide .page-wrap{padding-bottom:0 !important;}
+/* 위쪽(제목·탭·파일 칸)은 화면 폭에 맞춰 늘어나고 줄어든다 (큰 화면에서 양옆이 비지 않게) */
+.cov-top .page-wrap{max-width:none !important;}
 html.cov-wide #sheet-before{margin-bottom:22px;}
 html.cov-wide .cov-work{display:block;width:max-content;min-width:var(--vw);min-height:70vh;background:#fff;border-top:1px solid var(--line);padding:18px var(--cov-pad) 140px;}
 .cov-work .work-pane{display:none;}
@@ -321,9 +323,9 @@ html.cov-wide .cov-work{display:block;width:max-content;min-width:var(--vw);min-
 .cov-work .tablewrap > table{margin-top:0;}
 /* 고정 칸이 겹칠 때 테두리가 사라지거나 틈으로 아래 글자가 비치지 않게 테두리 방식을 바꾼다 */
 .cov-work table.preview, .cov-work table.grid{border-collapse:separate;border-spacing:0;}
-.cov-work table.preview th, .cov-work table.preview td, .cov-work table.grid th, .cov-work table.grid td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);}
+.cov-work table.preview th, .cov-work table.preview td, .cov-work table.grid th, .cov-work table.grid td{border:0;border-right:1px solid var(--line);border-top:1px solid var(--line);}
 .cov-work table tr > :first-child{border-left:1px solid var(--line);}
-.cov-work table thead tr:first-child > *{border-top:1px solid var(--line);}
+.cov-work table tbody tr:last-child > *{border-bottom:1px solid var(--line);}
 table .stick-top{position:sticky;background-color:#fff;z-index:4 !important;}
 table .stick-top.stick-l0, table .stick-top.stick-l60, table .stick-top.stick-l210{z-index:6 !important;}
 table .stick-last{box-shadow:0 3px 0 -1px rgba(19,42,76,.14);}
@@ -3607,13 +3609,11 @@ function setCovWide(sheet){
   requestAnimationFrame(layoutCovTables);
 }
 function covIsMobile(){ return window.matchMedia("(max-width:700px)").matches; }
-// 표 폭: 열 폭 합계(라벨 + 상품 140px씩). 화면보다 좁으면 화면 폭에 맞춰 늘리고, 넓으면 페이지가 오른쪽으로 넓어진다.
+// 표 폭: 열 폭 합계(라벨 + 상품 140px씩) 그대로 -- 화면이 커져도 열이 늘어나지 않고, 열이 많으면 페이지가 오른쪽으로 넓어진다.
 function covTableWidth(table){
   const dataCols = Math.max(0, table.querySelectorAll("colgroup col").length - 3);
   const label = covIsMobile() ? (36 + 84 + 74) : (60 + 150 + 90);
-  const pad = covIsMobile() ? 17 : 24;
-  const avail = Math.floor(document.documentElement.clientWidth) - pad * 2;
-  return Math.max(label + dataCols * DATA_COL_WIDTH, avail);
+  return label + dataCols * DATA_COL_WIDTH;
 }
 // 머리줄 + 앞쪽 n줄(보험회사~계약자, (후)는 별칭 줄 포함)을 위에 고정. 줄 높이가 바뀌면(상품명 칸 늘리기 등) 다시 계산한다.
 function applyCovSticky(table, bodyRows){
