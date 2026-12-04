@@ -19,16 +19,31 @@ async function logout(){
 async function getMyProfile(){
     const { data:{ session } } = await supabaseClient.auth.getSession();
     if(!session) return null;
-    const { data, error } = await supabaseClient
+    const BASE_COLS = "id, email, role, approval_status, points, nickname, name, created_at, cover_style_id";
+    let { data, error } = await supabaseClient
         .from("profiles")
-        .select("id, email, role, approval_status, points, nickname, name, created_at, cover_style_id")
+        .select(BASE_COLS + ", fax")
         .eq("id", session.user.id)
         .single();
+    if(error){
+        // profiles에 fax 칸이 아직 없는 경우에도 로그인/프로필이 멈추지 않게 한 번 더 읽는다
+        ({ data, error } = await supabaseClient.from("profiles").select(BASE_COLS).eq("id", session.user.id).single());
+    }
     if(error){
         console.error(error);
         return null;
     }
     return data;
+}
+
+// 내 팩스번호만 저장한다 (보장분석표 > 해지리스트의 "FAX :"에 쓰인다)
+async function updateMyFax(fax){
+    const { error } = await supabaseClient.rpc("update_my_fax", { p_fax: String(fax || "").trim() });
+    if(error){
+        console.error(error);
+        return { ok:false, message: /update_my_fax/.test(error.message || "") ? "팩스번호 저장 기능이 아직 준비되지 않았어요(관리자에게 문의)" : error.message };
+    }
+    return { ok:true };
 }
 
 async function requireAdmin(){
