@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="assets/supabase-client.js"></script>
 <script src="assets/closing-dock.js"></script>
@@ -380,13 +381,15 @@ table.grid td.limit-warn-cell{position:relative;}
 <div class="page-wrap" style="max-width:1200px;margin:0 auto;padding:28px 24px 60px;">
 
 <h1>보장분석표</h1>
-<div class="sub" id="pageSub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 마스터.</div>
+<div class="sub" id="pageSub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 승환계약 / 해지리스트 / 마스터.</div>
 
 <div class="sheettabs">
   <button class="sheettab active" data-sheet="before">보장분석표(전)</button>
   <button class="sheettab" data-sheet="after">보장분석표(후)</button>
   <button class="sheettab" data-sheet="summary">종합비교</button>
   <button class="sheettab" data-sheet="diff">보장차이</button>
+  <button class="sheettab" data-sheet="switch">승환계약</button>
+  <button class="sheettab" data-sheet="cancel">해지리스트</button>
   <button class="sheettab" data-sheet="master">마스터</button>
 </div>
 
@@ -432,6 +435,46 @@ table.grid td.limit-warn-cell{position:relative;}
     <h2 style="margin-top:0;">보장 차이 (전 → 후)</h2>
     <div class="sub" style="margin-bottom:16px;">항목별로 보장분석표(전)과 (후)의 합계를 비교합니다. 후가 전보다 늘어난 항목은 빨간색, 줄어든 항목은 초록색으로 표시됩니다. (국내 증시 표기 관례와 동일)</div>
     <div class="scrollwrap"><table class="grid" id="diffTable"></table></div>
+  </div>
+</div>
+
+<!-- ============================== 시트: 승환계약 ============================== -->
+<div id="sheet-switch" class="sheetpanel" style="display:none;">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div><strong>승환계약 정리</strong> <span class="badge" id="switchCount">0건</span></div>
+      <div class="row" style="gap:8px;">
+        <button type="button" class="secondary" id="switchResetBtn">↻ 다시 만들기</button>
+        <button type="button" id="switchCopyBtn">📋 전체 복사</button>
+      </div>
+    </div>
+    <div class="sub" style="margin:8px 0 0;font-size:12px;">보장분석표(전)에서 <b>"유지"로 표시하지 않은 상품</b>(= 해지하고 새로 가입할 건)만 자동으로 모읍니다. (전)에서 유지/해지를 바꾸면 여기도 바로 반영되고, 아래 칸은 직접 고쳐 쓴 다음 복사하셔도 됩니다. <b>전체 복사</b>를 누르면 맨 위에 "📃○○○님 승환계약📃" 제목이 함께 복사됩니다.</div>
+    <div class="status" id="switchEmpty" style="display:none;">해지 예정으로 잡힌 상품이 없습니다. 보장분석표(전) 탭에서 상품을 적거나 "유지"를 해제해주세요.</div>
+    <textarea id="switchText" spellcheck="false" style="width:100%;min-height:320px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.9;background:#fff;color:var(--ink);"></textarea>
+    <div class="status" id="switchCopyMsg" style="margin-top:6px;min-height:18px;"></div>
+  </div>
+</div>
+
+<!-- ============================== 시트: 해지리스트 ============================== -->
+<div id="sheet-cancel" class="sheetpanel" style="display:none;">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div><strong>해지리스트</strong> <span class="badge" id="cancelCount">0건</span></div>
+      <div class="row" style="gap:8px;">
+        <button type="button" class="secondary" id="cancelResetBtn">↻ 다시 만들기</button>
+        <button type="button" class="secondary" id="cancelCopyBtn">📋 전체 복사</button>
+        <button type="button" id="cancelWordBtn">📄 워드 다운로드</button>
+      </div>
+    </div>
+    <div class="sub" style="margin:8px 0 0;font-size:12px;">보장분석표(전)에서 <b>"유지"로 표시하지 않은 상품</b>(= 해지할 건)을 보험사별로 모아 해지확인서 팩스 요청 양식으로 만듭니다. 보험사 옆 고객센터 번호는 자동으로 붙습니다. 아래 칸을 직접 고친 다음 워드로 내려받아도 됩니다.</div>
+    <div class="row" style="margin-top:10px;gap:8px;">
+      <span style="font-size:13px;font-weight:600;">보내는 FAX</span>
+      <span id="cancelFaxView" style="font-size:13px;">-</span>
+      <a href="profile.html" style="font-size:12px;color:var(--amber);">프로필에서 등록·변경</a>
+    </div>
+    <div class="status" id="cancelEmpty" style="display:none;">해지 예정으로 잡힌 상품이 없습니다. 보장분석표(전) 탭에서 상품을 적거나 "유지"를 해제해주세요.</div>
+    <textarea id="cancelText" spellcheck="false" style="width:100%;min-height:360px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.9;background:#fff;color:var(--ink);"></textarea>
+    <div class="status" id="cancelMsg" style="margin-top:6px;min-height:18px;"></div>
   </div>
 </div>
 
@@ -3592,9 +3635,364 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     // 보장분석표(전)/(후)의 최신 데이터로 다시 계산해서 그린다.
     if(btn.dataset.sheet === "summary") renderSummarySheet();
     if(btn.dataset.sheet === "diff") renderDiffSheet();
+    if(btn.dataset.sheet === "switch") renderSwitchSheet();
+    if(btn.dataset.sheet === "cancel") renderCancelSheet();
     try{ btn.scrollIntoView({ inline:"center", block:"nearest", behavior:"smooth" }); }catch(_){} // 폰에서 가로로 밀리는 탭 줄에서 고른 탭이 가운데 오게
   });
 });
+
+// (사업자용 With Partners의 승환계약/해지리스트를 팀용으로 옮김)
+function covCustName(){
+  const el = document.getElementById("customerNameInput");
+  return String((lastResult && lastResult.customerName) || (el && el.value) || "").trim();
+}
+/* =========================================================================
+   승환계약 -- 보장분석표(전)에서 "유지"하지 않은(=해지 예정) 상품만 모아
+   정해진 문구로 정리해 준다. 담보는 한 가지만 적는다:
+   골절 -> 깁스 -> 화상 순으로 먼저 찾고, 셋 다 없으면 표의 위에서 아래로
+   가장 먼저 가입되어 있는 담보를 쓴다.
+   ========================================================================= */
+const SWITCH_PRIORITY_ROWS = [43, 44, 42]; // 골절 진단비 / 깁스 치료비 / 화상 진단비
+const SWITCH_META_FIELDS = ["insurer","productName","duration","term","premium","holder"];
+let switchLastGenerated = "";
+
+function switchNum(v){
+  if(v === null || v === undefined) return 0;
+  const n = Number(String(v).replace(/[,\s]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+function switchAmountText(v){
+  const n = switchNum(v);
+  return n ? n.toLocaleString() + "만원" : String(v == null ? "" : v).trim();
+}
+// 이 상품에서 적어줄 담보 한 가지를 고른다. [행번호, 값] 또는 null
+function switchPickClause(col){
+  const amounts = col.amounts || {};
+  const has = r => switchNum(amounts[r]) > 0;
+  for(const r of SWITCH_PRIORITY_ROWS){ if(has(r)) return [r, amounts[r]]; }
+  for(const [r] of ROW_DEFS){
+    if(TEXT_ROWS.has(r)) continue;
+    if(has(r)) return [r, amounts[r]];
+  }
+  return null;
+}
+function switchHasContent(col){
+  const h = col.header || {};
+  if(SWITCH_META_FIELDS.some(k => String(h[k] == null ? "" : h[k]).trim())) return true;
+  const amounts = col.amounts || {};
+  return Object.keys(amounts).some(r => switchNum(amounts[r]) > 0);
+}
+function switchBuildBlocks(){
+  if(!lastResult || !Array.isArray(lastResult.columns)) return [];
+  const out = [];
+  lastResult.columns.forEach(c=>{
+    if(!c || c.kept) return;          // "유지"는 그대로 두는 계약이므로 제외
+    if(!switchHasContent(c)) return;  // 아무것도 안 적힌 빈 열은 건너뛴다
+    const h = c.header || {};
+    const picked = switchPickClause(c);
+    out.push([
+      "✔️회사명 : " + String(h.insurer || "").trim(),
+      "상품명 : " + String(h.productName || "").trim(),
+      "납기 : " + String(h.term || "").trim(),
+      "기간 : " + String(h.duration || "").trim(),
+      "담보 : " + (picked ? (rowLabel(picked[0]) + " " + switchAmountText(picked[1])).trim() : "")
+    ].join("\n"));
+  });
+  return out;
+}
+// 전체 복사할 때 맨 위에 붙는 제목 (고객명이 비어 있으면 이름 없이)
+function switchTitleLine(){
+  const name = String((lastResult && lastResult.customerName) || "").trim();
+  return "\uD83D\uDCC3" + (name ? name + "님 " : "") + "승환계약\uD83D\uDCC3";
+}
+// force=true 이면 사용자가 손으로 고친 내용을 버리고 새로 만든다.
+function renderSwitchSheet(force){
+  const ta = document.getElementById("switchText");
+  if(!ta) return;
+  const blocks = switchBuildBlocks();
+  const text = blocks.join("\n\n");
+  const untouched = (ta.value === switchLastGenerated) || !ta.value.trim();
+  if(force || untouched) ta.value = text;
+  switchLastGenerated = text;
+
+  const badge = document.getElementById("switchCount");
+  if(badge) badge.textContent = blocks.length + "건";
+  const empty = document.getElementById("switchEmpty");
+  if(empty) empty.style.display = blocks.length ? "none" : "block";
+}
+(function wireSwitchSheet(){
+  const copyBtn = document.getElementById("switchCopyBtn");
+  const resetBtn = document.getElementById("switchResetBtn");
+  const msg = document.getElementById("switchCopyMsg");
+  if(resetBtn) resetBtn.addEventListener("click", ()=>{
+    renderSwitchSheet(true);
+    if(msg){ msg.textContent = "보장분석표(전) 내용으로 다시 만들었습니다."; setTimeout(()=>{ msg.textContent=""; }, 1800); }
+  });
+  if(copyBtn) copyBtn.addEventListener("click", async ()=>{
+    const ta = document.getElementById("switchText");
+    if(!ta || !ta.value.trim()){ if(msg) msg.textContent = "복사할 내용이 없습니다."; return; }
+    const payload = switchTitleLine() + "\n\n" + ta.value.trim();
+    let ok = true;
+    try{ await navigator.clipboard.writeText(payload); }
+    catch(e){
+      // 클립보드 권한이 막힌 경우 -- 임시 칸에 제목까지 넣어서 복사한다
+      try{
+        const tmp = document.createElement("textarea");
+        tmp.value = payload;
+        tmp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(tmp);
+        tmp.focus(); tmp.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
+      catch(e2){ ok = false; }
+    }
+    if(msg){
+      msg.textContent = ok ? "복사했습니다 ✅" : "복사가 안 됩니다. 칸을 직접 선택해서 복사해주세요.";
+      setTimeout(()=>{ msg.textContent=""; }, 2000);
+    }
+  });
+})();
+
+
+/* =========================================================================
+   해지리스트 -- 보장분석표(전)에서 "유지"하지 않은(=해지할) 상품을 보험사별로
+   모아, 해지확인서 팩스 요청 양식으로 정리하고 워드(.docx)로 내려받는다.
+   보험사 이름은 보장분석표에 적힌 그대로 쓰고, 옆에 고객센터 번호만 붙인다.
+   (이름이 완전히 같지 않아도 "한화손해" <-> "한화손" 처럼 일부만 맞으면 찾는다)
+   ========================================================================= */
+const INSURER_PHONE_RULES = [
+  [["신한ez","신한이지","ez손"], "1544-2580"],
+  [["신한라이프","신한생명","신한"], "1588-5580"],
+  [["메리츠"], "1566-7711"],
+  [["kb라이프","kb생명","케이비라이프","케이비생명"], "1588-9922"],
+  [["kb손","kb화재","케이비손","국민은행손"], "1544-0114"],
+  [["한화손"], "1566-8000"],
+  [["한화생명","한화라이프"], "1588-6363"],
+  [["db손","디비손"], "1588-0100"],
+  [["db생명","디비생명"], "1588-3131"],
+  [["현대해상","현대화재","현대손"], "1588-5656"],
+  [["흥국화재","흥국손"], "1688-1688"],
+  [["흥국생명"], "1588-2288"],
+  [["삼성화재","삼성손"], "1588-5114"],
+  [["삼성생명"], "1588-3114"],
+  [["라이나손","라이나화재"], "1566-5800"],
+  [["라이나"], "1588-0058"],
+  [["nh농협손","농협손","nh손"], "1644-9000"],
+  [["농협생명","nh생명","nh농협생명"], "1544-4000"],
+  [["하나손"], "1566-3000"],
+  [["하나생명"], "1577-1112"],
+  [["롯데"], "1588-3344"],
+  [["mg","엠지"], "1588-5959"],
+  [["aig","에이아이지"], "1544-2792"],
+  [["미래에셋"], "1588-0220"],
+  [["교보"], "1588-1001"],
+  [["im라이프","im생명","아이엠라이프","아이엠생명"], "1588-4770"],
+  [["메트라이프","매트라이프","metlife"], "1588-9600"],
+  [["abl","에이비엘"], "1588-6500"],
+  [["동양"], "1577-1004"],
+  [["처브","chubb"], "1599-4600"],
+  [["bnp","카디프"], "1688-1118"],
+  [["푸본"], "1577-3311"],
+  [["kdb","케이디비"], "1588-4040"],
+  [["aia","에이아이에이"], "1588-9898"],
+  [["우체국","우정사업"], "1599-0100"]
+];
+let cancelLastGenerated = "";
+
+function cancelNormalizeInsurer(v){
+  return String(v == null ? "" : v).toLowerCase()
+    .replace(/\(주\)|㈜|주식회사/g, "")
+    .replace(/[\s.\-_,()·]/g, "");
+}
+function cancelFindPhone(insurer){
+  const n = cancelNormalizeInsurer(insurer);
+  if(!n) return "";
+  for(const rule of INSURER_PHONE_RULES){
+    for(const a of rule[0]){ if(n.indexOf(a) >= 0) return rule[1]; }
+  }
+  return "";
+}
+function cancelMyFax(){
+  try{
+    const p = (typeof currentProfile !== "undefined" && currentProfile) ? currentProfile : null;
+    return String((p && p.fax) || "").trim();
+  }catch(e){ return ""; }
+}
+// 보험사별로 묶는다 (보장분석표(전)에 나온 순서 그대로)
+function cancelBuildGroups(){
+  if(!lastResult || !Array.isArray(lastResult.columns)) return [];
+  const groups = [], byKey = {};
+  lastResult.columns.forEach(c=>{
+    if(!c || c.kept) return;          // "유지"는 해지하지 않으므로 제외
+    if(!switchHasContent(c)) return;  // 빈 열은 건너뛴다
+    const h = c.header || {};
+    const insurer = String(h.insurer || "").trim();
+    const key = cancelNormalizeInsurer(insurer) || "__none__";
+    if(!byKey[key]){
+      byKey[key] = { insurer: insurer, phone: cancelFindPhone(insurer), items: [] };
+      groups.push(byKey[key]);
+    }
+    byKey[key].items.push({
+      product: String(h.productName || "").trim(),
+      premium: String(h.premium || "").trim(),
+      holder:  String(h.holder || "").trim()
+    });
+  });
+  return groups;
+}
+function cancelBuildLines(){
+  const groups = cancelBuildGroups();
+  const out = [];
+  groups.forEach((g, gi)=>{
+    if(gi) out.push("");
+    out.push("✅" + (g.insurer || "(보험사 미입력)") + (g.phone ? " " + g.phone : ""));
+    g.items.forEach((it, ii)=>{
+      if(ii) out.push("");
+      out.push("상품명 : " + it.product);
+      out.push("보험료 : " + it.premium);
+      out.push("계약자 : " + it.holder);
+    });
+  });
+  return { lines: out, count: groups.reduce((a,g)=>a+g.items.length, 0) };
+}
+// force=true 이면 직접 고친 내용을 버리고 새로 만든다.
+function renderCancelSheet(force){
+  const ta = document.getElementById("cancelText");
+  if(!ta) return;
+  const built = cancelBuildLines();
+  const text = built.lines.join("\n");
+  const untouched = (ta.value === cancelLastGenerated) || !ta.value.trim();
+  if(force || untouched) ta.value = text;
+  cancelLastGenerated = text;
+
+  const badge = document.getElementById("cancelCount");
+  if(badge) badge.textContent = built.count + "건";
+  const empty = document.getElementById("cancelEmpty");
+  if(empty) empty.style.display = built.count ? "none" : "block";
+  const faxView = document.getElementById("cancelFaxView");
+  if(faxView){
+    const fax = cancelMyFax();
+    faxView.textContent = fax || "등록된 팩스번호가 없습니다 (프로필에서 등록해 주세요)";
+    faxView.style.color = fax ? "" : "#c0392b";
+  }
+}
+
+/* ---- 워드(.docx) 만들기 (업로드해 주신 양식 그대로) ---- */
+function wXmlEsc(v){
+  return String(v == null ? "" : v)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+const W_EMOJI_SPLIT = /((?:[←-⇿⌀-➿⬀-⯿〰️]|[\uD800-\uDBFF][\uDC00-\uDFFF])+)/;
+function wRuns(text, size){
+  const parts = String(text == null ? "" : text).split(W_EMOJI_SPLIT);
+  let xml = "";
+  parts.forEach(part=>{
+    if(!part) return;
+    const emoji = W_EMOJI_SPLIT.test(part);
+    const font = emoji ? "Segoe UI Emoji" : "맑은 고딕";
+    xml += '<w:r><w:rPr><w:rFonts w:ascii="' + font + '" w:eastAsia="' + font + '" w:hAnsi="' + font +
+           '" w:cs="' + font + '" w:hint="eastAsia"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size +
+           '"/></w:rPr><w:t xml:space="preserve">' + wXmlEsc(part) + '</w:t></w:r>';
+  });
+  return xml;
+}
+function wBr(size){ return '<w:r><w:rPr><w:sz w:val="' + size + '"/></w:rPr><w:br/></w:r>'; }
+function wPara(lines, size, align){
+  const jc = align ? '<w:jc w:val="' + align + '"/>' : "";
+  let body = "";
+  lines.forEach((ln, i)=>{ if(i) body += wBr(size); body += wRuns(ln, size); });
+  return '<w:p><w:pPr>' + jc + '<w:rPr><w:sz w:val="' + size + '"/><w:szCs w:val="' + size +
+         '"/></w:rPr></w:pPr>' + body + '</w:p>';
+}
+function buildCancelDocxBlob(bodyLines, fax){
+  const head = '<w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>' +
+               wRuns("해지리스트", 40) + wBr(32) + wRuns("❗해지확인서 팩스 발급 긴급요청❗", 32) + '</w:p>';
+  const faxP = wPara(["FAX : " + (fax || "")], 40, "center");
+  const bodyP = wPara(bodyLines.length ? bodyLines : [""], 24, null);
+  const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:body>' + head + faxP + bodyP +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/>' +
+    '</w:sectPr></w:body></w:document>';
+  const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    '</Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", ct);
+  zip.folder("_rels").file(".rels", rels);
+  zip.folder("word").file("document.xml", doc);
+  zip.folder("word").folder("_rels").file("document.xml.rels", docRels);
+  return zip.generateAsync({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  });
+}
+(function wireCancelSheet(){
+  const msg = document.getElementById("cancelMsg");
+  function say(t, err){
+    if(!msg) return;
+    msg.className = "status" + (err ? " err" : " ok");
+    msg.textContent = t;
+    setTimeout(()=>{ msg.textContent = ""; msg.className = "status"; }, 2600);
+  }
+  const resetBtn = document.getElementById("cancelResetBtn");
+  if(resetBtn) resetBtn.addEventListener("click", ()=>{
+    renderCancelSheet(true);
+    say("보장분석표(전) 내용으로 다시 만들었습니다.");
+  });
+  const copyBtn = document.getElementById("cancelCopyBtn");
+  if(copyBtn) copyBtn.addEventListener("click", async ()=>{
+    const ta = document.getElementById("cancelText");
+    if(!ta || !ta.value.trim()){ say("복사할 내용이 없습니다.", true); return; }
+    const payload = "해지리스트\n❗해지확인서 팩스 발급 긴급요청❗\nFAX : " + cancelMyFax() + "\n\n" + ta.value.trim();
+    let ok = true;
+    try{ await navigator.clipboard.writeText(payload); }
+    catch(e){
+      try{
+        const tmp = document.createElement("textarea");
+        tmp.value = payload;
+        tmp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(tmp); tmp.focus(); tmp.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }catch(e2){ ok = false; }
+    }
+    say(ok ? "복사했습니다 ✅" : "복사가 안 됩니다. 칸을 직접 선택해서 복사해주세요.", !ok);
+  });
+  const wordBtn = document.getElementById("cancelWordBtn");
+  if(wordBtn) wordBtn.addEventListener("click", async ()=>{
+    const ta = document.getElementById("cancelText");
+    if(!ta || !ta.value.trim()){ say("내려받을 내용이 없습니다.", true); return; }
+    if(typeof JSZip === "undefined"){ say("워드 파일을 만드는 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.", true); return; }
+    wordBtn.disabled = true;
+    try{
+      const lines = ta.value.replace(/\r/g, "").split("\n");
+      const blob = await buildCancelDocxBlob(lines, cancelMyFax());
+      const name = (covCustName() ? covCustName() + "님 " : "") + "해지리스트.docx";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 4000);
+      say("워드 파일로 저장했습니다.");
+    }catch(e){
+      say("워드 저장 실패: " + (e && e.message ? e.message : e), true);
+    }finally{
+      wordBtn.disabled = false;
+    }
+  });
+})();
 
 /* =========================================================================
    보장분석표(전)/(후) 넓게 보기 -- 페이지 전체 스크롤 + 구분~계약자 줄 고정
@@ -3687,7 +4085,9 @@ function saveDraftNow(){
   clearTimeout(draftTimer); draftTimer = null;
   const now = Date.now();
   try{
-    localStorage.setItem(draftKey(), JSON.stringify({ v:1, savedAt: now, lastResult, afterColumns, nextBeforeColId, currentJobId }));
+    const swTa = document.getElementById("switchText"), cxTa = document.getElementById("cancelText");
+    const texts = { sw: { text: swTa ? swTa.value : "", gen: switchLastGenerated }, cx: { text: cxTa ? cxTa.value : "", gen: cancelLastGenerated } };
+    localStorage.setItem(draftKey(), JSON.stringify({ v:1, savedAt: now, lastResult, afterColumns, nextBeforeColId, currentJobId, texts }));
     showDraftInfo(now);
   }catch(e){ console.warn("자동 저장 실패:", e); }
   const pdf = window.__sourcePdf || null;
@@ -3718,6 +4118,13 @@ async function restoreCoverageDraft(){
   document.getElementById("afterTable").__colSig = null; // 별칭 칸까지 새로 그리기
   renderAfterSheet();
   dlBtn.disabled = !covHasData();
+  // 승환계약/해지리스트: 직접 고쳐 둔 글이 있으면 그대로 되살린다
+  renderSwitchSheet(true); renderCancelSheet(true);
+  if(d.texts){
+    const swTa = document.getElementById("switchText"), cxTa = document.getElementById("cancelText");
+    if(swTa && d.texts.sw && d.texts.sw.text !== d.texts.sw.gen) swTa.value = d.texts.sw.text;
+    if(cxTa && d.texts.cx && d.texts.cx.text !== d.texts.cx.gen) cxTa.value = d.texts.cx.text;
+  }
   status.className = "status ok";
   status.textContent = `${fmtDraftTime(d.savedAt || Date.now())}에 하던 작업을 이어서 불러왔어요. 처음부터 하려면 「🆕 새 작업 열기」를 눌러 주세요.`;
   showDraftInfo(d.savedAt);
@@ -3746,6 +4153,7 @@ function startNewWork(){
   fileInput.value = "";
   logBox.textContent = ""; logCard.style.display = "none";
   dlBtn.disabled = true;
+  renderSwitchSheet(true); renderCancelSheet(true);
   status.className = "status ok";
   status.textContent = "새 작업을 시작했어요. PDF나 보장분석표 엑셀을 올리거나 표에 바로 적어 주세요.";
   try{ localStorage.removeItem(draftKey()); }catch(e){}
@@ -3756,12 +4164,15 @@ function startNewWork(){
 }
 document.getElementById("newWorkBtn").addEventListener("click", startNewWork);
 // 그리기/입력이 있을 때마다 저장 예약 + 표 폭·고정줄 다시 맞추기
-renderPreview = (function(orig){ return function(){ const r = orig.apply(this, arguments); requestAnimationFrame(layoutCovTables); scheduleDraftSave(); return r; }; })(renderPreview);
+let covSyncTimer = null;
+function scheduleSwitchCancel(){ clearTimeout(covSyncTimer); covSyncTimer = setTimeout(()=>{ renderSwitchSheet(); renderCancelSheet(); scheduleDraftSave(); }, 250); }
+renderPreview = (function(orig){ return function(){ const r = orig.apply(this, arguments); requestAnimationFrame(layoutCovTables); scheduleDraftSave(); scheduleSwitchCancel(); return r; }; })(renderPreview);
 renderAfterSheet = (function(orig){ return function(){ const r = orig.apply(this, arguments); requestAnimationFrame(layoutCovTables); scheduleDraftSave(); return r; }; })(renderAfterSheet);
-applyKeptUI = (function(orig){ return function(){ const r = orig.apply(this, arguments); scheduleDraftSave(); return r; }; })(applyKeptUI);
+applyKeptUI = (function(orig){ return function(){ const r = orig.apply(this, arguments); scheduleDraftSave(); scheduleSwitchCancel(); return r; }; })(applyKeptUI);
 document.addEventListener("input", (e)=>{
   if(!(e.target && e.target.closest)) return;
-  if(e.target.closest("#previewTable, #afterTable, #customerNameInput")) scheduleDraftSave();
+  if(e.target.closest("#previewTable, #afterTable, #customerNameInput, #switchText, #cancelText")) scheduleDraftSave();
+  if(e.target.closest("#previewTable, #customerNameInput")) scheduleSwitchCancel();
   if(e.target.closest("#previewTable") && lastResult){
     const cb = document.getElementById("countBadge");
     if(cb) cb.textContent = `상품 ${lastResult.columns.filter(c=>!isBlankBeforeCol(c)).length}건`;
