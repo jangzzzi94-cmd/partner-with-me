@@ -417,6 +417,10 @@ function describeExtra(ex){
     const range = b.min != null && b.max != null ? `${b.min}~${b.max}세` : b.min != null ? `${b.min}세 이상` : `${b.max}세 이하`;
     out.push(range + ": " + part(b));
   });
+  const SEC = { life:"생보", nonlife:"손보" };
+  if(ex.total_sector) out.push(`합산한도는 ${SEC[ex.total_sector] || ex.total_sector} 보험사만 합산`);
+  if(ex.short_sector) out.push(`기간 내 건수·금액은 ${SEC[ex.short_sector] || ex.short_sector} 보험사만`);
+  (Array.isArray(ex.sector_limits) ? ex.sector_limits : []).forEach(function(sl){ if(sl && sl.max_total_limit != null) out.push(`${SEC[sl.sector] || "전체"} 합산 ${won(sl.max_total_limit)}`); });
   if(ex.total_count != null) out.push(`전체 기간 ${ex.total_count}건 초과 불가`);
   if(ex.short_excl_own) out.push("기간 내 건수·금액은 당사 제외");
   if(ex.src) out.push("원문: " + ex.src);

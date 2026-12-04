@@ -3030,6 +3030,17 @@ function sameInsurer(a, b){
   if(!x || !y) return false;
   return x === y || (x.length >= 3 && y.startsWith(x)) || (y.length >= 3 && x.startsWith(y));
 }
+// 보험사 업권(생명보험사 / 손해보험사) 구분 -- "손보만 합산", "생보만 합산" 한도에 쓴다
+const SECTOR_LABEL = { life: "생보", nonlife: "손보" };
+const NONLIFE_WORDS = ["손해", "손보", "화재", "해상", "메리츠", "db손", "kb손", "aig", "롯데", "mg손", "하나손", "캐롯", "악사", "axa", "에이스", "처브손", "nh손", "농협손", "흥국화재", "한화손", "삼성화재", "현대해상", "더케이", "서울보증"];
+const LIFE_WORDS = ["생명", "라이프", "생보", "미래에셋", "교보", "동양", "abl", "aia", "메트", "푸본", "kdb", "농협생명", "라이나생명", "처브라이프", "bnp", "카디프", "im라이프", "우체국"];
+function insurerSector(name){
+  const n = normInsurer(name); if(!n) return null;
+  if(NONLIFE_WORDS.some(w=> n.includes(w))) return "nonlife";
+  if(LIFE_WORDS.some(w=> n.includes(w))) return "life";
+  if(n === "라이나") return "life";
+  return null;
+}
 function findInsurerKey(insurer){
   if(otherCompanyLimitsMap[insurer]) return insurer;
   return Object.keys(otherCompanyLimitsMap).find(k=> sameInsurer(k, insurer)) || null;
@@ -3144,8 +3155,10 @@ function computeLimitWarnings(){
       if(!ownNewCols.length) return;
       // 단기집중이 "당사 제외"인 보험사는 이 보험사 계약을 빼고 센다
       const exclOwn = !!ex.short_excl_own;
-      const shortNew = exclOwn ? newColsAtRow.filter(i=> !sameInsurer(afterColumns[i].insurer, insurer)) : newColsAtRow;
-      const shortKept = exclOwn ? keptColsAtRow.filter(c=> !sameInsurer(c.insurer, insurer)) : keptColsAtRow;
+      // "손보", "생보"처럼 한쪽 업권만 합산하는 한도는 그 업권 보험사 계약만 센다 (업권을 모르는 보험사는 놓치지 않게 포함)
+      const inSector = (ins, sec)=> !sec || !insurerSector(ins) || insurerSector(ins) === sec;
+      const shortNew = newColsAtRow.filter(i=> (!exclOwn || !sameInsurer(afterColumns[i].insurer, insurer)) && inSector(afterColumns[i].insurer, ex.short_sector));
+      const shortKept = keptColsAtRow.filter(c=> (!exclOwn || !sameInsurer(c.insurer, insurer)) && inSector(c.insurer, ex.short_sector));
       const recentOf = months=> shortKept.filter(c=>{
         const m = monthsSinceDate(parseKoreanDurationStartDate(c.duration));
         return m != null && m <= months;
@@ -3156,9 +3169,20 @@ function computeLimitWarnings(){
       if(ex.silson && silson) basis.push("실손가입자 한도");
       if(Array.isArray(ex.age) && ex.age.length) basis.push(age != null ? `보험나이 ${age}세 기준` : "나이 확인 안 됨 → 낮은 한도");
 
-      if(limit.max_total_limit != null && (existingTotal + newSumAll) > limit.max_total_limit){
-        reasons.push(`합산한도 초과 (기존 유지 ${existingTotal.toLocaleString()}만원 + 신규가입 전체 ${newSumAll.toLocaleString()}만원 = ${(existingTotal+newSumAll).toLocaleString()}만원 > 한도 ${Number(limit.max_total_limit).toLocaleString()}만원)`);
-      }
+      const sectorSum = sec=> ({
+        kept: keptColsAtRow.filter(c=> inSector(c.insurer, sec)).reduce((t,c)=> t + val(c), 0),
+        add: newColsAtRow.filter(i=> inSector(afterColumns[i].insurer, sec)).reduce((t,i)=> t + val(afterColumns[i]), 0),
+      });
+      const totalChecks = [];
+      if(limit.max_total_limit != null) totalChecks.push({ sec: ex.total_sector || null, lim: limit.max_total_limit });
+      (Array.isArray(ex.sector_limits) ? ex.sector_limits : []).forEach(sl=>{ if(sl && sl.max_total_limit != null) totalChecks.push({ sec: sl.sector || null, lim: sl.max_total_limit }); });
+      totalChecks.forEach(tc=>{
+        const sm = tc.sec ? sectorSum(tc.sec) : { kept: existingTotal, add: newSumAll };
+        if(sm.kept + sm.add > tc.lim){
+          const secTxt = tc.sec ? `${SECTOR_LABEL[tc.sec]} ` : "";
+          reasons.push(`${secTxt}합산한도 초과 (기존 유지 ${sm.kept.toLocaleString()}만원 + 신규가입 ${sm.add.toLocaleString()}만원 = ${(sm.kept+sm.add).toLocaleString()}만원 > 한도 ${Number(tc.lim).toLocaleString()}만원)`);
+        }
+      });
 
       // 전체 기간 건수 한도 (예: 종수술 총 4구좌, 3건 이내) -- 같은 회사 여러 건도 각각 센다
       if(ex.total_count != null){
