@@ -132,6 +132,11 @@
   .nn-scope{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;}
   .nn-scope button{border:none;background:#fff;padding:6px 13px;font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;}
   .nn-scope button.on{background:var(--navy-900);color:#fff;}
+  .nn-who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;}
+  .nn-who .lb{font-size:12px;font-weight:800;color:var(--muted);margin-right:2px;}
+  .nn-who button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:700;color:var(--navy-800);cursor:pointer;font-family:inherit;}
+  .nn-who button:hover{border-color:var(--navy-600);}
+  .nn-who button.on{background:var(--navy-900);border-color:var(--navy-900);color:#fff;}
   .nn-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
   .nn-all{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--navy-800);cursor:pointer;font-family:inherit;}
   .nn-all:hover{border-color:var(--navy-600);}
@@ -537,9 +542,10 @@
   <div class="md-head"><span>⚠️ 정상외 계약 <small style="font-weight:600;color:var(--muted);font-size:12px;">최종납입일 최근순</small></span><button type="button" data-close="nnModal" aria-label="닫기">✕</button></div>
   <div class="md-body">
     <div class="nn-tools">
-      <div class="nn-scope" id="nnScope" style="display:none;"><button type="button" data-nnscope="mine" class="on">내 고객</button><button type="button" data-nnscope="team">팀 전체</button></div>
+      <div class="nn-scope" id="nnScope" style="display:none;"><button type="button" data-nnscope="mine" class="on">내 고객</button><button type="button" data-nnscope="team">팀원 전체</button></div>
       <div class="nn-chips" id="nnChips"></div>
     </div>
+    <div class="nn-who" id="nnWho" style="display:none;"></div>
     <div class="nn-msg" id="nnMsg"></div>
     <div class="ctl-wrap"><div class="nn-list" id="nnList"></div></div>
   </div>
@@ -3054,7 +3060,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
   var CT_FIELDS = ['nm', 'prem', 'st', 'holder', 'dt', 'lp'];
   var CT_FIELD_LABEL = { nm: '상품명', prem: '보험료', st: '계약상태', holder: '계약자', dt: '계약일', lp: '최종납입일' };
   // 피보험자 이름이 같은 고객과 연결. 이름이 같은 고객이 여럿일 때만 주민번호 앞 6자리(생년월일)로 가린다
-  function ctMatch(rows, list, who){
+  function ctMatch(rows, list, who, ownerUid){
     var byName = {};
     (list || customers).forEach(function(c){ if(c.deleted_at) return; var k = ctKey(dispName(c)); if(k) (byName[k] = byName[k] || []).push(c); });
     var per = {}, unmatched = {}, ambiguous = {}, nUn = 0, nAmb = 0;
@@ -3074,6 +3080,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
       }
       if(!hit){ ambiguous[x.insured] = (ambiguous[x.insured] || 0) + 1; nAmb++; x._amb = 1; return; }
       x._hit = (x._hit || 0) + 1;
+      if(!x._own) x._own = { uid: ownerUid || uid, name: who || myNameCache || '', cid: hit.id };
       (per[hit.id] = per[hit.id] || { c: hit, rows: [] }).rows.push(x);
     });
     var items = Object.keys(per).map(function(k){ return per[k]; }), added = 0, changed = 0, same = 0, stChanges = {}, detail = [];
@@ -3155,15 +3162,16 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     }
     if(plan.nUn){
       var names = Object.keys(plan.unmatched).sort();
-      var d = h('details'); d.appendChild(h('summary', { text: '고객리스트에 없는 피보험자 ' + plan.nUn + '건 (' + names.length + '명) — 건너뜀' }));
+      var d = h('details'); d.appendChild(h('summary', { text: '고객리스트에 없는 피보험자 ' + plan.nUn + '건 (' + names.length + '명) — 고객에는 안 붙고 ⚠️ 정상외 계약 목록에만 들어가요' }));
       d.appendChild(h('div', { text: names.join(', ') })); box.appendChild(d);
     }
     if(plan.nAmb){
       var an = Object.keys(plan.ambiguous).sort();
       box.appendChild(h('div', { class: 'warn', text: '⚠ 동명이인이라 구분하지 못한 ' + plan.nAmb + '건 — 건너뜀: ' + an.join(', ') + ' (고객의 주민등록번호 앞자리를 넣으면 구분돼요)' }));
     }
-    if(!todo.length) box.appendChild(h('div', { text: '새로 추가하거나 바꿀 내용이 없어요.' }));
-    $('ctApply').disabled = !todo.length; $('ctApply').textContent = todo.length ? todo.length + '명 반영하기' : '반영하기';
+    if(!todo.length) box.appendChild(h('div', { text: '고객에 새로 붙이거나 바꿀 내용은 없어요. 저장하면 계약 ' + plan.total + '건이 ⚠️ 정상외 계약 목록에 반영돼요.' }));
+    var nRows = (plan.rows || []).length;
+    $('ctApply').disabled = !todo.length && !nRows; $('ctApply').textContent = todo.length ? todo.length + '명 반영하기' : '계약 ' + nRows + '건 저장하기';
   }
   async function ctHandle(file){
     if(!file || ctBusy) return;
@@ -3171,20 +3179,19 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     try{
       var rows = await ctReadFile(file);
       if(!rows.length){ msg.className = 'imp-msg err'; msg.textContent = '계약 행을 찾지 못했어요. 신계약 엑셀이 맞는지 확인해 주세요.'; return; }
-      var plan = null;
+      var plan = null, team = null;
       if(await isMeSM()){
         // SM: 엑셀의 계약을 내 고객 + 팀원 각자의 고객리스트 전체와 맞춘다(모집자명이 전부 SM이어도).
         // 피보험자가 그 사람의 고객이면 그 사람 고객에 저장 → 팀원은 자기 고객 것만, SM은 팀 전체를 본다.
         msg.textContent = '팀원 고객 불러오는 중…';
-        var team = null;
         try{ team = await loadTeamForContracts(); }
         catch(e){ console.error(e); msg.className = 'imp-msg err'; msg.textContent = '팀원 고객을 불러오지 못했어요: ' + errText(e) + ' (contracts_team_migration.sql을 먼저 실행해야 해요)'; return; }
-        rows.forEach(function(x){ delete x._hit; delete x._amb; });
+        rows.forEach(function(x){ delete x._hit; delete x._amb; delete x._own; });
         var parts = [{ who: '', owner: null, plan: ctMatch(rows, customers, '') }];
         var nameOf = {}; team.members.forEach(function(m){ nameOf[m.uid] = m.name; });
         Object.keys(team.byOwner).sort(function(a, b){ return String(nameOf[a] || '').localeCompare(String(nameOf[b] || ''), 'ko'); }).forEach(function(uid){
           var nm = nameOf[uid] || (team.byOwner[uid][0] && team.byOwner[uid][0]._ownerName) || '팀원';
-          parts.push({ who: nm, owner: uid, plan: ctMatch(rows, team.byOwner[uid], nm) });
+          parts.push({ who: nm, owner: uid, plan: ctMatch(rows, team.byOwner[uid], nm, uid) });
         });
         plan = ctMergePlans(parts); plan.team = true; plan.total = rows.length;
         // 어느 누구의 고객과도 안 맞은 계약만 "건너뜀"으로 센다
@@ -3196,7 +3203,9 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
         });
         plan.people = plan.people.filter(function(p){ return p.who === '나' || p.matched; });
       }
+      else { rows.forEach(function(x){ delete x._hit; delete x._amb; delete x._own; }); }
       if(!plan) plan = ctMatch(rows);
+      plan.rows = rows; plan.members = team ? team.members : [];
       ctPlan = plan; msg.textContent = '';
       ctShow(ctPlan, file.name);
     }catch(e){ console.error(e); msg.className = 'imp-msg err'; msg.textContent = errText(e); }
@@ -3229,13 +3238,30 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
       }catch(e){ console.error(e); fail += chunk.length; if(!firstErr) firstErr = errText(e); }
       prog();
     }
-    ctBusy = false; ncache = null; renderList(); nnTeamCache = null;
+    // 정상외 계약 목록용: 고객과 맞든 안 맞든 엑셀의 계약 전부를 team_contracts에 저장
+    var tcWarn = '';
+    try{ await tcSaveRows(ctPlan); }
+    catch(e){ console.error(e); tcWarn = '정상외 계약 목록 저장 실패: ' + errText(e) + ' (team_contracts_migration.sql을 먼저 실행해야 해요)'; }
+    ctBusy = false; ncache = null; renderList(); nnTeamCache = null; nnTcCache = null;
+    if(tcWarn){ msg.className = 'imp-msg err'; msg.textContent = (done ? done + '명 반영 · ' : '') + tcWarn; return; }
     if(fail){ msg.className = 'imp-msg err'; msg.textContent = done + '명 반영, ' + fail + '명 실패: ' + firstErr; $('ctApply').disabled = !ctPlan.items.some(function(it){ return it.touched && !it.saved; }); }
-    else { closeModal('ctModal'); ctPlan = null; showToast(done + '명의 계약을 반영했어요'); }
+    else { var nr = (ctPlan.rows || []).length; closeModal('ctModal'); ctPlan = null; showToast((done ? done + '명의 계약을 반영했어요 · ' : '') + '계약 ' + nr + '건 저장'); }
+  }
+  // 엑셀 계약 → team_contracts. 담당자: 고객과 맞으면 그 고객의 주인, 안 맞으면 모집자명이 팀원 이름과 같으면 그 팀원, 아니면 올린 사람
+  async function tcSaveRows(plan){
+    var rows = (plan && plan.rows) || [];
+    if(!rows.length) return;
+    var byName = {}; (plan.members || []).forEach(function(m){ var k = ctKey(m.name); if(k && !byName[k]) byName[k] = m; });
+    var items = rows.map(function(x){
+      var o = x._own, m = !o && x.rc ? byName[ctKey(x.rc)] : null;
+      return { ins: x.ins, no: x.no, insured: x.insured, holder: x.holder, nm: x.nm, prem: (x.prem === '' || x.prem == null || isNaN(x.prem)) ? '' : String(x.prem), st: x.st, dt: x.dt, lp: x.lp || '', rc: x.rc || '',
+        owner_uid: o ? o.uid : (m ? m.uid : uid), owner_name: o ? o.name : (m ? m.name : (myNameCache || '')), customer_id: o ? o.cid : '' };
+    });
+    for(var i = 0; i < items.length; i += 200) must(await sb.rpc('upsert_team_contracts', { p_items: items.slice(i, i + 200) }));
   }
 
   /* ---------------- ⚠️ 정상외 계약: 해지·실효·청약철회 등, 최종납입일 최근순 ---------------- */
-  var nnScope = 'mine', nnTeamCache = null, nnOff = { '정상': true }; // '정상'은 체크하면 같이 보임(SM이 팀 계약 전체 보기)
+  var nnScope = 'mine', nnTeamCache = null, nnTcCache = null, nnTcErr = '', nnWho = '', nnOff = { '정상': true }; // '정상'은 체크하면 같이 보임(SM이 팀 계약 전체 보기)
   // 최종납입일 최근순, 같으면 계약일 최근순. 최종납입일이 없는 계약은 맨 아래로
   function nnSortKey(x){ return (x.lp ? '1' + String(x.lp) : '0') + '|' + String(x.dt || ''); }
   function nnCollect(list, ownerName){
@@ -3250,7 +3276,38 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     });
     return out;
   }
+  // team_contracts: 엑셀로 올린 계약 전부(고객리스트에 없는 피보험자 포함). 표가 아직 없으면 고객에 붙은 계약만 보여 준다
+  async function nnTcRows(){
+    if(nnTcCache) return nnTcCache;
+    var all = [], from = 0;
+    try{
+      while(true){
+        var r = await sb.from('team_contracts').select('*').range(from, from + 999);
+        if(r.error) throw r.error;
+        all = all.concat(r.data || []);
+        if(!r.data || r.data.length < 1000) break;
+        from += 1000;
+      }
+      nnTcErr = '';
+    }catch(e){ console.error(e); nnTcErr = errText(e); all = []; }
+    nnTcCache = all;
+    return all;
+  }
   async function nnRows(){
+    var base = await nnBaseRows(), tc = await nnTcRows(), team = nnScope === 'team';
+    var have = {}; base.forEach(function(r){ have[r.x.ins + '|' + r.x.no] = 1; });
+    var extra = [];
+    tc.forEach(function(t){
+      if(!t.st || have[t.ins + '|' + t.no]) return;
+      var mineRow = !t.owner_uid || t.owner_uid === uid;
+      if(!team && !mineRow) return;
+      var c = { id: t.customer_id, name: t.insured || '', _owner: mineRow ? null : t.owner_uid, _tc: true };
+      var x = { ins: t.ins, no: t.no, nm: t.nm, prem: t.prem == null ? '' : Number(t.prem), st: t.st, holder: t.holder, dt: t.dt, lp: t.lp };
+      extra.push({ c: c, x: x, st: String(t.st).trim(), own: mineRow ? (myNameCache || '나') : (t.owner_name || '') });
+    });
+    return base.concat(extra);
+  }
+  async function nnBaseRows(){
     if(nnScope !== 'team') return nnCollect(customers, '');
     if(!nnTeamCache){
       $('nnMsg').textContent = '팀원 계약 불러오는 중…';
@@ -3267,6 +3324,22 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     var rows;
     try{ rows = await nnRows(); }
     catch(e){ console.error(e); msgEl.textContent = '팀원 계약을 불러오지 못했어요: ' + errText(e) + ' (contracts_team_migration.sql을 먼저 실행해야 해요)'; return; }
+    var team = nnScope === 'team';
+    // 담당자별 보기(팀 전체일 때): 상태 체크를 적용한 건수로 보여 준다
+    var whoBox = $('nnWho'); whoBox.innerHTML = '';
+    whoBox.style.display = team ? '' : 'none';
+    if(team){
+      var wc = {}, wTot = 0;
+      rows.forEach(function(r){ if(nnOff[r.st]) return; var k = r.own || '(담당자 없음)'; wc[k] = (wc[k] || 0) + 1; wTot++; });
+      if(nnWho && !wc[nnWho]) wc[nnWho] = 0;
+      var me = myNameCache || '나';
+      var names = Object.keys(wc).sort(function(a, b){ return (b === me) - (a === me) || a.localeCompare(b, 'ko'); });
+      whoBox.appendChild(h('span', { class: 'lb', text: '담당자' }));
+      [''].concat(names).forEach(function(k){
+        whoBox.appendChild(h('button', { type: 'button', class: (nnWho === k ? 'on' : ''), text: (k || '전체') + ' ' + (k ? wc[k] : wTot), onclick: function(){ nnWho = k; nnRender(); } }));
+      });
+      if(nnWho) rows = rows.filter(function(r){ return (r.own || '(담당자 없음)') === nnWho; });
+    }
     var cnt = {}; rows.forEach(function(r){ cnt[r.st] = (cnt[r.st] || 0) + 1; });
     chips.innerHTML = '';
     // 상태 체크 한 번에: 전체 선택(정상 제외) / 전체 해제
@@ -3284,17 +3357,17 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     });
     rows = rows.filter(function(r){ return !nnOff[r.st]; });
     rows.sort(function(a, b){ var ka = nnSortKey(a.x), kb = nnSortKey(b.x); return ka < kb ? 1 : (ka > kb ? -1 : 0); });
-    var team = nnScope === 'team';
     list.classList.toggle('team', team);
     var noLp = rows.filter(function(r){ return !r.x.lp; }).length;
-    msgEl.textContent = rows.length ? (rows.length + '건' + (noLp ? ' · 최종납입일이 없는 ' + noLp + '건은 맨 아래에 있어요 (계약리스트 엑셀을 다시 올리면 채워져요)' : '')) : (Object.keys(cnt).length ? '선택한 상태가 없어요. 위에서 보고 싶은 상태를 체크해 주세요.' : '정상 외 계약이 없어요.');
+    var tcNote = nnTcErr ? ' · ⚠ 고객리스트에 없는 계약은 아직 안 보여요 (team_contracts_migration.sql 실행 후 계약리스트 엑셀을 다시 올려 주세요)' : '';
+    msgEl.textContent = (rows.length ? (rows.length + '건' + (noLp ? ' · 최종납입일이 없는 ' + noLp + '건은 맨 아래에 있어요 (계약리스트 엑셀을 다시 올리면 채워져요)' : '')) : (Object.keys(cnt).length ? '선택한 상태가 없어요. 위에서 보고 싶은 상태를 체크해 주세요.' : '정상 외 계약이 없어요.')) + tcNote;
     if(!rows.length) return;
     var hd = h('div', { class: 'nn-row hd' });
     ['최종납입일', '상태', '피보험자', '보험사', '상품명', '보험료', '계약일', team ? '담당자' : ''].forEach(function(t){ hd.appendChild(h('div', { text: t })); });
     list.appendChild(hd);
     rows.forEach(function(r){
-      var x = r.x, mine = !r.c._owner;
-      var row = h('div', { class: 'nn-row' + (mine ? ' go' : ''), title: mine ? '눌러서 고객 열기' : (r.own + '님 고객') });
+      var x = r.x, mine = !r.c._owner && !!r.c.id && (!r.c._tc || !!getCust(r.c.id));
+      var row = h('div', { class: 'nn-row' + (mine ? ' go' : ''), title: mine ? '눌러서 고객 열기' : (r.c._tc ? (r.c.id ? '' : '고객리스트에 없는 피보험자') + (team && r.own ? ' · 담당 ' + r.own : '') : (r.own + '님 고객')) });
       row.appendChild(h('div', { class: 'lp', text: x.lp ? String(x.lp).replace(/-/g, '.') : '-' }));
       row.appendChild(h('div', {}, [h('span', { class: 'st ' + stClass(r.st), text: r.st })]));
       row.appendChild(h('div', { class: 'cu', text: dispName(r.c) || '', title: dispName(r.c) || '' }));
@@ -3316,7 +3389,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     $('nnBtn').addEventListener('click', nnOpen);
     $('nnScope').addEventListener('click', function(e){
       var b = e.target.closest('[data-nnscope]'); if(!b) return;
-      nnScope = b.dataset.nnscope;
+      nnScope = b.dataset.nnscope; nnWho = '';
       $('nnScope').querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
       nnRender();
     });
