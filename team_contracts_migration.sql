@@ -21,10 +21,16 @@ create table if not exists public.team_contracts (
 
 alter table public.team_contracts enable row level security;
 
--- 읽기: SM(admin)은 전부, 팀원은 본인 담당 계약만
+-- 읽기: SM(admin)은 전부, 팀원은 본인 담당 계약만 (담당자 = 엑셀 A열 모집자명, 띄어쓰기 무시하고 프로필 이름과 비교)
 drop policy if exists team_contracts_select on public.team_contracts;
 create policy team_contracts_select on public.team_contracts
-  for select to authenticated using (is_admin(auth.uid()) or owner_uid = auth.uid());
+  for select to authenticated using (
+    is_admin(auth.uid())
+    or owner_uid = auth.uid()
+    or regexp_replace(coalesce(owner_name, ''), '\s', '', 'g') <> '' and
+       regexp_replace(coalesce(owner_name, ''), '\s', '', 'g') =
+       (select regexp_replace(coalesce(p.name, ''), '\s', '', 'g') from public.profiles p where p.id = auth.uid())
+  );
 
 -- 지우기: SM만
 drop policy if exists team_contracts_delete_admin on public.team_contracts;
@@ -32,6 +38,7 @@ create policy team_contracts_delete_admin on public.team_contracts
   for delete to authenticated using (is_admin(auth.uid()));
 
 -- 저장: 아래 함수로만 (SM은 전부, 팀원은 본인 담당이거나 아직 담당자가 없는 계약만)
+-- 다시 실행해도 괜찮아요 (표는 그대로 두고 규칙·함수만 새로 고침)
 create or replace function public.upsert_team_contracts(p_items jsonb)
 returns integer
 language plpgsql
@@ -62,7 +69,7 @@ begin
         dt          = coalesce(nullif(it->>'dt', ''), dt),
         lp          = coalesce(nullif(it->>'lp', ''), lp),
         rc          = coalesce(nullif(it->>'rc', ''), rc),
-        owner_uid   = coalesce(new_owner, owner_uid),
+        owner_uid   = case when adm then new_owner else me end,
         owner_name  = coalesce(nullif(it->>'owner_name', ''), owner_name),
         customer_id = coalesce(nullif(it->>'customer_id', '')::uuid, customer_id),
         updated_at  = now(),
