@@ -21,13 +21,14 @@
   .feature-card .icon{margin-bottom:8px;font-size:26px;}
   .feature-card h3{margin:0;}
   @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
+  @media (max-width:640px){.navbar{padding:14px 16px;gap:10px;}.navbar nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;}.navbar nav a{margin-left:0;font-size:13.5px;}}
   @media (max-width:640px){.card-grid{grid-template-columns:1fr 1fr;gap:10px;}.feature-card{padding:16px 14px;}.feature-card h3{font-size:15px;}}
 </style>
 </head>
 <body>
 <div class="navbar">
 <a href="dashboard.html" class="brand">With <span>Partners</span></a>
-<nav><a href="admin.html" id="adminLink" style="display:none">관리자</a><a href="admin-limits.html" id="adminLimitsLink" style="display:none">당타사한도</a><a href="profile.html">프로필</a><a href="#" id="logoutLink">로그아웃</a></nav>
+<nav><a href="admin.html" id="adminLink" style="display:none">관리자</a><a href="admin-limits.html" id="adminLimitsLink" style="display:none">당타사한도</a><a href="mobile-app.html?next=dashboard.html" id="appInstallLink" style="display:none">📲 앱 설치</a><a href="profile.html">프로필</a><a href="#" id="logoutLink">로그아웃</a></nav>
 </div>
 <div class="dash-wrap">
 <h1>안녕하세요<span id="userEmail"></span> 👋</h1>
@@ -354,6 +355,8 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
 /* 대시보드를 PWA로 따로 설치하는 기능은 없앴다 — 이제 앱 설치 안내는
    위드파트너스 모바일 전용 앱(mobile-app.html, 로그인 직후 안내) 하나로 통합했다. */
 try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){}); }catch(e){}
+// 휴대폰 인터넷(앱 밖)으로 들어왔을 때만 「📲 앱 설치」 버튼을 보여 준다. 자동 안내는 없음
+try{ var ua0 = navigator.userAgent || ''; if(/Android|iPhone|iPad|iPod/i.test(ua0) && !/WithPartnersApp/i.test(ua0)){ var al = document.getElementById('appInstallLink'); if(al) al.style.display = ''; } }catch(e){}
 </script>
 <script>
 (function(){

@@ -64,9 +64,9 @@ function nextAfterLogin(dest){
     var ua = navigator.userAgent || '';
     var alreadyInApp = /WithPartnersApp/i.test(ua);
     var isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
-    if(!alreadyInApp && isMobile){
-      return 'mobile-app.html?next=' + encodeURIComponent(dest);
-    }
+    // 로그인할 때마다 앱 설치 안내가 떠서 불편하다는 요청으로 자동 안내는 껐다.
+    // 앱이 필요한 사람은 대시보드 위쪽 「📲 앱 설치」 버튼으로 직접 들어가 설치한다.
+    void alreadyInApp; void isMobile;
   }catch(e){}
   return dest;
 }
