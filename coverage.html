@@ -1911,6 +1911,26 @@ function strictPremiumNum(raw){
   return Number.isFinite(n) ? n : null;
 }
 
+// 보험료 칸 표기: 숫자만 넣으면 "1,000,000원"처럼 보이게(입력 중에는 원래 숫자 그대로).
+// 저장되는 값/엑셀 다운로드는 그대로이고 화면 표기만 바꾼다.
+const PREM_SEL = '.pv-meta-input[data-field="premium"], .af-meta-input[data-field="premium"]';
+function premDisp(raw){
+  const s = String(raw==null?"":raw).trim();
+  if(!/^[\d,]+(\.\d+)?\s*원?$/.test(s)) return s;
+  const n = strictPremiumNum(s);
+  return n == null ? s : n.toLocaleString("ko-KR") + "원";
+}
+function premRaw(inp){
+  const i = Number(inp.dataset.col);
+  if(inp.classList.contains("pv-meta-input")){ const c = lastResult && lastResult.columns[i]; return c ? String(c.header.premium||"") : inp.value; }
+  const col = afterColumns[i]; return col ? String(col.premium||"") : inp.value;
+}
+function premFormatIn(root){
+  (root||document).querySelectorAll(PREM_SEL).forEach(inp=>{ if(inp !== document.activeElement){ const v = premDisp(premRaw(inp)); if(inp.value !== v) inp.value = v; } });
+}
+document.addEventListener("focusin", e=>{ const t = e.target; if(t && t.matches && t.matches(PREM_SEL)){ const v = premRaw(t); if(t.value !== v) t.value = v; } });
+document.addEventListener("focusout", e=>{ const t = e.target; if(t && t.matches && t.matches(PREM_SEL)){ const v = premDisp(premRaw(t)); if(t.value !== v) t.value = v; } });
+
 // 상품별 보험료 텍스트에서 위 규칙으로 숫자로 인정되는 것만 모두 더함
 // ("보험료미제공"처럼 숫자가 아닌 값이나, 숫자와 글자가 섞인 값은 0으로 취급).
 function sumPremiums(columns){
@@ -2013,6 +2033,7 @@ function renderPreview(result){
 
   html += "</tbody>";
   table.innerHTML = html;
+  premFormatIn(table);
   wireExcelPaste(table);
   wireGridEnterNav(table);
   wireDragSelect(table);
@@ -2662,6 +2683,7 @@ function renderMasterTable(){
   });
   html += "</tbody>";
   table.innerHTML = html;
+  premFormatIn(table);
   wireExcelPaste(table);
   wireGridEnterNav(table);
   wireDragSelect(table);
@@ -3521,6 +3543,7 @@ function buildAfterSheetSkeleton(){
 
   html += "</tbody>";
   table.innerHTML = html;
+  premFormatIn(table);
   table.__colSig = afterColumns.map(c=> c.source + ":" + (c.sourceId||"")).join("|");
   wireExcelPaste(table);
   wireGridEnterNav(table);
@@ -3599,7 +3622,7 @@ function applyColumnValuesToDom(i){
   if(pn && pn.value !== (col.productName||"")) pn.value = col.productName||"";
   table.querySelectorAll(`.af-meta-input[data-col="${i}"]`).forEach(inp=>{
     const field = inp.dataset.field;
-    const v = col[field] || "";
+    const v = (field === "premium" && inp !== document.activeElement) ? premDisp(col[field] || "") : (col[field] || "");
     if(inp.value !== v) inp.value = v;
   });
   const totalEl = document.getElementById("afterPremiumTotalCell");
