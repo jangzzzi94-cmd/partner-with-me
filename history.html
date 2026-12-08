@@ -47,6 +47,17 @@ table.result td.auto-hit{background:#ffe0b2 !important; font-weight:600;}
 .drop input{display:none;}
 .drop .hint{font-size:12px; color:#9a927e; margin-top:4px;}
 .drop .icon{font-size:20px; margin-bottom:4px;}
+.slot-lights{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;}
+@media (max-width:640px){ .slot-lights{grid-template-columns:1fr;} }
+.slot-light{display:flex;align-items:center;gap:8px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 12px;font-size:13.5px;cursor:pointer;font-family:inherit;color:var(--ink);min-width:0;}
+.slot-light:hover{border-color:var(--ink-soft);}
+.slot-light b{flex:0 0 auto;font-weight:700;}
+.slot-light .sl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--ink-soft);text-align:right;}
+.slot-light .dot{flex:0 0 12px;width:12px;height:12px;border-radius:50%;background:#e74c3c;box-shadow:0 0 0 3px #fde3e0;}
+.slot-light.on .dot{background:#22a35a;box-shadow:0 0 0 3px #d6f2e1;}
+.slot-light.busy .dot{background:#f0b429;box-shadow:0 0 0 3px #fdf0cf;}
+.slot-msg{margin-top:10px;font-size:12.5px;line-height:1.6;color:#b5453a;white-space:pre-line;}
+.slot-msg:empty{display:none;}
 .filename{margin-top:10px; font-size:12.5px; font-family:var(--mono);background:#f1efe6; border-radius:6px; padding:7px 9px;display:none; word-break:break-all;}
 .filename.show{display:block;}
 .run-row{display:flex; align-items:center; gap:14px; margin:24px 0;}
@@ -128,45 +139,23 @@ button.secondary:hover{background:#e2eee2;}
   </div>
   <h1>병력정리 자동 매칭</h1>
   <div class="privacy">업로드한 파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다</div>
-  <div class="grid2">
-    <div class="card">
-      <h3><span class="n">1</span> 기본진료정보 파일</h3>
-      <label class="drop" id="drop1">
-        <input type="file" id="file1" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">📄</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-      </label>
-      <div class="filename" id="fname1"></div>
+  <div class="card" style="margin:28px 0 20px;">
+    <h3><span class="n">1</span> 병력 파일 올리기 <span style="font-weight:400;color:var(--ink-soft);font-size:12px;">기본·세부·자동차기본·자동차세부·처방조제를 한 번에</span></h3>
+    <label class="drop" id="dropAll">
+      <input type="file" id="fileAll" accept=".xlsx,.xls,.xlsm,.pdf" multiple>
+      <div class="icon">📂</div>
+      <div>클릭 또는 파일을 한꺼번에 끌어다 놓으세요</div>
+      <div class="hint">파일 내용을 읽어서 어떤 서식인지 자동으로 알아봐요 (PDF·엑셀)</div>
+    </label>
+    <div class="slot-lights" id="slotLights">
+      <button type="button" class="slot-light" data-slot="1" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>진료기본</b><span class="sl-name">없음</span></button>
+      <button type="button" class="slot-light" data-slot="3" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>자동차기본</b><span class="sl-name">없음</span></button>
+      <button type="button" class="slot-light" data-slot="2" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>진료세부</b><span class="sl-name">없음</span></button>
+      <button type="button" class="slot-light" data-slot="4" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>자동차세부</b><span class="sl-name">없음</span></button>
+      <button type="button" class="slot-light" data-slot="5" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>처방조제</b><span class="sl-name">없음</span></button>
     </div>
-    <div class="card">
-      <h3><span class="n">2</span> 세부진료정보 파일</h3>
-      <label class="drop" id="drop2">
-        <input type="file" id="file2" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">📄</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-      </label>
-      <div class="filename" id="fname2"></div>
-    </div>
-  </div>
-  <div class="grid2">
-    <div class="card">
-      <h3><span class="n">3</span> 자동차사고 기본진료정보 <span style="font-weight:400;color:var(--muted,#888);font-size:12px;">(선택)</span></h3>
-      <label class="drop" id="drop3">
-        <input type="file" id="file3" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">🚗</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-      </label>
-      <div class="filename" id="fname3"></div>
-    </div>
-    <div class="card">
-      <h3><span class="n">4</span> 자동차사고 세부진료정보 <span style="font-weight:400;color:var(--muted,#888);font-size:12px;">(선택)</span></h3>
-      <label class="drop" id="drop4">
-        <input type="file" id="file4" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">🚗</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-      </label>
-      <div class="filename" id="fname4"></div>
-    </div>
+    <input type="file" id="fileSlotPick" accept=".xlsx,.xls,.xlsm,.pdf" style="display:none;">
+    <div class="slot-msg" id="slotMsg"></div>
   </div>
   <div class="run-row">
     <button class="primary" id="runBtn" disabled>매칭 실행</button>
@@ -301,14 +290,22 @@ function treatGroupsOf(name){ const s=String(name||""); return DENTAL_TREAT_GROU
 const DENTAL_MAJOR_RE = /임플란트|implant|고정체|지대주|치조골\s*이식|골이식/i;
 
 const HEADERS_FIXED = ["순번","진료시작일","병·의원&약국","진단과","입원/외래","주상병코드","주상병명","내원일수","내가 낸 의료비(진료비)","내복약일수","수술내역"];
-let file1=null, file2=null, file3=null, file4=null;
+let file1=null, file2=null, file3=null, file4=null, file5=null; // 5 = 처방조제
 let lastResult=null;
 // 파일 1~4 중 PDF로 올린 것들을 기억해 둔다 -- 저장할 때 그 PDF를 고객에게도 같이 저장하기 위해서다.
 // { file, doc, wasLocked } -- doc은 비밀번호를 풀어서 연 pdf.js 문서(저장 시 다시 찍어내기용).
-const PDF_SLOT = {1:null, 2:null, 3:null, 4:null};
-const PDF_SLOT_LABEL = {1:"기본", 2:"세부", 3:"자동차기본", 4:"자동차세부"};
-const PDF_SLOT_KEY = {1:"hist1", 2:"hist2", 3:"hist3", 4:"hist4"};
-function resetPdfSlots(){ PDF_SLOT[1]=PDF_SLOT[2]=PDF_SLOT[3]=PDF_SLOT[4]=null; }
+const PDF_SLOT = {1:null, 2:null, 3:null, 4:null, 5:null};
+const PDF_SLOT_LABEL = {1:"기본", 2:"세부", 3:"자동차기본", 4:"자동차세부", 5:"처방조제"};
+const PDF_SLOT_KEY = {1:"hist1", 2:"hist2", 3:"hist3", 4:"hist4", 5:"hist5"};
+function resetPdfSlots(){ PDF_SLOT[1]=PDF_SLOT[2]=PDF_SLOT[3]=PDF_SLOT[4]=PDF_SLOT[5]=null; }
+// 파일을 올릴 때(서식 알아보기) 비밀번호를 풀어 연 PDF를 기억해 두고, 매칭 실행 때 다시 묻지 않게 그대로 쓴다
+const PDF_DOC_CACHE = new Map();
+async function openPdfCached(file){
+  if(PDF_DOC_CACHE.has(file)) return PDF_DOC_CACHE.get(file);
+  const r = await openPdfSmart(await file.arrayBuffer());
+  PDF_DOC_CACHE.set(file, r);
+  return r;
+}
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js";
 const REF_WIDTH = 595.28;
 const WORD_GAP = 3.0;
@@ -324,11 +321,13 @@ const PDF_TEMPLATES = {
   autoBase: { marker: "자동차보험", anchors: [41.4, 84.5, 153.8, 221.2, 264.8, 297.9, 342.9, 397.2, 460.0, 531.2],
             borders: [28.4, 54.4, 114.5, 193.0, 249.4, 280.1, 315.8, 369.9, 424.4, 495.5, 566.9] },
   detail: { marker: "코드명",   anchors: [36.6, 64.5, 145.5, 249.9, 356.0, 456.3, 499.6, 542.4],
-            borders: [28.4, 56.7, 127.6, 226.8, 333.1, 439.4, 481.9, 524.4, 566.9] }
+            borders: [28.4, 56.7, 127.6, 226.8, 333.1, 439.4, 481.9, 524.4, 566.9] },
+  // 처방조제정보: 순번, 진료시작일, 병·의원&약국, 처방/조제, 약품명, 성분명, 1회 투약량, 1일 투여횟수, 총 투약일수
+  rx:     { marker: "성분명",   anchors: [44.4, 100.4, 196.3, 270.2, 336.4, 423.1, 479.1, 514.2, 549.4],
+            borders: [28.4, 60.4, 140.3, 252.3, 288.0, 384.7, 461.5, 496.6, 531.8, 566.9] }
 };
 async function extractPdfPages(file, slot){
-  const buf = await file.arrayBuffer();
-  const { doc, wasLocked } = await openPdfSmart(buf);
+  const { doc, wasLocked } = await openPdfCached(file);
   if(slot) PDF_SLOT[slot] = { file, doc, wasLocked };
   const pages = [];
   for(let p=1;p<=doc.numPages;p++){
@@ -634,6 +633,13 @@ function correctRowValues(rowVals, templateKey){
     v[2] = String(v[2]||"").replace(/\s+/g,"");
     return v;
   }
+  if(templateKey === "rx"){
+    // 병원명·약품명은 칸 너비 때문에 두세 줄로 나뉘어 있다 -- 줄 사이 공백을 없애 원래 이름으로 붙인다
+    v[2] = String(v[2]||"").replace(/\s+/g,"");
+    v[3] = String(v[3]||"").replace(/\s+/g,"");
+    v[4] = String(v[4]||"").replace(/\s+/g,"");
+    return v;
+  }
   if(templateKey === "autoBase"){
     v[2] = String(v[2]||"").replace(/\s+/g,"");
     v[3] = String(v[3]||"").replace(/\s+/g,"");
@@ -678,7 +684,9 @@ function processPdfPages(pages){
   const page1Text = roughPerPageWords[0].map(w=>w.text).join(" ");
   const page1TextNoSpace = page1Text.replace(/\s+/g,"");
   let anchors, borders, templateKey = "auto";
-  if(page1TextNoSpace.includes(PDF_TEMPLATES.autoBase.marker) && page1TextNoSpace.includes("주상병명")){
+  if(page1TextNoSpace.includes(PDF_TEMPLATES.rx.marker) && page1TextNoSpace.includes("약품명")){
+    anchors = PDF_TEMPLATES.rx.anchors.map(a=>a*scale); borders = PDF_TEMPLATES.rx.borders; templateKey = "rx";
+  } else if(page1TextNoSpace.includes(PDF_TEMPLATES.autoBase.marker) && page1TextNoSpace.includes("주상병명")){
     anchors = PDF_TEMPLATES.autoBase.anchors.map(a=>a*scale); borders = PDF_TEMPLATES.autoBase.borders; templateKey = "autoBase";
   } else if(page1Text.includes(PDF_TEMPLATES.base.marker) || page1TextNoSpace.includes(PDF_TEMPLATES.base.marker)){
     anchors = PDF_TEMPLATES.base.anchors.map(a=>a*scale); borders = PDF_TEMPLATES.base.borders; templateKey = "base";
@@ -696,7 +704,7 @@ function processPdfPages(pages){
   const perPageWords = borders
     ? pages.map(p=>{
         // 자동차사고 기본 서식은 표 아래 첫 번째 각주 줄이 더 위쪽에 있어서 하단 제외 폭을 넓힌다.
-        const bottomCut = templateKey==="autoBase" ? 90 : 70;
+        const bottomCut = templateKey==="autoBase" ? 90 : (templateKey==="rx" ? 80 : 70);
         const filtered = p.items.filter(it=> it.top>90*scale && it.top<p.height-bottomCut*scale);
         return mergeWordsPdf(filtered, scale, borders);
       })
@@ -709,7 +717,12 @@ function processPdfPages(pages){
     const rowTops = rowAnchorWords.map(w=>w.top).sort((a,b)=>a-b);
     if(rowTops.length===0) continue;
     const rowSpacing = rowTops.length>1 ? (rowTops[1]-rowTops[0]) : 50*scale;
-    const headerCutoff = rowTops[0] - rowSpacing/2;
+    let headerCutoff = rowTops[0] - rowSpacing/2;
+    if(templateKey === "rx"){
+      // 처방조제: 약품명이 여러 줄이라 행 높이가 제각각 -- 머리글 글자(순번/약품명/투약량 …) 바로 아래를 머리글 끝으로 본다
+      const hw = rawWords.filter(w=> w.top < rowTops[0] && /순번|진료시작일|병·의원|약품명|성분명|투약량|투여횟수|투약일수|처방\/|^조제$|^1회$|^1일$|^총$/.test(w.text));
+      if(hw.length) headerCutoff = Math.max(...hw.map(w=>w.top)) + 3*scale;
+    }
     if(!headerCols){
       const headerWords = rawWords.filter(w=> w.top < headerCutoff); // 헤더는 보정 없이 원래 배정 그대로 사용
       const hBuckets = Array.from({length:NCOLS},()=>[]);
@@ -725,10 +738,19 @@ function processPdfPages(pages){
       ({...w, col: correctBodyCol(w.col, w.text, numericOnlyCols, codeOnlyCols, NCOLS)})
     );
     const pageRows = rowTops.map(()=> Array.from({length:NCOLS}, ()=>[]));
-    for(const w of bodyWords){
-      let bestIdx=0, bd=Infinity;
-      for(let i=0;i<rowTops.length;i++){ const d=Math.abs(rowTops[i]-w.top); if(d<bd){bd=d; bestIdx=i;} }
-      pageRows[bestIdx][w.col].push(w);
+    const nearestRow = y=>{ let bestIdx=0, bd=Infinity; for(let i=0;i<rowTops.length;i++){ const d=Math.abs(rowTops[i]-y); if(d<bd){bd=d; bestIdx=i;} } return bestIdx; };
+    if(templateKey === "rx"){
+      // 처방조제: 한 칸 안의 여러 줄(줄 간격 ~10pt)을 한 덩어리로 묶고, 덩어리 가운데에서 가장 가까운 행(순번)에 통째로 붙인다.
+      // 키가 큰 행끼리 붙어 있을 때 줄 하나하나를 가까운 행에 붙이면 옆 행으로 새는 걸 막는다.
+      for(let c=0;c<NCOLS;c++){
+        const ws = bodyWords.filter(w=>w.col===c).sort((a,b)=>a.top-b.top);
+        let blk = [];
+        const flush = ()=>{ if(!blk.length) return; const mid = (blk[0].top + blk[blk.length-1].top)/2; const ri = nearestRow(mid); blk.forEach(w=> pageRows[ri][c].push(w)); blk = []; };
+        for(const w of ws){ if(blk.length && w.top - blk[blk.length-1].top > 14*scale) flush(); blk.push(w); }
+        flush();
+      }
+    } else {
+      for(const w of bodyWords) pageRows[nearestRow(w.top)][w.col].push(w);
     }
     for(const rowBuckets of pageRows){
       let rowVals = rowBuckets.map(list=>{
@@ -972,7 +994,70 @@ function mergeDetail(regular, auto){
 // 병원명 비교용: 공백·괄호 등 기호를 모두 없앤 뒤, 같거나 한쪽이 다른 쪽을 포함하면 같은 병원으로 본다.
 function normInst(s){ return String(s||"").replace(/[^0-9A-Za-z가-힣]/g,""); }
 function instMatch(a,b){ return a.length>=2 && b.length>=2 && (a===b || a.includes(b) || b.includes(a)); }
-function processData(baseMatrix, detailMatrix){
+/* ===== 병력정리 문구 양식 =====
+📌 [병력 1]
+- 진단명 : 진단명 / 코드
+- 부위 : 미기재
+- 기간 : 시작 ~ 끝
+- 치료 : 수술, 통원 5일
+
+💉 수술명
+- 수술1
+- 수술2
+
+💊 약제명
+약1 / 약2
+
+ㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ */
+const HIST_SEP = "ㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ";
+// 수술내역 칸은 "수술1, 수술2"로 이어 붙어 있다 -- 괄호 안의 쉼표(예: "(지방종, 혈관종)")는 수술명의 일부라 그대로 둔다
+function splitSurgeries(s){
+  const out = []; let depth = 0, cur = "";
+  for(const ch of String(s||"")){
+    if("([{".includes(ch)) depth++;
+    else if(")]}".includes(ch)) depth = Math.max(0, depth-1);
+    if(ch === "," && depth === 0){ if(cur.trim()) out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if(cur.trim()) out.push(cur.trim());
+  return out;
+}
+function fmtHistBlock(n, o){
+  const surgs = (o.surgs && o.surgs.length) ? o.surgs.map(x=>"- "+x).join("\n") : "- 없음";
+  const drugs = o.drugs == null ? "처방조제 파일 없음" : (o.drugs.length ? o.drugs.join(" / ") : "없음");
+  let t = `📌 [병력 ${n}]\n`;
+  if(o.cat) t += `- 분류 : ${o.cat}\n`;
+  t += `- 진단명 : ${o.diag}${o.code ? " / " + o.code : ""}\n- 부위 : 미기재\n- 기간 : ${o.start} ~ ${o.end}\n- 치료 : ${o.treat}\n\n`;
+  t += `💉 수술명\n${surgs}\n\n💊 약제명\n${drugs}\n\n${HIST_SEP}\n\n`;
+  return t;
+}
+// 처방조제 약품명 정리: "놀텍정10밀리그램(일라프라졸)_(10mg/1정)" → "놀텍정10밀리그램"
+function cleanDrugName(s){
+  const t = String(s||"").replace(/\s+/g,"");
+  const i = t.search(/[(\[_]/);
+  return (i > 0 ? t.slice(0, i) : t).trim();
+}
+function isPharmacyRx(r){ return /약국/.test(r.inst) || (/조제/.test(r.kind) && !/외래|입원/.test(r.kind)); }
+// 처방조제 파일(PDF/엑셀) → [{date, inst, kind, name}]
+async function loadRxList(file, slot){
+  const m = await loadMatrixAuto(file, slot);
+  let hi = -1;
+  for(let i=0;i<Math.min(m.length, 15);i++){ if((m[i]||[]).some(v=> String(v||"").replace(/\s+/g,"").includes("약품명"))){ hi = i; break; } }
+  if(hi < 0) throw new Error(`"${file.name}"에서 처방조제 표(약품명)를 찾지 못했습니다.`);
+  const hdr = m[hi].map(v=> String(v||"").replace(/\s+/g,""));
+  const find = (re, d)=>{ const i = hdr.findIndex(x=>re.test(x)); return i >= 0 ? i : d; };
+  const iDate = find(/진료시작일|조제일|처방일|진료일/, 1), iInst = find(/병.*의원|약국|기관/, 2), iKind = find(/처방\/?조제|구분/, 3), iName = find(/약품명/, 4);
+  const out = [];
+  for(let r=hi+1;r<m.length;r++){
+    const row = m[r] || [];
+    const date = normalizeDateKey(row[iDate]);
+    const name = cleanDrugName(row[iName]);
+    if(!date || !name) continue;
+    out.push({ date, inst: String(row[iInst]||"").replace(/\s+/g,""), kind: String(row[iKind]||"").replace(/\s+/g,""), name });
+  }
+  return out;
+}
+function processData(baseMatrix, detailMatrix, rxList){
   if(baseMatrix.length < 1) throw new Error("기본진료정보 파일에 데이터가 없습니다.");
   let lastColBase = 0;
   const hdr0 = baseMatrix[0]||[];
@@ -1063,7 +1148,35 @@ function processData(baseMatrix, detailMatrix){
     return bv.localeCompare(av,"ko");
   });
   result = [head, ...dataRows];
-  let textA = "";
+  // ===== 처방조제(약제명) 매칭: 날짜 + 병의원(약국은 그날 다른 병원 진료가 없을 때만) =====
+  const instByDate = new Map(); // 날짜 -> 그날 진료받은 병의원(약국 제외)
+  for(let r=1;r<result.length;r++){ const k = normalizeDateKey(result[r][1]); if(!k) continue; if(!instByDate.has(k)) instByDate.set(k, new Set()); instByDate.get(k).add(normInst(result[r][2])); }
+  const rxByDate = new Map();
+  (rxList||[]).forEach(x=>{ if(!rxByDate.has(x.date)) rxByDate.set(x.date, []); rxByDate.get(x.date).push(x); });
+  const drugsFor = (visits)=>{
+    if(!rxList) return null;
+    const names = [];
+    const add = n=>{ if(n && !names.includes(n)) names.push(n); };
+    visits.slice().sort((a,b)=> (a.start||0) - (b.start||0)).forEach(v=>{
+      if(!v.start) return;
+      const end = v.end && v.end > v.start ? v.end : v.start;
+      const inst = normInst(v.inst);
+      for(let d = v.start, i = 0; d <= end && i < 400; d = addDays(d, 1), i++){
+        const k = fmtDate(d), rows = rxByDate.get(k) || [];
+        rows.filter(x=> !isPharmacyRx(x) && instMatch(normInst(x.inst), inst)).forEach(x=> add(x.name));
+        const others = Array.from(instByDate.get(k) || []).filter(x=> !instMatch(x, inst));
+        if(!others.length) rows.filter(isPharmacyRx).forEach(x=> add(x.name));
+      }
+    });
+    return names;
+  };
+  const visitOf = (row)=>{
+    const d = toDateObj(row[1]); if(!d) return null;
+    let days = 0; const hv = row[7];
+    if(String(row[4]||"").includes("입원")){ if(typeof hv==="number") days=hv; else if(typeof hv==="string" && /^[0-9]+$/.test(hv.trim())) days=parseInt(hv,10); }
+    return { start: d, end: days>1 ? addDays(d, days-1) : d, inst: row[2] };
+  };
+  let textA = "", nA = 0;
   for(let r=1;r<result.length;r++){
     const row = result[r];
     const hasHosp = String(row[4]||"").includes("입원");
@@ -1082,8 +1195,10 @@ function processData(baseMatrix, detailMatrix){
     let treatText="";
     if(hasHosp) treatText = daysH>0 ? `입원${daysH}일` : "입원";
     if(hasSurg) treatText = treatText ? treatText+", 수술" : "수술";
-    let surgText = String(row[10]||"").trim(); if(!surgText) surgText="X";
-    textA += `-병력사항-\n날짜 : ${dateText}\n정확한 진단명 : ${diagName}\n진단코드 : ${codeText}\n부위 : \n치료기간 : ${periodText}\n치료내용 : ${treatText}\n수술명 : ${surgText}\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n`;
+    void dateText; void periodText;
+    const vA = visitOf(row);
+    textA += fmtHistBlock(++nA, { diag: diagName, code: codeText, start: fmtDate(startDate), end: fmtDate(endDate), treat: treatText,
+      surgs: splitSurgeries(row[10]), drugs: drugsFor(vA ? [vA] : []) });
   }
   const agg = new Map();
   for(let r=1;r<result.length;r++){
@@ -1093,11 +1208,12 @@ function processData(baseMatrix, detailMatrix){
     const dental = isDentalRow(row);
     const aggKey = code + (dental ? "|D" : "");
     if(!agg.has(aggKey)){
-      agg.set(aggKey, {code, dental, major:false, visitCnt:0, sumMedDays:0, hasHosp:false, hospDays:0, hasSurg:false, surgSet:new Map(),
+      agg.set(aggKey, {code, dental, major:false, visitCnt:0, sumMedDays:0, hasHosp:false, hospDays:0, hasSurg:false, surgSet:new Map(), visits:[],
         startDate: toDateObj(row[1]), endDate: toDateObj(row[1]), diag: stripMedPrefix(String(row[6]||""))});
     }
     const a = agg.get(aggKey);
     a.visitCnt++;
+    { const v = visitOf(row); if(v) a.visits.push(v); }
     const d = toDateObj(row[1]);
     if(d){ if(!a.startDate || d<a.startDate) a.startDate=d; if(!a.endDate || d>a.endDate) a.endDate=d; }
     const jv = row[9];
@@ -1108,9 +1224,9 @@ function processData(baseMatrix, detailMatrix){
       if(typeof hv==="number") a.hospDays+=hv; else if(typeof hv==="string" && /^[0-9]+$/.test(hv.trim())) a.hospDays+=parseInt(hv,10);
     }
     const ktxt = String(row[10]||"").trim();
-    if(ktxt){ a.hasSurg=true; if(!a.surgSet.has(ktxt)) a.surgSet.set(ktxt,true); if(DENTAL_MAJOR_RE.test(ktxt)) a.major=true; }
+    if(ktxt){ a.hasSurg=true; splitSurgeries(ktxt).forEach(x=>{ if(!a.surgSet.has(x)) a.surgSet.set(x,true); }); if(DENTAL_MAJOR_RE.test(ktxt)) a.major=true; }
   }
-  let textB = "";
+  let textB = "", nB = 0;
   for(const [, a] of agg){
     const code = a.code;
     if(a.dental && !a.major) continue; // 치과는 임플란트/치조골이식 있을 때만
@@ -1121,8 +1237,7 @@ function processData(baseMatrix, detailMatrix){
       if(a.hasSurg) treatS = treatS ? treatS+", 수술" : "수술";
       if(a.sumMedDays>0) treatS = treatS ? `${treatS}, 약${a.sumMedDays}일` : `약${a.sumMedDays}일`;
       treatS = treatS ? `${treatS}, 통원 ${a.visitCnt}일` : `통원 ${a.visitCnt}일`;
-      let surgNames = Array.from(a.surgSet.keys()).join(", "); if(!surgNames) surgNames="X";
-      textB += `-병력사항-\n날짜 : ${startS}\n정확한 진단명 : ${a.diag}\n진단코드 : ${code}\n부위 : \n치료기간 : ${startS}~${endS}\n치료내용 : ${treatS}\n수술명 : ${surgNames}\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n`;
+      textB += fmtHistBlock(++nB, { diag: a.diag, code, start: startS, end: endS, treat: treatS, surgs: Array.from(a.surgSet.keys()), drugs: drugsFor(a.visits) });
     }
   }
 
@@ -1140,10 +1255,12 @@ function processData(baseMatrix, detailMatrix){
     const catName = match.category;
     const key = code + "|" + catName;
     if(!aggC.has(key)){
-      aggC.set(key, { code, category: catName, diag: stripMedPrefix(String(row[6]||"")), visitCnt:0, startDate:null, endDate:null, within5:false });
+      aggC.set(key, { code, category: catName, diag: stripMedPrefix(String(row[6]||"")), visitCnt:0, startDate:null, endDate:null, within5:false, visits:[], surgSet:new Map() });
     }
     const c = aggC.get(key);
     c.visitCnt++;
+    { const v = visitOf(row); if(v) c.visits.push(v); }
+    splitSurgeries(row[10]).forEach(x=>{ if(!c.surgSet.has(x)) c.surgSet.set(x,true); });
     const d = toDateObj(row[1]);
     if(d){
       if(!c.startDate || d<c.startDate) c.startDate = d;
@@ -1152,11 +1269,13 @@ function processData(baseMatrix, detailMatrix){
       if(d.getTime() <= todayForCritical.getTime() && years <= 5) c.within5 = true;
     }
   }
-  let textC = "";
+  let textC = "", nC = 0;
   for(const [key,c] of aggC){
+    void key;
     if(!c.within5) continue;
     const startS = fmtDate(c.startDate), endS = fmtDate(c.endDate);
-    textC += `-병력사항-\n분류 : 5년내 중대질환 (${c.category})\n날짜 : ${startS}\n정확한 진단명 : ${c.diag}\n진단코드 : ${c.code}\n부위 : \n치료기간 : ${startS}~${endS}\n치료내용 : 통원 ${c.visitCnt}일 (입원/수술 여부와 무관하게 5년 이내 진단만으로 고지대상)\n수술명 : X\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n`;
+    textC += fmtHistBlock(++nC, { cat: `5년내 중대질환 (${c.category})`, diag: c.diag, code: c.code, start: startS, end: endS,
+      treat: `통원 ${c.visitCnt}일 (입원/수술 여부와 무관하게 5년 이내 진단만으로 고지대상)`, surgs: Array.from(c.surgSet.keys()), drugs: drugsFor(c.visits) });
   }
 
   // ===== 치아보험 고지 (충치 2년 / 치주질환 5년) =====
@@ -1353,33 +1472,89 @@ async function buildWorkbook(matrix, textA, textB, textC, textD, rawBase, rawDet
   wsD.getColumn(1).width = 80;
   return wb;
 }
-function setupDrop(dropId, inputId, fnameId, onSet){
-  const drop = document.getElementById(dropId);
-  const input = document.getElementById(inputId);
-  const fname = document.getElementById(fnameId);
-  input.addEventListener("change", ()=>{
-    if(input.files[0]){ onSet(input.files[0]); fname.textContent="✓ "+input.files[0].name; fname.classList.add("show"); }
-  });
-  drop.addEventListener("dragover", e=>{ e.preventDefault(); drop.classList.add("drag"); });
-  drop.addEventListener("dragleave", ()=> drop.classList.remove("drag"));
-  drop.addEventListener("drop", e=>{
-    e.preventDefault(); drop.classList.remove("drag");
-    const f = e.dataTransfer.files[0];
-    if(f){ input.files = e.dataTransfer.files; onSet(f); fname.textContent="✓ "+f.name; fname.classList.add("show"); }
+/* ===== 파일 한 번에 올리기 → 내용을 읽어서 서식 판별 → 칸(진료기본/세부, 자동차기본/세부, 처방조제)에 자동 배정 =====
+   - 처방조제: "성분명"+"약품명"   - 자동차기본: "자동차보험"+"주상병명"   - 진료기본: "주상병명"
+   - 세부: "코드명"(제목·머리글에 "자동차"가 있으면 자동차세부). 세부가 두 개인데 구분이 안 되면 매칭할 때 날짜로 가린다. */
+const SLOT_FILES = {1:null, 2:null, 3:null, 4:null, 5:null};
+const SLOT_BUSY = {};
+function syncSlotVars(){ file1=SLOT_FILES[1]; file2=SLOT_FILES[2]; file3=SLOT_FILES[3]; file4=SLOT_FILES[4]; file5=SLOT_FILES[5]; }
+function renderSlotLights(){
+  document.querySelectorAll(".slot-light").forEach(el=>{
+    const n = Number(el.dataset.slot), f = SLOT_FILES[n];
+    el.classList.toggle("on", !!f); el.classList.toggle("busy", !!SLOT_BUSY[n]);
+    el.querySelector(".sl-name").textContent = SLOT_BUSY[n] ? "확인 중…" : (f ? f.name : "없음");
   });
 }
-setupDrop("drop1","file1","fname1", f=>{ file1=f; updateRunBtn(); });
-setupDrop("drop2","file2","fname2", f=>{ file2=f; updateRunBtn(); });
-setupDrop("drop3","file3","fname3", f=>{ file3=f; updateRunBtn(); });
-setupDrop("drop4","file4","fname4", f=>{ file4=f; updateRunBtn(); });
+function setSlotMsg(t){ document.getElementById("slotMsg").textContent = t || ""; }
+// 첫 쪽 글자: title(맨 위 제목 부분) / body(표 부분 -- 위아래 각주 제외, 기존 서식 판별과 같은 범위)
+async function readHeadText(file){
+  if(/\.pdf$/i.test(file.name)){
+    const { doc } = await openPdfCached(file);
+    const page = await doc.getPage(1);
+    const vp = page.getViewport({ scale:1 });
+    const c = await page.getTextContent();
+    const sc = vp.width / REF_WIDTH;
+    const items = c.items.map(it=> ({ top: vp.height - it.transform[5], t: it.str }));
+    return { title: items.filter(x=> x.top <= 90*sc).map(x=>x.t).join(" "), body: items.filter(x=> x.top > 90*sc && x.top < vp.height - 70*sc).map(x=>x.t).join(" ") };
+  }
+  const m = await loadMatrix(file);
+  const t = m.slice(0, 15).map(r=> (r||[]).map(v=> v==null || v instanceof Date ? "" : String(v)).join(" ")).join(" ");
+  return { title: t, body: t };
+}
+function classifyText(tx){
+  const b = String(tx.body||"").replace(/\s+/g,""), t = String(tx.title||"").replace(/\s+/g,"");
+  if(b.includes("성분명") && b.includes("약품명")) return "rx";
+  if(b.includes("주상병명")) return b.includes("자동차보험") ? "autoBase" : "base";
+  if(b.includes("코드명")) return (t.includes("자동차") || b.includes("자동차보험")) ? "autoDetail" : "detail";
+  if((t + b).includes("처방조제")) return "rx";
+  return null;
+}
+async function addFiles(list){
+  const files = Array.from(list || []).filter(f=> /\.(pdf|xlsx|xlsm|xls)$/i.test(f.name));
+  if(!files.length){ setSlotMsg("PDF·엑셀 파일만 올릴 수 있어요."); return; }
+  const unknown = [], dup = [];
+  let detailSeen = 0;
+  setSlotMsg("파일 " + files.length + "개 서식 확인 중…");
+  for(const f of files){
+    let kind = null;
+    try{ kind = classifyText(await readHeadText(f)); }
+    catch(e){ console.error(e); unknown.push(f.name + " (" + (e && e.message ? e.message : e) + ")"); continue; }
+    let slot = { base:1, detail:2, autoBase:3, autoDetail:4, rx:5 }[kind];
+    if(kind === "detail"){
+      // 「자동차」 표시가 없는 세부가 또 오면(일반·자동차 세부를 같이 올린 경우) 두 번째 것은 자동차세부 칸에 -- 매칭할 때 날짜로 다시 확인
+      if(detailSeen++ && !files.some(g=> g !== f && SLOT_FILES[4] === g)) slot = 4;
+    }
+    if(!slot){ unknown.push(f.name); continue; }
+    if(files.filter(g=> g !== f).some(g=> SLOT_FILES[slot] === g)) dup.push(f.name);
+    SLOT_FILES[slot] = f;
+  }
+  // 짝 맞추기: 세부만 있고 기본이 반대쪽(일반↔자동차)에만 있으면 그쪽 세부로 옮긴다
+  if(SLOT_FILES[2] && !SLOT_FILES[1] && SLOT_FILES[3] && !SLOT_FILES[4]){ SLOT_FILES[4] = SLOT_FILES[2]; SLOT_FILES[2] = null; }
+  if(SLOT_FILES[4] && !SLOT_FILES[3] && SLOT_FILES[1] && !SLOT_FILES[2]){ SLOT_FILES[2] = SLOT_FILES[4]; SLOT_FILES[4] = null; }
+  syncSlotVars(); renderSlotLights(); updateRunBtn();
+  const msgs = [];
+  if(unknown.length) msgs.push("🔴 서식을 알아보지 못한 파일: " + unknown.join(", ") + " — 아래 칸을 눌러 직접 지정해 주세요.");
+  if(dup.length) msgs.push("같은 칸에 두 파일이 올라와 나중 파일로 바꿨어요: " + dup.join(", "));
+  setSlotMsg(msgs.join("\n"));
+}
+(function wireAllDrop(){
+  const drop = document.getElementById("dropAll"), input = document.getElementById("fileAll");
+  const go = async (fl)=>{ drop.classList.add("drag"); try{ await addFiles(fl); } finally{ drop.classList.remove("drag"); input.value = ""; } };
+  input.addEventListener("change", ()=>{ if(input.files.length) go(input.files); });
+  drop.addEventListener("dragover", e=>{ e.preventDefault(); drop.classList.add("drag"); });
+  drop.addEventListener("dragleave", ()=> drop.classList.remove("drag"));
+  drop.addEventListener("drop", e=>{ e.preventDefault(); drop.classList.remove("drag"); if(e.dataTransfer.files.length) go(e.dataTransfer.files); });
+  // 불빛 칸을 누르면 그 칸 파일을 직접 고른다(자동 판별이 틀렸을 때)
+  const pick = document.getElementById("fileSlotPick"); let pickSlot = 0;
+  document.querySelectorAll(".slot-light").forEach(el=> el.addEventListener("click", ()=>{ pickSlot = Number(el.dataset.slot); pick.value = ""; pick.click(); }));
+  pick.addEventListener("change", ()=>{ const f = pick.files[0]; if(!f || !pickSlot) return; SLOT_FILES[pickSlot] = f; syncSlotVars(); renderSlotLights(); updateRunBtn(); setSlotMsg(""); });
+})();
 function updateRunBtn(){ document.getElementById("runBtn").disabled = !((file1 && file2) || (file3 && file4)); }
 document.getElementById("resetBtn").addEventListener("click", ()=>{
-  file1=null; file2=null; file3=null; file4=null;
+  [1,2,3,4,5].forEach(n=> SLOT_FILES[n] = null);
+  syncSlotVars(); PDF_DOC_CACHE.clear();
   resetPdfSlots(); __lastGoodPwd = null;
-  ["1","2","3","4"].forEach(n=>{
-    document.getElementById("file"+n).value="";
-    document.getElementById("fname"+n).classList.remove("show");
-  });
+  renderSlotLights(); setSlotMsg("");
   document.getElementById("results").classList.remove("show");
   document.getElementById("status").textContent="";
   document.getElementById("status").className="status";
@@ -1439,10 +1614,10 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
         status.className="status"; status.textContent="처리 중...";
         document.getElementById("results").classList.remove("show");
         runBtn.disabled = true;
-        resetPdfSlots(); __lastGoodPwd = null; // 이번 실행에서 새로 올린 파일들만 추적한다
+        resetPdfSlots(); // 이번 실행에서 새로 올린 파일들만 추적한다 (비밀번호를 푼 PDF는 PDF_DOC_CACHE에 있어서 다시 묻지 않음)
         try{
-                  if(!!file1 !== !!file2) throw new Error("1번(기본진료정보)과 2번(세부진료정보)은 함께 올려주세요.");
-                  if(!!file3 !== !!file4) throw new Error("3번(자동차사고 기본)과 4번(자동차사고 세부)은 함께 올려주세요.");
+                  if(!!file1 !== !!file2) throw new Error("진료기본과 진료세부는 함께 올려주세요. (빨간불인 칸을 눌러 직접 지정할 수 있어요)");
+                  if(!!file3 !== !!file4) throw new Error("자동차기본과 자동차세부는 함께 올려주세요. (빨간불인 칸을 눌러 직접 지정할 수 있어요)");
                   if(!file1 && !file3) throw new Error("파일을 올려주세요.");
                   let regBase=null, regDetail=null, autoBase=null, autoDetail=null;
                   if(file1){
@@ -1457,10 +1632,24 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                     autoBase = lb.matrix;
                     autoDetail = await loadMatrixAuto(file4, 4);
                   }
+                  // 세부 두 개가 서식만으로 일반/자동차 구분이 안 됐을 수 있어서, 날짜가 어느 기본진료와 더 많이 겹치는지로 한 번 더 맞춘다
+                  if(regBase && autoBase && regDetail && autoDetail){
+                    const datesOf = m=> new Set(m.slice(1).map(r=> normalizeDateKey(r[1])).filter(Boolean));
+                    const hits = (m, ds)=> m.slice(1).filter(r=> ds.has(normalizeDateKey(r[1]))).length;
+                    const rd = datesOf(regBase), ad = datesOf(autoBase);
+                    if(hits(regDetail, ad) + hits(autoDetail, rd) > hits(regDetail, rd) + hits(autoDetail, ad)){
+                      [regDetail, autoDetail] = [autoDetail, regDetail];
+                      [file2, file4] = [file4, file2]; [SLOT_FILES[2], SLOT_FILES[4]] = [SLOT_FILES[4], SLOT_FILES[2]];
+                      [PDF_SLOT[2], PDF_SLOT[4]] = [PDF_SLOT[4], PDF_SLOT[2]];
+                      renderSlotLights();
+                    }
+                  }
+                  let rxList = null;
+                  if(file5) rxList = await loadRxList(file5, 5);
                   const baseMatrix = mergeBase(regBase, autoBase);
                   const detailMatrix = mergeDetail(regDetail, autoDetail);
                   const autoCount = autoBase ? autoBase.length-1 : 0;
-                  const { matrix, textA, textB, textC, textD, dentalUnknown } = processData(baseMatrix, detailMatrix);
+                  const { matrix, textA, textB, textC, textD, dentalUnknown } = processData(baseMatrix, detailMatrix, rxList);
 
                   if(!freeUnlimited){
                               const ok = await spendPoints('history');
@@ -1472,7 +1661,7 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                   }
 
                   lastResult = { matrix, textA, textB, textC, textD, rawBase: regBase, rawDetail: regDetail, rawAutoBase: autoBase, rawAutoDetail: autoDetail, baseName: (file1||file3).name.replace(/\.(xlsx|xlsm|xls|pdf)$/i,""),
-                                 inputs: { 1:file1, 2:file2, 3:file3, 4:file4 } }; // 고객리스트 저장 때 올렸던 원본 파일(PDF·엑셀)도 같이 저장
+                                 inputs: { 1:file1, 2:file2, 3:file3, 4:file4, 5:file5 } }; // 고객리스트 저장 때 올렸던 원본 파일(PDF·엑셀)도 같이 저장
                   renderTable(matrix);
                   document.getElementById("textA").textContent = textA || "(조건에 해당하는 입원/수술 건이 없습니다)";
                   document.getElementById("textB").textContent = textB || "(조건에 해당하는 코드가 없습니다)";
@@ -1480,7 +1669,7 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                   document.getElementById("dentalUnknown").textContent = (dentalUnknown && dentalUnknown.length) ? "참고) 치과 진료일의 세부항목 중 레진·크라운·인레이·온레이·임플란트·치관확장술로 인식하지 못한 항목: " + dentalUnknown.join(" / ") : "";
                   document.getElementById("textD").textContent = textD || "(최근 2년 내 충치 · 5년 내 치주질환 진단 이력이 없습니다)";
                   document.getElementById("results").classList.add("show");
-                  status.className="status ok"; status.textContent = `완료 · 총 ${matrix.length-1}행 매칭됨` + (autoCount ? ` (자동차사고 ${autoCount}건 포함)` : "") + (freeUnlimited ? "" : ` (${historyCost.toLocaleString()}P 차감)`);
+                  status.className="status ok"; status.textContent = `완료 · 총 ${matrix.length-1}행 매칭됨` + (autoCount ? ` (자동차사고 ${autoCount}건 포함)` : "") + (rxList ? ` · 처방조제 ${rxList.length}건 확인` : "") + (freeUnlimited ? "" : ` (${historyCost.toLocaleString()}P 차감)`);
         }catch(err){
                   console.error(err);
                   status.className="status err"; status.textContent="오류: "+err.message+" (포인트는 차감되지 않았습니다)";
@@ -1531,7 +1720,7 @@ document.getElementById("dlBtn").addEventListener("click", async ()=>{
     const inputs = (lastResult && lastResult.inputs) || {};
     const items = [];
     let warn = "";
-    for(const i of [1,2,3,4]){
+    for(const i of [1,2,3,4,5]){
       const f = inputs[i];
       if(!f) continue;
       const pdf = PDF_SLOT[i];
