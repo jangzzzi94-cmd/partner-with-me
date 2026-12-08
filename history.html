@@ -56,6 +56,14 @@ table.result td.auto-hit{background:#ffe0b2 !important; font-weight:600;}
 .slot-light .dot{flex:0 0 12px;width:12px;height:12px;border-radius:50%;background:#e74c3c;box-shadow:0 0 0 3px #fde3e0;}
 .slot-light.on .dot{background:#22a35a;box-shadow:0 0 0 3px #d6f2e1;}
 .slot-light.busy .dot{background:#f0b429;box-shadow:0 0 0 3px #fdf0cf;}
+.dx-btn{display:inline-block;border:1px solid #2b5190;background:#eef3fb;color:#1f3f74;border-radius:7px;padding:1px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+.dx-btn.set{background:#e8f6ee;border-color:#22a35a;color:#14632f;}
+.dx-pop{position:fixed;z-index:300;background:#fff;border:1px solid #c9d3e0;border-radius:10px;box-shadow:0 14px 38px rgba(10,26,48,.25);width:min(440px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:6px;font-family:inherit;}
+.dx-pop .dx-h{font-size:12px;color:var(--ink-soft);padding:6px 8px;line-height:1.5;}
+.dx-pop button{display:block;width:100%;text-align:left;border:none;background:transparent;padding:7px 8px;border-radius:7px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink);}
+.dx-pop button:hover{background:#eef3fb;}
+.dx-pop button b{display:inline-block;min-width:46px;color:#1f3f74;}
+.dx-pop button small{color:var(--ink-soft);margin-left:4px;}
 .slot-msg{margin-top:10px;font-size:12.5px;line-height:1.6;color:#b5453a;white-space:pre-line;}
 .slot-msg:empty{display:none;}
 .filename{margin-top:10px; font-size:12.5px; font-family:var(--mono);background:#f1efe6; border-radius:6px; padding:7px 9px;display:none; word-break:break-all;}
@@ -140,7 +148,7 @@ button.secondary:hover{background:#e2eee2;}
   <h1>병력정리 자동 매칭</h1>
   <div class="privacy">업로드한 파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다</div>
   <div class="card" style="margin:28px 0 20px;">
-    <h3><span class="n">1</span> 병력 파일 올리기 <span style="font-weight:400;color:var(--ink-soft);font-size:12px;">기본·세부·자동차기본·자동차세부·처방조제를 한 번에</span></h3>
+    <h3><span class="n">1</span> 병력 파일 올리기 <span style="font-weight:400;color:var(--ink-soft);font-size:12px;">기본·세부·자동차기본·자동차세부·처방조제·투약이력을 한 번에</span></h3>
     <label class="drop" id="dropAll">
       <input type="file" id="fileAll" accept=".xlsx,.xls,.xlsm,.pdf" multiple>
       <div class="icon">📂</div>
@@ -153,6 +161,7 @@ button.secondary:hover{background:#e2eee2;}
       <button type="button" class="slot-light" data-slot="2" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>진료세부</b><span class="sl-name">없음</span></button>
       <button type="button" class="slot-light" data-slot="4" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>자동차세부</b><span class="sl-name">없음</span></button>
       <button type="button" class="slot-light" data-slot="5" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>처방조제</b><span class="sl-name">없음</span></button>
+      <button type="button" class="slot-light" data-slot="6" title="눌러서 이 칸 파일을 직접 고를 수 있어요"><i class="dot"></i><b>투약이력(3개월)</b><span class="sl-name">없음</span></button>
     </div>
     <input type="file" id="fileSlotPick" accept=".xlsx,.xls,.xlsm,.pdf" style="display:none;">
     <div class="slot-msg" id="slotMsg"></div>
@@ -229,6 +238,17 @@ button.secondary:hover{background:#e2eee2;}
     <div class="cm-msg" id="pwMsg"></div>
   </div>
 </div></div>
+<div class="cm-back" id="xpwModal"><div class="cm-card" style="max-width:420px;">
+  <div class="cm-head"><b>🔒 엑셀 비밀번호</b><button type="button" id="xpwClose" aria-label="닫기">✕</button></div>
+  <div class="cm-body">
+    <div style="font-size:13.5px;line-height:1.6;color:var(--ink-soft);">「<b id="xpwName"></b>」 파일에 비밀번호가 걸려 있어요.<br>보통 <b>생년월일 8자리</b>예요 — <b>yyyymmdd</b> 형식으로 적어 주세요. (예: 1990년 1월 1일생 → <b>19900101</b>)</div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <input type="password" id="xpwInput" placeholder="예: 19900101" inputmode="numeric" autocomplete="off" style="flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:16px;">
+      <button type="button" id="xpwOk" class="secondary">풀기</button>
+    </div>
+    <div class="cm-msg" id="xpwMsg"></div>
+  </div>
+</div></div>
 <script src="assets/supabase-client.js"></script>
 <script src="assets/closing-dock.js"></script>
 <script>
@@ -290,14 +310,14 @@ function treatGroupsOf(name){ const s=String(name||""); return DENTAL_TREAT_GROU
 const DENTAL_MAJOR_RE = /임플란트|implant|고정체|지대주|치조골\s*이식|골이식/i;
 
 const HEADERS_FIXED = ["순번","진료시작일","병·의원&약국","진단과","입원/외래","주상병코드","주상병명","내원일수","내가 낸 의료비(진료비)","내복약일수","수술내역"];
-let file1=null, file2=null, file3=null, file4=null, file5=null; // 5 = 처방조제
+let file1=null, file2=null, file3=null, file4=null, file5=null, file6=null; // 5 = 처방조제, 6 = 투약이력(3개월)
 let lastResult=null;
 // 파일 1~4 중 PDF로 올린 것들을 기억해 둔다 -- 저장할 때 그 PDF를 고객에게도 같이 저장하기 위해서다.
 // { file, doc, wasLocked } -- doc은 비밀번호를 풀어서 연 pdf.js 문서(저장 시 다시 찍어내기용).
-const PDF_SLOT = {1:null, 2:null, 3:null, 4:null, 5:null};
-const PDF_SLOT_LABEL = {1:"기본", 2:"세부", 3:"자동차기본", 4:"자동차세부", 5:"처방조제"};
-const PDF_SLOT_KEY = {1:"hist1", 2:"hist2", 3:"hist3", 4:"hist4", 5:"hist5"};
-function resetPdfSlots(){ PDF_SLOT[1]=PDF_SLOT[2]=PDF_SLOT[3]=PDF_SLOT[4]=PDF_SLOT[5]=null; }
+const PDF_SLOT = {1:null, 2:null, 3:null, 4:null, 5:null, 6:null};
+const PDF_SLOT_LABEL = {1:"기본", 2:"세부", 3:"자동차기본", 4:"자동차세부", 5:"처방조제", 6:"투약이력"};
+const PDF_SLOT_KEY = {1:"hist1", 2:"hist2", 3:"hist3", 4:"hist4", 5:"hist5", 6:"hist6"};
+function resetPdfSlots(){ PDF_SLOT[1]=PDF_SLOT[2]=PDF_SLOT[3]=PDF_SLOT[4]=PDF_SLOT[5]=PDF_SLOT[6]=null; }
 // 파일을 올릴 때(서식 알아보기) 비밀번호를 풀어 연 PDF를 기억해 두고, 매칭 실행 때 다시 묻지 않게 그대로 쓴다
 const PDF_DOC_CACHE = new Map();
 async function openPdfCached(file){
@@ -928,7 +948,7 @@ function cellValue(cell){
   return v;
 }
 async function loadMatrix(file){
-  const buf = await file.arrayBuffer();
+  const buf = XLS_DEC_CACHE.get(file) || await file.arrayBuffer(); // 비밀번호를 풀어 둔 엑셀이면 풀린 내용으로
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
   const ws = wb.worksheets[0];
@@ -1059,7 +1079,48 @@ async function loadRxList(file, slot){
     if(!date || !name) continue;
     out.push({ date, inst: String(row[iInst]||"").replace(/\s+/g,""), kind: String(row[iKind]||"").replace(/\s+/g,""), name, raw: String(row[iName]||"").replace(/\s+/g,"") });
   }
+  out.matrix = m; // 엑셀 저장 때 원본 시트로
   return out;
+}
+/* ===== 투약이력(3개월): 심평원 "개인투약이력 세부내역" 엑셀 =====
+   번호 · 조제일자(yyyymmdd) · 처방기관 · 조제기관 · 제품명 · 약효분류 · 성분명 · 약품코드 · 단위 · 1회 투약량 · 1일 투여횟수 · 총 투약일수 …
+   오늘 기준 3개월 이내 조제분만, 처방기관(병원)별로 묶어서 간편/표준체 맨 위에 싣는다. 약은 거르지 않고 전부. */
+async function loadMedHistory(file){
+  const m = await loadMatrix(file);
+  let hi = -1;
+  for(let i=0;i<Math.min(m.length, 20);i++){ const t = (m[i]||[]).map(v=> String(v==null?"":v).replace(/\s+/g,"")); if(t.includes("조제일자") && t.some(x=> x.includes("제품명"))){ hi = i; break; } }
+  if(hi < 0) throw new Error(`"${file.name}"에서 투약이력 표(조제일자·제품명)를 찾지 못했습니다.`);
+  const hdr = m[hi].map(v=> String(v==null?"":v).replace(/\s+/g,""));
+  const col = re=> hdr.findIndex(x=> re.test(x));
+  const iD = col(/조제일자/), iP = col(/처방기관/), iJ = col(/조제기관/), iN = col(/제품명/), iC = col(/약효분류/), iG = col(/성분명/), iK = col(/약품코드/), iU = col(/^단위/), iO = col(/1회/), iF = col(/1일/), iT = col(/총투약일수|투약일수/);
+  const g = (r, i)=> i >= 0 && r[i] != null ? String(r[i]).trim() : "";
+  const rows = [];
+  for(let r=hi+1;r<m.length;r++){
+    const row = m[r] || [];
+    const ds = g(row, iD).replace(/\D/g, "");
+    const date = /^\d{8}$/.test(ds) ? `${ds.slice(0,4)}-${ds.slice(4,6)}-${ds.slice(6,8)}` : normalizeDateKey(row[iD]);
+    const name = g(row, iN);
+    if(!date || !name) continue;
+    rows.push({ date, hosp: g(row, iP), pharm: g(row, iJ), name, cls: g(row, iC), ingr: g(row, iG), code: g(row, iK), unit: g(row, iU), once: g(row, iO), perDay: g(row, iF), days: g(row, iT) });
+  }
+  return { rows, matrix: m };
+}
+function med3Groups(rows){
+  const now = new Date(), cut = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 3, now.getDate()));
+  const cutKey = fmtDate(cut);
+  const by = new Map();
+  rows.filter(x=> x.date >= cutKey).sort((a,b)=> a.date.localeCompare(b.date)).forEach(x=>{
+    const k = x.hosp || x.pharm || "(처방기관 없음)";
+    if(!by.has(k)) by.set(k, { hosp: k, items: [], dates: new Set(), codes: [] });
+    const gr = by.get(k); gr.items.push(x); gr.dates.add(x.date); if(x.code && !gr.codes.includes(x.code)) gr.codes.push(x.code);
+  });
+  return Array.from(by.values()).map(gr=>{ const ds = Array.from(gr.dates).sort(); return { ...gr, start: ds[0], end: ds[ds.length-1], visits: ds.length, sel: "" }; });
+}
+function med3Text(groups){
+  if(!groups || !groups.length) return "";
+  return groups.map(gr=> `📌[3개월 이내] ${gr.hosp}\n-진단명 : ${gr.sel || ""}\n-기간 : ${gr.start} ~ ${gr.end}\n-통원 : ${gr.visits}일\n\n💊 약제명\n` +
+    gr.items.map(x=> `- ${x.date} ${x.name}` + ([x.cls, x.days ? x.days + "일" : ""].filter(Boolean).length ? ` (${[x.cls, x.days ? "총 " + x.days + "일" : ""].filter(Boolean).join(", ")})` : "")).join("\n") +
+    `\n\n${HIST_SEP}\n\n`).join("");
 }
 function processData(baseMatrix, detailMatrix, rxList){
   if(baseMatrix.length < 1) throw new Error("기본진료정보 파일에 데이터가 없습니다.");
@@ -1426,7 +1487,7 @@ function writeRawSheet(wb, sheetName, rawMatrix){
   ws.views = [{ state:"frozen", ySplit:1 }];
   return ws;
 }
-async function buildWorkbook(matrix, textA, textB, textC, textD, rawBase, rawDetail, rawAutoBase, rawAutoDetail){
+async function buildWorkbook(matrix, textA, textB, textC, textD, rawBase, rawDetail, rawAutoBase, rawAutoDetail, rawRx, rawMed){
   const wb = new ExcelJS.Workbook();
   if(rawBase) writeRawSheet(wb, "기본진료정보", rawBase);
   if(rawDetail) writeRawSheet(wb, "세부진료정보", rawDetail);
@@ -1483,14 +1544,193 @@ async function buildWorkbook(matrix, textA, textB, textC, textD, rawBase, rawDet
   const d2 = wsD.getCell("A2"); d2.value = safeCellText(textD); d2.alignment={wrapText:true, vertical:"top"};
   wsD.getRow(2).height = 300;
   wsD.getColumn(1).width = 80;
+  // 올린 원본 파일 내용도 맨 뒤 시트로 (처방조제 · 투약이력)
+  if(rawRx) writeRawSheet(wb, "처방조제 원본", rawRx);
+  if(rawMed) writeRawSheet(wb, "투약이력 원본", rawMed);
   return wb;
 }
+/* ===== 비밀번호 걸린 엑셀(OOXML 암호화: Standard/Agile) 풀기 -- 브라우저 WebCrypto만 사용 =====
+   심평원 "개인투약이력" 엑셀은 확장자는 .xls지만 실제로는 암호가 걸린 xlsx(CFB 안에 EncryptionInfo + EncryptedPackage)다. */
+const OOXML_DEC = (function(){
+  const subtle = (typeof crypto !== "undefined" && crypto.subtle) ? crypto.subtle : null;
+  // ---- CFB(복합 문서) 최소 리더: 스트림 이름 → 바이트 ----
+  function readCfb(buf){
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    const sig = [0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1];
+    if(u8.length < 512 || sig.some((b,i)=> u8[i] !== b)) return null;
+    const secShift = dv.getUint16(30, true), miniShift = dv.getUint16(32, true);
+    const secSize = 1 << secShift, miniSize = 1 << miniShift;
+    const nFat = dv.getUint32(44, true), dirStart = dv.getUint32(48, true), miniCutoff = dv.getUint32(56, true);
+    const miniFatStart = dv.getUint32(60, true), difStart = dv.getUint32(68, true), nDif = dv.getUint32(72, true);
+    const secOff = s=> (s + 1) * secSize;
+    const fatSecs = [];
+    for(let i=0;i<109 && fatSecs.length<nFat;i++){ const s = dv.getUint32(76 + i*4, true); if(s < 0xFFFFFFFA) fatSecs.push(s); }
+    let dif = difStart;
+    for(let k=0;k<nDif && dif < 0xFFFFFFFA;k++){
+      const per = secSize/4 - 1;
+      for(let i=0;i<per && fatSecs.length<nFat;i++){ const s = dv.getUint32(secOff(dif) + i*4, true); if(s < 0xFFFFFFFA) fatSecs.push(s); }
+      dif = dv.getUint32(secOff(dif) + per*4, true);
+    }
+    const fat = [];
+    fatSecs.forEach(s=>{ for(let i=0;i<secSize/4;i++) fat.push(dv.getUint32(secOff(s) + i*4, true)); });
+    const chain = (start, table)=>{ const out = []; let s = start, guard = 0; while(s < 0xFFFFFFFA && guard++ < 1e6){ out.push(s); s = table[s]; } return out; };
+    const readChain = (start, size)=>{ const secs = chain(start, fat); const out = new Uint8Array(secs.length * secSize); secs.forEach((s,i)=> out.set(u8.subarray(secOff(s), secOff(s) + secSize), i*secSize)); return size != null ? out.subarray(0, size) : out; };
+    const dirBytes = readChain(dirStart);
+    const entries = [];
+    for(let o=0;o+128<=dirBytes.length;o+=128){
+      const nl = dirBytes[o+64] | (dirBytes[o+65]<<8);
+      let name = ""; for(let i=0;i<Math.max(0,nl-2);i+=2) name += String.fromCharCode(dirBytes[o+i] | (dirBytes[o+i+1]<<8));
+      const ddv = new DataView(dirBytes.buffer, dirBytes.byteOffset + o, 128);
+      entries.push({ name, type: dirBytes[o+66], start: ddv.getUint32(116, true), size: ddv.getUint32(120, true) });
+    }
+    const root = entries[0];
+    let miniStream = null, miniFat = null;
+    const getMini = ()=>{
+      if(miniStream) return;
+      miniStream = readChain(root.start);
+      miniFat = []; if(miniFatStart < 0xFFFFFFFA){ const mb = readChain(miniFatStart); const mdv = new DataView(mb.buffer, mb.byteOffset, mb.length); for(let i=0;i<mb.length/4;i++) miniFat.push(mdv.getUint32(i*4, true)); }
+    };
+    const streams = {};
+    entries.forEach(e=>{
+      if(e.type !== 2) return;
+      let data;
+      if(e.size < miniCutoff){ getMini(); const secs = chain(e.start, miniFat); data = new Uint8Array(secs.length * miniSize); secs.forEach((s,i)=> data.set(miniStream.subarray(s*miniSize, s*miniSize + miniSize), i*miniSize)); data = data.subarray(0, e.size); }
+      else data = readChain(e.start, e.size);
+      streams[e.name] = data;
+    });
+    return streams;
+  }
+  function isEncrypted(buf){ const s = readCfb(buf); return !!(s && s.EncryptionInfo && s.EncryptedPackage); }
+  const cat = (...arrs)=>{ const n = arrs.reduce((a,b)=>a+b.length,0); const o = new Uint8Array(n); let p = 0; arrs.forEach(a=>{ o.set(a,p); p += a.length; }); return o; };
+  const u32le = n=> new Uint8Array([n & 255, (n>>>8) & 255, (n>>>16) & 255, (n>>>24) & 255]);
+  const utf16 = s=>{ const o = new Uint8Array(s.length*2); for(let i=0;i<s.length;i++){ const c = s.charCodeAt(i); o[i*2] = c & 255; o[i*2+1] = c >> 8; } return o; };
+  const b64 = s=> Uint8Array.from(atob(s), c=> c.charCodeAt(0));
+  const H = async (alg, data)=> new Uint8Array(await subtle.digest(alg, data));
+  // 패딩 없는 AES-CBC 복호화(WebCrypto는 PKCS7 패딩을 요구하므로, 맨 끝에 "패딩이 맞게 풀리는" 블록 하나를 만들어 붙인 뒤 떼어낸다)
+  async function aesEncBlock(key, block){ const iv = new Uint8Array(16); const c = new Uint8Array(await subtle.encrypt({ name:"AES-CBC", iv }, key, block)); return c.subarray(0,16); }
+  async function cbcNoPad(rawKey, iv, data){
+    const key = await subtle.importKey("raw", rawKey, { name:"AES-CBC" }, false, ["encrypt","decrypt"]);
+    const last = data.length >= 16 ? data.subarray(data.length-16) : iv;
+    const want = new Uint8Array(16).fill(16); for(let i=0;i<16;i++) want[i] ^= last[i];
+    const extra = await aesEncBlock(key, want);
+    const out = new Uint8Array(await subtle.decrypt({ name:"AES-CBC", iv }, key, cat(data, extra)));
+    return out.subarray(0, data.length);
+  }
+  async function ecb(rawKey, data){
+    const p = await cbcNoPad(rawKey, new Uint8Array(16), data);
+    for(let i=16;i<p.length;i++) p[i] ^= data[i-16];
+    return p;
+  }
+  async function decryptStandard(info, pkg, password){
+    const dv = new DataView(info.buffer, info.byteOffset, info.length);
+    const hSize = dv.getUint32(8, true);
+    const h = 12;
+    const algId = dv.getUint32(h+8, true), keyBits = dv.getUint32(h+16, true);
+    if(algId !== 0x660E && algId !== 0x660F && algId !== 0x6610) throw new Error("지원하지 않는 암호 방식이에요");
+    let v = 12 + hSize;
+    const saltSize = dv.getUint32(v, true); const salt = info.subarray(v+4, v+4+saltSize); v += 4 + saltSize;
+    const encVerifier = info.subarray(v, v+16); v += 16;
+    v += 4; const encVerifierHash = info.subarray(v, v+32);
+    let hh = await H("SHA-1", cat(salt, utf16(password)));
+    for(let i=0;i<50000;i++) hh = await H("SHA-1", cat(u32le(i), hh));
+    const hf = await H("SHA-1", cat(hh, u32le(0)));
+    const b1 = new Uint8Array(64).fill(0x36), b2 = new Uint8Array(64).fill(0x5c);
+    for(let i=0;i<hf.length;i++){ b1[i] ^= hf[i]; b2[i] ^= hf[i]; }
+    const key = cat(await H("SHA-1", b1), await H("SHA-1", b2)).subarray(0, keyBits/8);
+    const ver = await ecb(key, encVerifier), verHash = await ecb(key, encVerifierHash);
+    const calc = await H("SHA-1", ver);
+    for(let i=0;i<20;i++) if(calc[i] !== verHash[i]) return null; // 비밀번호 틀림
+    const size = new DataView(pkg.buffer, pkg.byteOffset, 8).getUint32(0, true);
+    const body = pkg.subarray(8); const n = body.length - (body.length % 16);
+    return (await ecb(key, body.subarray(0, n))).subarray(0, size);
+  }
+  async function decryptAgile(info, pkg, password){
+    const xml = new TextDecoder().decode(info.subarray(8));
+    const doc = new DOMParser().parseFromString(xml.slice(xml.indexOf("<")), "application/xml");
+    const kd = doc.getElementsByTagName("keyData")[0];
+    const ek = Array.from(doc.getElementsByTagName("*")).find(e=> e.localName === "encryptedKey" && e.getAttribute("spinCount"));
+    if(!kd || !ek) throw new Error("암호 정보를 읽지 못했어요");
+    const algName = a=> ({ "SHA512":"SHA-512", "SHA-512":"SHA-512", "SHA384":"SHA-384", "SHA256":"SHA-256", "SHA-256":"SHA-256", "SHA1":"SHA-1", "SHA-1":"SHA-1" })[String(a).toUpperCase()] || "SHA-512";
+    const ha = algName(ek.getAttribute("hashAlgorithm")), spin = +ek.getAttribute("spinCount"), kBits = +ek.getAttribute("keyBits"), bs = +ek.getAttribute("blockSize");
+    const salt = b64(ek.getAttribute("saltValue"));
+    let hh = await H(ha, cat(salt, utf16(password)));
+    for(let i=0;i<spin;i++) hh = await H(ha, cat(u32le(i), hh));
+    const fix = (a, n)=>{ if(a.length >= n) return a.subarray(0, n); const o = new Uint8Array(n).fill(0x36); o.set(a); return o; };
+    const derive = async blk=> fix(await H(ha, cat(hh, new Uint8Array(blk))), kBits/8);
+    const kVi = await derive([0xfe,0xa7,0xd2,0x76,0x3b,0x4b,0x9e,0x79]), kVh = await derive([0xd7,0xaa,0x0f,0x6d,0x30,0x61,0x34,0x4e]), kKv = await derive([0x14,0x6e,0x0b,0xe7,0xab,0xac,0xd0,0xd6]);
+    const iv0 = fix(salt, bs);
+    const vIn = await cbcNoPad(kVi, iv0, b64(ek.getAttribute("encryptedVerifierHashInput")));
+    const vHash = await cbcNoPad(kVh, iv0, b64(ek.getAttribute("encryptedVerifierHashValue")));
+    const calc = await H(ha, vIn.subarray(0, +ek.getAttribute("saltSize") || 16));
+    for(let i=0;i<calc.length;i++) if(calc[i] !== vHash[i]) return null; // 비밀번호 틀림
+    const secret = (await cbcNoPad(kKv, iv0, b64(ek.getAttribute("encryptedKeyValue")))).subarray(0, kBits/8);
+    const dha = algName(kd.getAttribute("hashAlgorithm")), dsalt = b64(kd.getAttribute("saltValue")), dbs = +kd.getAttribute("blockSize");
+    const size = new DataView(pkg.buffer, pkg.byteOffset, 8).getUint32(0, true);
+    const body = pkg.subarray(8), out = new Uint8Array(body.length);
+    for(let seg=0, off=0; off < body.length; seg++, off += 4096){
+      const chunk = body.subarray(off, Math.min(off+4096, body.length));
+      const n = chunk.length - (chunk.length % 16); if(!n) break;
+      const iv = fix(await H(dha, cat(dsalt, u32le(seg))), dbs);
+      out.set(await cbcNoPad(secret, iv, chunk.subarray(0, n)), off);
+    }
+    return out.subarray(0, size);
+  }
+  // 성공하면 풀린 xlsx 바이트(ArrayBuffer), 비밀번호가 틀리면 null
+  async function decrypt(buf, password){
+    if(!subtle) throw new Error("이 브라우저에서는 암호를 풀 수 없어요");
+    const s = readCfb(buf);
+    if(!s || !s.EncryptionInfo || !s.EncryptedPackage) throw new Error("암호가 걸린 엑셀이 아니에요");
+    const info = s.EncryptionInfo, major = info[0] | (info[1]<<8), minor = info[2] | (info[3]<<8);
+    const res = (major === 4 && minor === 4) ? await decryptAgile(info, s.EncryptedPackage, password) : await decryptStandard(info, s.EncryptedPackage, password);
+    if(!res) return null;
+    if(res[0] !== 0x50 || res[1] !== 0x4B) return null; // 풀린 결과가 zip(xlsx)이 아니면 틀린 것으로 본다
+    return res.slice().buffer;
+  }
+  return { isEncrypted, decrypt, readCfb };
+})();
+
+const XLS_DEC_CACHE = new Map(); // 파일 → 비밀번호를 푼 xlsx 바이트
+let __xpwResolve = null;
+function askXlsPassword(name){
+  document.getElementById("xpwName").textContent = name;
+  document.getElementById("xpwInput").value = ""; document.getElementById("xpwMsg").textContent = "";
+  document.getElementById("xpwModal").style.display = "flex";
+  setTimeout(()=> document.getElementById("xpwInput").focus(), 50);
+  return new Promise(res=>{ __xpwResolve = (v)=>{ document.getElementById("xpwModal").style.display = "none"; __xpwResolve = null; res(v); }; });
+}
+// 암호 걸린 엑셀이면 비밀번호로 풀어서 XLS_DEC_CACHE에 넣는다. 풀지 못하면 오류.
+async function ensureXlsDecrypted(file){
+  if(/\.pdf$/i.test(file.name) || XLS_DEC_CACHE.has(file)) return;
+  const buf = await file.arrayBuffer();
+  if(!OOXML_DEC.isEncrypted(buf)) return;
+  if(__lastGoodPwd){ try{ const r = await OOXML_DEC.decrypt(buf, __lastGoodPwd); if(r){ XLS_DEC_CACHE.set(file, r); return; } }catch(e){ console.warn(e); } }
+  const p = askXlsPassword(file.name);
+  const tryPw = async ()=>{
+    const pw = document.getElementById("xpwInput").value.trim();
+    const msg = document.getElementById("xpwMsg");
+    if(!pw){ msg.className = "cm-msg err"; msg.textContent = "비밀번호를 적어 주세요. (예: 19900101)"; return; }
+    msg.className = "cm-msg"; msg.textContent = "푸는 중… (몇 초 걸려요)";
+    document.getElementById("xpwOk").disabled = true;
+    try{
+      const r = await OOXML_DEC.decrypt(buf, pw);
+      if(r){ XLS_DEC_CACHE.set(file, r); __lastGoodPwd = pw; __xpwResolve && __xpwResolve(true); return; }
+      msg.className = "cm-msg err"; msg.textContent = "비밀번호가 맞지 않아요. yyyymmdd(예: 19900101) 형식인지 확인해 주세요.";
+    }catch(e){ msg.className = "cm-msg err"; msg.textContent = "오류: " + (e && e.message ? e.message : e); }
+    finally{ document.getElementById("xpwOk").disabled = false; }
+  };
+  document.getElementById("xpwOk").onclick = tryPw;
+  document.getElementById("xpwInput").onkeydown = e=>{ if(e.key === "Enter") tryPw(); };
+  const ok = await p;
+  if(!ok) throw new Error("비밀번호를 풀지 못했어요");
+}
+document.getElementById("xpwClose").addEventListener("click", ()=>{ if(__xpwResolve) __xpwResolve(false); });
+document.getElementById("xpwModal").addEventListener("click", e=>{ if(e.target === e.currentTarget && __xpwResolve) __xpwResolve(false); });
 /* ===== 파일 한 번에 올리기 → 내용을 읽어서 서식 판별 → 칸(진료기본/세부, 자동차기본/세부, 처방조제)에 자동 배정 =====
    - 처방조제: "성분명"+"약품명"   - 자동차기본: "자동차보험"+"주상병명"   - 진료기본: "주상병명"
    - 세부: "코드명"(제목·머리글에 "자동차"가 있으면 자동차세부). 세부가 두 개인데 구분이 안 되면 매칭할 때 날짜로 가린다. */
-const SLOT_FILES = {1:null, 2:null, 3:null, 4:null, 5:null};
+const SLOT_FILES = {1:null, 2:null, 3:null, 4:null, 5:null, 6:null};
 const SLOT_BUSY = {};
-function syncSlotVars(){ file1=SLOT_FILES[1]; file2=SLOT_FILES[2]; file3=SLOT_FILES[3]; file4=SLOT_FILES[4]; file5=SLOT_FILES[5]; }
+function syncSlotVars(){ file1=SLOT_FILES[1]; file2=SLOT_FILES[2]; file3=SLOT_FILES[3]; file4=SLOT_FILES[4]; file5=SLOT_FILES[5]; file6=SLOT_FILES[6]; }
 function renderSlotLights(){
   document.querySelectorAll(".slot-light").forEach(el=>{
     const n = Number(el.dataset.slot), f = SLOT_FILES[n];
@@ -1516,6 +1756,7 @@ async function readHeadText(file){
 }
 function classifyText(tx){
   const b = String(tx.body||"").replace(/\s+/g,""), t = String(tx.title||"").replace(/\s+/g,"");
+  if(b.includes("조제일자") && b.includes("제품명")) return "med"; // 개인투약이력(3개월)
   if(b.includes("성분명") && b.includes("약품명")) return "rx";
   if(b.includes("주상병명")) return b.includes("자동차보험") ? "autoBase" : "base";
   if(b.includes("코드명")) return (t.includes("자동차") || b.includes("자동차보험")) ? "autoDetail" : "detail";
@@ -1530,9 +1771,9 @@ async function addFiles(list){
   setSlotMsg("파일 " + files.length + "개 서식 확인 중…");
   for(const f of files){
     let kind = null;
-    try{ kind = classifyText(await readHeadText(f)); }
+    try{ await ensureXlsDecrypted(f); kind = classifyText(await readHeadText(f)); }
     catch(e){ console.error(e); unknown.push(f.name + " (" + (e && e.message ? e.message : e) + ")"); continue; }
-    let slot = { base:1, detail:2, autoBase:3, autoDetail:4, rx:5 }[kind];
+    let slot = { base:1, detail:2, autoBase:3, autoDetail:4, rx:5, med:6 }[kind];
     if(kind === "detail"){
       // 「자동차」 표시가 없는 세부가 또 오면(일반·자동차 세부를 같이 올린 경우) 두 번째 것은 자동차세부 칸에 -- 매칭할 때 날짜로 다시 확인
       if(detailSeen++ && !files.some(g=> g !== f && SLOT_FILES[4] === g)) slot = 4;
@@ -1560,12 +1801,14 @@ async function addFiles(list){
   // 불빛 칸을 누르면 그 칸 파일을 직접 고른다(자동 판별이 틀렸을 때)
   const pick = document.getElementById("fileSlotPick"); let pickSlot = 0;
   document.querySelectorAll(".slot-light").forEach(el=> el.addEventListener("click", ()=>{ pickSlot = Number(el.dataset.slot); pick.value = ""; pick.click(); }));
-  pick.addEventListener("change", ()=>{ const f = pick.files[0]; if(!f || !pickSlot) return; SLOT_FILES[pickSlot] = f; syncSlotVars(); renderSlotLights(); updateRunBtn(); setSlotMsg(""); });
+  pick.addEventListener("change", async ()=>{ const f = pick.files[0]; if(!f || !pickSlot) return;
+    try{ await ensureXlsDecrypted(f); }catch(e){ setSlotMsg("🔴 " + f.name + ": " + (e && e.message ? e.message : e)); return; }
+    SLOT_FILES[pickSlot] = f; syncSlotVars(); renderSlotLights(); updateRunBtn(); setSlotMsg(""); });
 })();
 function updateRunBtn(){ document.getElementById("runBtn").disabled = !((file1 && file2) || (file3 && file4)); }
 document.getElementById("resetBtn").addEventListener("click", ()=>{
-  [1,2,3,4,5].forEach(n=> SLOT_FILES[n] = null);
-  syncSlotVars(); PDF_DOC_CACHE.clear();
+  [1,2,3,4,5,6].forEach(n=> SLOT_FILES[n] = null);
+  syncSlotVars(); PDF_DOC_CACHE.clear(); XLS_DEC_CACHE.clear();
   resetPdfSlots(); __lastGoodPwd = null;
   renderSlotLights(); setSlotMsg("");
   document.getElementById("results").classList.remove("show");
@@ -1617,10 +1860,99 @@ function wireCopyButton(btnId, msgId, getText){
     }
   });
 }
-wireCopyButton("copyBtnA", "copyMsgA", ()=> document.getElementById("textA").textContent);
-wireCopyButton("copyBtnB", "copyMsgB", ()=> document.getElementById("textB").textContent);
+wireCopyButton("copyBtnA", "copyMsgA", ()=> lastResult ? (lastResult.textA || "") : document.getElementById("textA").textContent);
+wireCopyButton("copyBtnB", "copyMsgB", ()=> lastResult ? (lastResult.textB || "") : document.getElementById("textB").textContent);
 wireCopyButton("copyBtnC", "copyMsgC", ()=> document.getElementById("textC").textContent);
 wireCopyButton("copyBtnD", "copyMsgD", ()=> document.getElementById("textD").textContent);
+/* ===== 3개월 이내(투약이력) -- 간편/표준체 맨 위 + 「진단명」 버튼(약품 → 그 약을 쓰는 진단코드 후보) ===== */
+const escH = s=> String(s==null?"":s).replace(/[&<>"]/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]);
+let DX = { state: "idle", res: {}, err: "" }; // 공공데이터(심평원) 조회 결과: 약품코드 → { gnlNmCd, dx:[{code,name,qty}] }
+function composeMed3(){
+  const r = lastResult; if(!r) return;
+  const top = med3Text(r.med3);
+  r.textA = top + (r.baseTextA || "");
+  r.textB = top + (r.baseTextB || "");
+  const draw = (id, base, empty)=>{
+    const el = document.getElementById(id);
+    let html = "";
+    (r.med3 || []).forEach((gr, gi)=>{
+      const one = med3Text([gr]);
+      const at = one.indexOf("-진단명 : ") + "-진단명 : ".length, end = one.indexOf("\n", at);
+      html += escH(one.slice(0, at)) + `<button type="button" class="dx-btn${gr.sel ? " set" : ""}" data-g="${gi}">${escH(gr.sel || "진단명 선택 ▾")}</button>` + escH(one.slice(end));
+    });
+    el.innerHTML = html + escH(base || (html ? "" : empty));
+  };
+  draw("textA", r.baseTextA, "(조건에 해당하는 입원/수술 건이 없습니다)");
+  draw("textB", r.baseTextB, "(조건에 해당하는 코드가 없습니다)");
+}
+async function loadDxCandidates(groups){
+  const codes = Array.from(new Set(groups.flatMap(g=> g.codes))).filter(Boolean);
+  if(!codes.length){ DX = { state: "ok", res: {}, err: "" }; return; }
+  DX = { state: "loading", res: {}, err: "" };
+  try{
+    if(!window.supabaseClient || !supabaseClient.functions) throw new Error("서버 연결이 없어요");
+    const { data, error } = await supabaseClient.functions.invoke("drug-dx", { body: { codes } });
+    if(error) throw error;
+    if(data && data.error) throw new Error(data.error);
+    DX = { state: "ok", res: (data && data.results) || {}, err: "", diagYm: data && data.diagYm };
+  }catch(e){ console.error(e); DX = { state: "err", res: {}, err: (e && e.message) ? e.message : String(e) }; }
+  if(dxPop && dxPop.__g != null) openDxPop(dxPop.__btn, dxPop.__g);
+}
+function dxCandidates(gr){
+  const m = new Map();
+  gr.codes.forEach(code=>{
+    const r = DX.res[code]; if(!r || !Array.isArray(r.dx)) return;
+    const drug = (gr.items.find(x=> x.code === code) || {}).name || code;
+    r.dx.forEach(d=>{
+      if(!d.code) return;
+      if(!m.has(d.code)) m.set(d.code, { code: d.code, name: d.name || "", qty: 0, drugs: [] });
+      const e = m.get(d.code); e.qty += Number(d.qty) || 0; if(!e.drugs.includes(drug)) e.drugs.push(drug);
+    });
+  });
+  return Array.from(m.values()).sort((a,b)=> b.drugs.length - a.drugs.length || b.qty - a.qty).slice(0, 25);
+}
+let dxPop = null, dxCloseT = null;
+function closeDxPop(){ if(dxPop){ dxPop.remove(); dxPop = null; } }
+function setDx(gi, val){ const gr = lastResult && lastResult.med3[gi]; if(!gr) return; gr.sel = val; closeDxPop(); composeMed3(); }
+function openDxPop(btn, gi){
+  closeDxPop();
+  const gr = lastResult && lastResult.med3[gi]; if(!gr) return;
+  const pop = document.createElement("div"); pop.className = "dx-pop"; pop.__g = gi; pop.__btn = btn;
+  const head = document.createElement("div"); head.className = "dx-h";
+  if(DX.state === "loading") head.textContent = "이 병원에서 받은 약으로 진단코드를 찾는 중…";
+  else if(DX.state === "err") head.textContent = "진단코드를 불러오지 못했어요: " + DX.err + " (공공데이터 키가 Supabase에 들어가 있는지 확인해 주세요)";
+  else head.textContent = "이 병원에서 받은 약을 처방할 때 많이 쓰는 진단코드예요 (심평원 사용량 순). 눌러서 고르세요.";
+  pop.appendChild(head);
+  if(DX.state === "ok"){
+    const list = dxCandidates(gr);
+    if(!list.length){ const n = document.createElement("div"); n.className = "dx-h"; n.textContent = "찾은 진단코드가 없어요."; pop.appendChild(n); }
+    list.forEach(d=>{
+      const b = document.createElement("button"); b.type = "button";
+      b.innerHTML = `<b>${escH(d.code)}</b>${escH(d.name)}<small>${escH(d.drugs.join(", "))}</small>`;
+      b.onclick = ()=> setDx(gi, `${String(d.name).replace(/\s+/g,"")} / ${d.code}`);
+      pop.appendChild(b);
+    });
+  }
+  const own = document.createElement("button"); own.type = "button"; own.textContent = "✏️ 직접 입력";
+  own.onclick = ()=>{ const v = prompt("진단명 / 코드를 적어 주세요 (예: 비기질성수면장애 / F51)", gr.sel || ""); if(v != null) setDx(gi, v.trim()); };
+  pop.appendChild(own);
+  if(gr.sel){ const clr = document.createElement("button"); clr.type = "button"; clr.textContent = "↺ 비우기"; clr.onclick = ()=> setDx(gi, ""); pop.appendChild(clr); }
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect();
+  pop.style.left = Math.max(12, Math.min(r.left, window.innerWidth - pop.offsetWidth - 12)) + "px";
+  const below = r.bottom + 6, h = pop.offsetHeight;
+  pop.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below) + "px";
+  pop.addEventListener("mouseenter", ()=> clearTimeout(dxCloseT));
+  pop.addEventListener("mouseleave", ()=>{ clearTimeout(dxCloseT); dxCloseT = setTimeout(closeDxPop, 400); });
+  dxPop = pop;
+}
+["textA","textB"].forEach(id=>{
+  const el = document.getElementById(id);
+  el.addEventListener("mouseover", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b) return; clearTimeout(dxCloseT); if(!dxPop || dxPop.__btn !== b) openDxPop(b, +b.dataset.g); });
+  el.addEventListener("mouseout", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; clearTimeout(dxCloseT); dxCloseT = setTimeout(closeDxPop, 400); });
+  el.addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b) return; clearTimeout(dxCloseT); openDxPop(b, +b.dataset.g); });
+});
+document.addEventListener("mousedown", e=>{ if(dxPop && !dxPop.contains(e.target) && !(e.target.closest && e.target.closest(".dx-btn"))) closeDxPop(); });
 document.getElementById("runBtn").addEventListener("click", async ()=>{
         const status = document.getElementById("status");
         const runBtn = document.getElementById("runBtn");
@@ -1663,6 +1995,8 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                   const detailMatrix = mergeDetail(regDetail, autoDetail);
                   const autoCount = autoBase ? autoBase.length-1 : 0;
                   const { matrix, textA, textB, textC, textD, dentalUnknown } = processData(baseMatrix, detailMatrix, rxList);
+                  let med = null;
+                  if(file6) med = await loadMedHistory(file6);
 
                   if(!freeUnlimited){
                               const ok = await spendPoints('history');
@@ -1674,15 +2008,17 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                   }
 
                   lastResult = { matrix, textA, textB, textC, textD, rawBase: regBase, rawDetail: regDetail, rawAutoBase: autoBase, rawAutoDetail: autoDetail, baseName: (file1||file3).name.replace(/\.(xlsx|xlsm|xls|pdf)$/i,""),
-                                 inputs: { 1:file1, 2:file2, 3:file3, 4:file4, 5:file5 } }; // 고객리스트 저장 때 올렸던 원본 파일(PDF·엑셀)도 같이 저장
+                                 baseTextA: textA, baseTextB: textB, med3: med ? med3Groups(med.rows) : [],
+                                 rawRx: rxList ? rxList.matrix : null, rawMed: med ? med.matrix : null,
+                                 inputs: { 1:file1, 2:file2, 3:file3, 4:file4, 5:file5, 6:file6 } }; // 고객리스트 저장 때 올렸던 원본 파일(PDF·엑셀)도 같이 저장
                   renderTable(matrix);
-                  document.getElementById("textA").textContent = textA || "(조건에 해당하는 입원/수술 건이 없습니다)";
-                  document.getElementById("textB").textContent = textB || "(조건에 해당하는 코드가 없습니다)";
+                  composeMed3(); // 간편/표준체 맨 위에 「3개월 이내」 붙여서 그리기
+                  if(lastResult.med3.length) loadDxCandidates(lastResult.med3);
                   document.getElementById("textC").textContent = textC || "(5년 이내 중대질환 진단 코드에 해당하는 건이 없습니다)";
                   document.getElementById("dentalUnknown").textContent = (dentalUnknown && dentalUnknown.length) ? "참고) 치과 진료일의 세부항목 중 레진·크라운·인레이·온레이·임플란트·치관확장술로 인식하지 못한 항목: " + dentalUnknown.join(" / ") : "";
                   document.getElementById("textD").textContent = textD || "(최근 2년 내 충치 · 5년 내 치주질환 진단 이력이 없습니다)";
                   document.getElementById("results").classList.add("show");
-                  status.className="status ok"; status.textContent = `완료 · 총 ${matrix.length-1}행 매칭됨` + (autoCount ? ` (자동차사고 ${autoCount}건 포함)` : "") + (rxList ? ` · 처방조제 ${rxList.length}건 확인` : "") + (freeUnlimited ? "" : ` (${historyCost.toLocaleString()}P 차감)`);
+                  status.className="status ok"; status.textContent = `완료 · 총 ${matrix.length-1}행 매칭됨` + (autoCount ? ` (자동차사고 ${autoCount}건 포함)` : "") + (rxList ? ` · 처방조제 ${rxList.length}건 확인` : "") + (med ? ` · 투약이력 3개월 이내 ${lastResult.med3.length}곳` : "") + (freeUnlimited ? "" : ` (${historyCost.toLocaleString()}P 차감)`);
         }catch(err){
                   console.error(err);
                   status.className="status err"; status.textContent="오류: "+err.message+" (포인트는 차감되지 않았습니다)";
@@ -1695,7 +2031,7 @@ document.getElementById("dlBtn").addEventListener("click", async ()=>{
   if(!lastResult){ return; }
   dlStatus.textContent="파일 생성 중...";
   try{
-    const wb = await buildWorkbook(lastResult.matrix, lastResult.textA, lastResult.textB, lastResult.textC, lastResult.textD, lastResult.rawBase, lastResult.rawDetail, lastResult.rawAutoBase, lastResult.rawAutoDetail);
+    const wb = await buildWorkbook(lastResult.matrix, lastResult.textA, lastResult.textB, lastResult.textC, lastResult.textD, lastResult.rawBase, lastResult.rawDetail, lastResult.rawAutoBase, lastResult.rawAutoDetail, lastResult.rawRx, lastResult.rawMed);
     const buf = await wb.xlsx.writeBuffer();
     const blob = new Blob([buf], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
     const url = URL.createObjectURL(blob);
@@ -1733,7 +2069,7 @@ document.getElementById("dlBtn").addEventListener("click", async ()=>{
     const inputs = (lastResult && lastResult.inputs) || {};
     const items = [];
     let warn = "";
-    for(const i of [1,2,3,4,5]){
+    for(const i of [1,2,3,4,5,6]){
       const f = inputs[i];
       if(!f) continue;
       const pdf = PDF_SLOT[i];
@@ -1742,6 +2078,9 @@ document.getElementById("dlBtn").addEventListener("click", async ()=>{
         if(pdf){
           if(pdf.wasLocked && pdf.doc){ blob = await rasterizePdfToBlob(pdf.doc); }
           type = "application/pdf"; ext = "pdf";
+        } else if(XLS_DEC_CACHE.has(f)){
+          // 비밀번호를 풀어서 연 엑셀은 풀린 내용(xlsx)으로 저장
+          blob = new Blob([XLS_DEC_CACHE.get(f)], { type: XLSX_TYPE }); ext = "xlsx"; type = XLSX_TYPE; name = name.replace(/\.(xlsx|xlsm|xls)$/i, "") + ".xlsx";
         } else {
           ext = ((/\.(xlsx|xlsm|xls)$/i.exec(name) || [])[1] || "xlsx").toLowerCase();
           type = f.type || EXCEL_TYPES[ext] || XLSX_TYPE;
@@ -1755,7 +2094,7 @@ document.getElementById("dlBtn").addEventListener("click", async ()=>{
     // 병력정리 결과 엑셀(「엑셀 파일 다운로드」로 받는 것과 같은 파일)
     try{
       const r = lastResult;
-      const wb = await buildWorkbook(r.matrix, r.textA, r.textB, r.textC, r.textD, r.rawBase, r.rawDetail, r.rawAutoBase, r.rawAutoDetail);
+      const wb = await buildWorkbook(r.matrix, r.textA, r.textB, r.textC, r.textD, r.rawBase, r.rawDetail, r.rawAutoBase, r.rawAutoDetail, r.rawRx, r.rawMed);
       const blob = new Blob([await wb.xlsx.writeBuffer()], { type: XLSX_TYPE });
       const path = uid + "/" + custId + "/hist_result_" + uuid() + ".xlsx";
       const up = await supabaseClient.storage.from(BUCKET).upload(path, blob, { contentType:XLSX_TYPE, upsert:false });
