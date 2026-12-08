@@ -95,9 +95,10 @@ async function call(url: string, timeoutMs = 60000) {
 let lock: Promise<unknown> = Promise.resolve();
 async function callApi(url: string, timeoutMs = 60000) {
   const run = async () => {
-    for (let i = 0; i < 4; i++) {
+    const waits = [3000, 6000, 10000, 15000];
+    for (let i = 0; i <= waits.length; i++) {
       const r = await call(url, timeoutMs);
-      if (/"resultCode"\s*:\s*"?99|<resultCode>99|ResourceLimitException/.test(r.text.slice(0, 600))) { await new Promise((res) => setTimeout(res, 1500 * (i + 1))); continue; }
+      if (/"resultCode"\s*:\s*"?99|<resultCode>99|ResourceLimitException/.test(r.text.slice(0, 600))) { if (i < waits.length) await new Promise((res) => setTimeout(res, waits[i])); continue; }
       return r;
     }
     throw new Error("심평원 서버가 바빠요. 잠시 후 다시 시도해 주세요");
@@ -167,7 +168,7 @@ async function dxOf(key: string, gnlNmCd: string) {
 }
 const FRESH_MS = 60 * 864e5;
 
-async function lookup(key: string, codes: string[], budgetMs = 100000) {
+async function lookup(key: string, codes: string[], budgetMs = 40000) { // 40초가 지나면 새 성분은 다음 요청으로(성분 하나가 길게는 1~2분)
   const t0 = Date.now();
   // 1) 제품코드 → 성분코드 (DB에 있으면 그대로)
   const mapRows = codes.length ? await dbSelect("drug_gnl_map", `select=mds_cd,gnl_nm_cd,itm_nm&mds_cd=${inList(codes)}`) : [];
@@ -234,7 +235,7 @@ async function warm(key: string) {
       const rows = new Map<string, any>();
       its.forEach((x) => rows.set(String(x.mdsCd), { mds_cd: String(x.mdsCd), gnl_nm_cd: String(x.gnlNmCd), itm_nm: String(x.itmNm || ""), meft_div_no: String(x.meftDivNo || ""), updated_at: new Date().toISOString() }));
       await dbUpsert("drug_gnl_map", Array.from(rows.values()));
-      Array.from(new Set(its.map((x) => String(x.gnlNmCd)).filter((g) => g.charAt(6) === "A"))).slice(0, 4).forEach((g) => { if (!st.queue.includes(g)) st.queue.push(g); });
+      Array.from(new Set(its.map((x) => String(x.gnlNmCd)).filter((g) => g.charAt(6) === "A"))).slice(0, 2).forEach((g) => { if (!st.queue.includes(g)) st.queue.push(g); });
     } catch (_) { /* 다음 이름으로 */ }
     st.warmIdx++; named++;
   }
@@ -247,7 +248,7 @@ async function warm(key: string) {
   const todo = st.queue.filter((g: string) => !have.has(g));
   if (todo.length) await findYm(key, todo[0]).catch(() => "");
   for (const g of todo) {
-    if (Date.now() - t0 > 100000) break;
+    if (Date.now() - t0 > 60000) break;
     try { const r = await dxOf(key, g); await dbUpsert("drug_dx_cache", [{ ...r, updated_at: new Date().toISOString() }]); fetched++; } catch (_) { /* 다음 성분 */ }
   }
   const cur = await loadState(); // findYm이 저장한 진료년월을 덮어쓰지 않게
