@@ -119,6 +119,8 @@ function ymBack(n: number) { const d = new Date(); d.setUTCDate(1); d.setUTCMont
 async function loadState(): Promise<any> { const r = await dbSelect("drug_warm_state", "id=eq.1&select=data"); return (r[0] && r[0].data) || {}; }
 async function saveState(data: any) { await dbUpsert("drug_warm_state", [{ id: 1, data, updated_at: new Date().toISOString() }]); }
 
+// 사람이 조회 중이면 「미리 채우기」는 잠시 쉰다(심평원 서버가 동시 요청을 거절하므로 사람 조회를 먼저)
+async function markUserBusy() { const st = await loadState(); await saveState({ ...st, userBusyAt: new Date().toISOString() }); }
 async function gnlOf(key: string, mdsCd: string) {
   const r = await callApi(`${DG}?ServiceKey=${key}&numOfRows=10&pageNo=1&_type=json&mdsCd=${encodeURIComponent(mdsCd)}`);
   const its = itemsOf(r.text).filter((x) => x.gnlNmCd);
@@ -133,7 +135,7 @@ async function sickRaw(key: string, gnlNmCd: string, ym: string, rows = 1000) {
   let items = itemsOf(r.text).filter((x) => x.st3SickSym);
   if (!items.length) { const e = apiError(r.text); if (e && !/NODATA|NO_DATA|자료가 없|데이터.*없|NORMAL/i.test(e)) throw new Error("의약품사용정보: " + e); return items; }
   const total = totalOf(r.text);
-  for (let page = 2; rows > 1 && total > (page - 1) * rows && page <= 3; page++) {
+  for (let page = 2; rows > 1 && total > (page - 1) * rows && page <= 1; page++) { // 1쪽(사용 많은 상병 대부분 포함)만 -- 2쪽까지 받으면 시간이 두 배
     const r2 = await callApi(url(page), 90000);
     items = items.concat(itemsOf(r2.text).filter((x) => x.st3SickSym));
   }
@@ -168,35 +170,40 @@ async function dxOf(key: string, gnlNmCd: string) {
 }
 const FRESH_MS = 60 * 864e5;
 
-async function lookup(key: string, codes: string[], budgetMs = 40000) { // 40초가 지나면 새 성분은 다음 요청으로(성분 하나가 길게는 1~2분)
+// quick=true면 저장된 것만 바로 돌려준다(화면에 아는 약부터 먼저 띄우기). 아니면 40초 안에서 모르는 약을 하나씩 조회하고 나머지는 pending.
+async function lookup(key: string, codes: string[], quick = false, budgetMs = 40000) {
   const t0 = Date.now();
+  const over = () => Date.now() - t0 > budgetMs;
   // 1) 제품코드 → 성분코드 (DB에 있으면 그대로)
   const mapRows = codes.length ? await dbSelect("drug_gnl_map", `select=mds_cd,gnl_nm_cd,itm_nm&mds_cd=${inList(codes)}`) : [];
   const map: Record<string, { gnl_nm_cd: string; itm_nm: string }> = {};
   mapRows.forEach((r) => { map[r.mds_cd] = r; });
   const errors: Record<string, string> = {};
   const missing = codes.filter((c) => !map[c]);
-  const found = await pool(missing, 3, async (c) => { try { return await gnlOf(key, c); } catch (e) { errors[c] = String((e as Error).message || e); return null; } });
-  const newMap = found.filter(Boolean) as any[];
-  newMap.forEach((r) => { map[r.mds_cd] = r; });
-  await dbUpsert("drug_gnl_map", newMap.map((r) => ({ ...r, updated_at: new Date().toISOString() })));
+  const pendingCode = new Set<string>();
+  if (!quick && missing.length) await markUserBusy();
+  for (const c of missing) {
+    if (quick || over()) { pendingCode.add(c); continue; }
+    try { const r = await gnlOf(key, c); if (r) { map[c] = r; await dbUpsert("drug_gnl_map", [{ ...r, updated_at: new Date().toISOString() }]); } }
+    catch (e) { errors[c] = String((e as Error).message || e); }
+  }
   // 2) 성분코드 → 진단코드 후보 (DB에 있고 60일 안이면 그대로)
   const gnls = Array.from(new Set(Object.values(map).map((r) => r.gnl_nm_cd).filter(Boolean)));
   const cacheRows = gnls.length ? await dbSelect("drug_dx_cache", `select=gnl_nm_cd,dx,diag_ym,updated_at&gnl_nm_cd=${inList(gnls)}`) : [];
   const dxBy: Record<string, any> = {};
   cacheRows.forEach((r) => { if (Date.now() - Date.parse(r.updated_at) < FRESH_MS) dxBy[r.gnl_nm_cd] = r; });
   const need = gnls.filter((g) => !dxBy[g]);
-  if (need.length) await findYm(key, need[0]).catch(() => "");
+  if (need.length && !quick && !over()) { await markUserBusy(); await findYm(key, need[0]).catch(() => ""); }
   const pendingGnl = new Set<string>();
   for (const g of need) { // 하나씩, 시간이 다 되면 나머지는 다음 요청으로
-    if (Date.now() - t0 > budgetMs) { pendingGnl.add(g); continue; }
+    if (quick || over()) { pendingGnl.add(g); continue; }
     try { const r = await dxOf(key, g); dxBy[g] = r; await dbUpsert("drug_dx_cache", [{ ...r, updated_at: new Date().toISOString() }]); }
     catch (e) { errors["gnl:" + g] = String((e as Error).message || e); }
   }
   const results: Record<string, unknown> = {};
   codes.forEach((c) => {
     const m = map[c];
-    if (!m) { results[c] = { dx: [], ...(errors[c] ? { error: errors[c] } : { note: "약가 정보에서 성분코드를 찾지 못했어요" }) }; return; }
+    if (!m) { results[c] = { dx: [], ...(pendingCode.has(c) ? { pending: true } : errors[c] ? { error: errors[c] } : { note: "약가 정보에서 성분코드를 찾지 못했어요" }) }; return; }
     const d = dxBy[m.gnl_nm_cd];
     results[c] = { gnlNmCd: m.gnl_nm_cd, itmNm: m.itm_nm, dx: d ? d.dx : [], ...(pendingGnl.has(m.gnl_nm_cd) ? { pending: true } : {}), ...(errors["gnl:" + m.gnl_nm_cd] ? { error: errors["gnl:" + m.gnl_nm_cd] } : {}) };
   });
@@ -223,6 +230,7 @@ const WARM_NAMES = [
 async function warm(key: string) {
   const st = await loadState();
   const t0 = Date.now();
+  if (st.userBusyAt && Date.now() - Date.parse(st.userBusyAt) < 120000) return { paused: true, names: `${st.warmIdx || 0}/${WARM_NAMES.length}`, ingredients: (st.queue || []).length, done: false };
   st.warmIdx = st.warmIdx || 0;
   st.queue = Array.isArray(st.queue) ? st.queue : [];
   let named = 0, fetched = 0;
@@ -290,7 +298,7 @@ Deno.serve(async (req) => {
       return json({ status: r.status, ms: Date.now() - t0, region: Deno.env.get("SB_REGION") || "", text: r.text.slice(0, 4000) });
     }
     const codes: string[] = Array.from(new Set(((body && body.codes) || []).map((c: unknown) => String(c).trim()).filter(Boolean))).slice(0, 60) as string[];
-    const results = await lookup(key, codes);
+    const results = await lookup(key, codes, !!(body && body.quick));
     const errs = Object.values(results).map((r: any) => r.error).filter(Boolean);
     if (codes.length && errs.length === codes.length) return json({ error: errs[0], results, diagYm: cachedYm });
     return json({ results, diagYm: cachedYm });
