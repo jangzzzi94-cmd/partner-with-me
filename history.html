@@ -1038,6 +1038,8 @@ function cleanDrugName(s){
   const i = t.search(/[(\[_]/);
   return (i > 0 ? t.slice(0, i) : t).trim();
 }
+// 병원에서 받은 것 중 "약"인지: 약품명 끝 단위가 정/캡슐(예: "_(0.65g/1정)", "_(1정)", "/1캡슐)") -- 주사·수액(mL, 병, 앰플 등)은 제외
+function isPillRx(r){ return /(정|캡슐)\)?$/.test(String(r.raw || r.name || "")); }
 function isPharmacyRx(r){ return /약국/.test(r.inst) || (/조제/.test(r.kind) && !/외래|입원/.test(r.kind)); }
 // 처방조제 파일(PDF/엑셀) → [{date, inst, kind, name}]
 async function loadRxList(file, slot){
@@ -1054,7 +1056,7 @@ async function loadRxList(file, slot){
     const date = normalizeDateKey(row[iDate]);
     const name = cleanDrugName(row[iName]);
     if(!date || !name) continue;
-    out.push({ date, inst: String(row[iInst]||"").replace(/\s+/g,""), kind: String(row[iKind]||"").replace(/\s+/g,""), name });
+    out.push({ date, inst: String(row[iInst]||"").replace(/\s+/g,""), kind: String(row[iKind]||"").replace(/\s+/g,""), name, raw: String(row[iName]||"").replace(/\s+/g,"") });
   }
   return out;
 }
@@ -1149,8 +1151,9 @@ function processData(baseMatrix, detailMatrix, rxList){
     return bv.localeCompare(av,"ko");
   });
   result = [head, ...dataRows];
-  // ===== 처방조제(약제명) 매칭: 약국에서 조제받은 약만 싣는다(병원 안에서 맞은 주사·수액 등은 제외) =====
-  // 그날 진료받은 병원이 하나면 그날 약국 조제분 전부, 여러 곳이면 이 병원 처방 목록(외래 처방 행)에 있는 약만.
+  // ===== 처방조제(약제명) 매칭 =====
+  // - 약국 조제분: 전부 싣는다. 그날 진료받은 병원이 하나면 그날 약국 조제분 전부, 여러 곳이면 이 병원 처방 목록에 있는 약만.
+  // - 병원(외래·입원)에서 받은 것: 약품명 끝 단위가 정/캡슐인 "약"만 싣고 주사·수액 등은 뺀다.
   const instByDate = new Map(); // 날짜 -> 그날 진료받은 병의원(약국 제외)
   for(let r=1;r<result.length;r++){ const k = normalizeDateKey(result[r][1]); if(!k) continue; if(!instByDate.has(k)) instByDate.set(k, new Set()); instByDate.get(k).add(normInst(result[r][2])); }
   const rxByDate = new Map();
@@ -1165,11 +1168,14 @@ function processData(baseMatrix, detailMatrix, rxList){
       const inst = normInst(v.inst);
       for(let d = v.start, i = 0; d <= end && i < 400; d = addDays(d, 1), i++){
         const k = fmtDate(d), rows = rxByDate.get(k) || [];
+        if(!rows.length) continue;
+        const hosp = rows.filter(x=> !isPharmacyRx(x) && instMatch(normInst(x.inst), inst));
+        hosp.filter(isPillRx).forEach(x=> add(x.name));
         const pharm = rows.filter(isPharmacyRx);
         if(!pharm.length) continue;
         const others = Array.from(instByDate.get(k) || []).filter(x=> !instMatch(x, inst));
         if(!others.length){ pharm.forEach(x=> add(x.name)); continue; }
-        const mine = new Set(rows.filter(x=> !isPharmacyRx(x) && instMatch(normInst(x.inst), inst)).map(x=> x.name));
+        const mine = new Set(hosp.map(x=> x.name));
         pharm.filter(x=> mine.has(x.name)).forEach(x=> add(x.name));
       }
     });
