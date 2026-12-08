@@ -1879,13 +1879,14 @@ function dxSaveLocal(){ try{ const o = {}; Object.keys(DX.res).forEach(k=>{ cons
 let dxRun = null;
 // 아직 모르는 약품코드만 서버에 묻는다. 서버가 시간 안에 못 끝낸 건 pending으로 오니 끝날 때까지 이어서 부른다.
 function fetchDx(codes){
-  const want = Array.from(new Set(codes || [])).filter(c=> c && !(DX.res[c] && !DX.res[c].pending));
+  const done = c=> DX.res[c] && !DX.res[c].pending && !DX.res[c].error; // 오류(심평원 서버 바쁨 등)였던 약은 다시 묻는다
+  const want = Array.from(new Set(codes || [])).filter(c=> c && !done(c));
   want.forEach(c=> DX.busy.add(c));
   if(!want.length) return dxRun || Promise.resolve();
   const prev = dxRun || Promise.resolve();
   dxRun = prev.then(async ()=>{
-    let todo = want.filter(c=> !(DX.res[c] && !DX.res[c].pending));
-    for(let round = 0; todo.length && round < 12; round++){
+    let todo = want.filter(c=> !done(c)), errRounds = 0;
+    for(let round = 0; todo.length && round < 15; round++){
       try{
         if(!window.supabaseClient || !supabaseClient.functions) throw new Error("서버 연결이 없어요");
         const { data, error } = await supabaseClient.functions.invoke("drug-dx", { body: { codes: todo } });
@@ -1894,8 +1895,10 @@ function fetchDx(codes){
         Object.keys(res).forEach(k=>{ DX.res[k] = { ...res[k], at: Date.now() }; if(!res[k].pending) DX.busy.delete(k); });
         DX.err = (data && data.error && !Object.keys(res).length) ? data.error : "";
         dxSaveLocal();
-        todo = todo.filter(c=> !DX.res[c] || DX.res[c].pending);
+        const stillErr = todo.filter(c=> DX.res[c] && DX.res[c].error && !DX.res[c].pending);
+        todo = todo.filter(c=> !done(c));
         if(DX.err) break;
+        if(stillErr.length && todo.every(c=> stillErr.includes(c))){ if(++errRounds >= 2) break; await new Promise(r=> setTimeout(r, 8000)); } // 서버가 바쁘면 잠깐 쉬었다 한 번 더
       }catch(e){ console.error(e); DX.err = (e && e.message) ? e.message : String(e); break; }
       finally{ if(dxPop && dxPop.__g != null) openDxPop(dxPop.__btn, dxPop.__g); }
     }
