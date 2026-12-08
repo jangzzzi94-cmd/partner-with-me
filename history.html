@@ -867,10 +867,10 @@ function toDateObj(v){
 }
 function addDays(d,n){ const r=new Date(d.getTime()); r.setUTCDate(r.getUTCDate()+n); return r; }
 function fmtDate(d){ if(!d) return ""; return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`; }
-// "내복약 21일분 이상 25일분"처럼 범위로 적힌 건 아래쪽(21)으로 본다(처방조제 파일이 있으면 실제 투약일수로 다시 맞춤)
+// "내복약 21일분 이상 25일분"처럼 범위로 적힌 건 25일분으로 처방받은 것으로 본다(큰 쪽)
 function prescriptionDays(s){
   const r = /([0-9]+)\s*일\s*분\s*이상\s*([0-9]+)\s*일\s*분/.exec(String(s||""));
-  if(r) return { days: parseInt(r[1],10), lo: parseInt(r[1],10), hi: parseInt(r[2],10) };
+  if(r) return { days: parseInt(r[2],10), lo: parseInt(r[1],10), hi: parseInt(r[2],10) };
   return { days: maxPrescriptionDays(s), lo: 0, hi: 0 };
 }
 function maxPrescriptionDays(s){
@@ -1145,11 +1145,17 @@ async function loadMedHistory(file){
   }
   return { rows, matrix: m };
 }
+// 병원에서 맞은 주사·수액은 뺀다(약국에서 받아 가는 자가주사 -- 예: 마운자로 펜 -- 는 남긴다)
+function isHospInjection(x){
+  const atHosp = !/약\s*국/.test(x.pharm || "") || (x.pharm && x.hosp && x.pharm.replace(/\s+/g,"") === x.hosp.replace(/\s+/g,""));
+  const inj = /주사|주$|주\d|프리믹스|수액|주사액|생리식염|포도당|링거|하트만/.test(x.name || "") || /mL|ml|백|병|앰플|바이알|키트|시린지|프리필드/i.test(x.unit || "");
+  return atHosp && inj;
+}
 function med3Groups(rows){
   const now = new Date(), cut = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 3, now.getDate()));
   const cutKey = fmtDate(cut);
   const by = new Map();
-  rows.filter(x=> x.date >= cutKey).sort((a,b)=> a.date.localeCompare(b.date)).forEach(x=>{
+  rows.filter(x=> x.date >= cutKey && !isHospInjection(x)).sort((a,b)=> a.date.localeCompare(b.date)).forEach(x=>{
     const k = x.hosp || x.pharm || "(처방기관 없음)";
     if(!by.has(k)) by.set(k, { hosp: k, items: [], dates: new Set(), codes: [] });
     const gr = by.get(k); gr.items.push(x); gr.dates.add(x.date); if(x.code && !gr.codes.includes(x.code)) gr.codes.push(x.code);
@@ -1242,11 +1248,7 @@ function processData(baseMatrix, detailMatrix, rxList){
   const medByVisit = new Map();
   const rxOral = x=> !/점안|안연고|연고|크림|로션|패치|파스|외용|흡입|좌제|주사|주$|가글|스프레이/.test(String(x.raw || x.name || ""));
   for(const e of medList){
-    let d = e.days;
-    if(e.hi && rxList){ // 범위로 적힌 경우: 처방조제 파일의 같은 날·같은 기관 먹는 약 중 가장 긴 투약일수가 범위 안이면 그 값
-      const mx = Math.max(0, ...rxList.filter(x=> x.date === e.key && instMatch(normInst(x.inst), e.inst) && rxOral(x)).map(x=> x.days || 0));
-      if(mx >= e.lo && mx <= e.hi) d = mx;
-    }
+    const d = e.days; void rxOral;
     const k = e.key + "|" + e.inst;
     if(!medByVisit.has(k) || medByVisit.get(k).days < d) medByVisit.set(k, { ...e, days: d });
   }
