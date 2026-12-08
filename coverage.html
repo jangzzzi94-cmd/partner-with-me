@@ -345,6 +345,25 @@ table .stick-last{box-shadow:0 3px 0 -1px rgba(19,42,76,.14);}
 }
 /* 당타사한도 근거 자료 미리보기 */
 table.grid td.limit-warn-cell{position:relative;}
+.lw-notice,.ltl-notice{font-weight:800;color:#b42318;background:#fff1f0;border:1px solid #f5c2bd;border-radius:8px;padding:9px 12px;font-size:13.5px;line-height:1.5;}
+.lw-notice{margin-bottom:12px;}
+.ltl-ins{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;}
+.ltl-ins button{padding:6px 13px;font-size:13px;min-height:0;border-radius:999px;background:#eef2f8;color:var(--ink);border:1px solid var(--line);font-weight:700;}
+.ltl-ins button.on{background:var(--ink);color:#fff;border-color:var(--ink);}
+.ltl-ins button small{font-weight:600;opacity:.7;margin-left:4px;}
+.ltl-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px;}
+.ltl-head b{font-size:17px;}
+.ltl-tbl{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px;}
+.ltl-tbl th{background:#f3f6fa;font-weight:800;font-size:12px;color:#5b6b7c;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;}
+.ltl-tbl td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5;}
+.ltl-tbl td.amt{font-weight:800;white-space:nowrap;}
+.ltl-tbl td.cov{white-space:nowrap;font-weight:600;}
+.ltl-tbl td.etc{color:#5b6b7c;font-size:12px;}
+.ltl-tbl td.src a{font-size:12px;cursor:pointer;color:var(--navy-600,#2b5190);text-decoration:underline;}
+.ltl-files h3{font-size:14px;margin:6px 0 4px;}
+.ltl-files details{border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:10px;background:#fff;}
+.ltl-files summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0;}
+@media (max-width:700px){.ltl-tbl td.etc{min-width:160px;}.ltl-wrap{overflow-x:auto;}}
 .lw-pin{position:absolute;top:1px;right:1px;width:18px;height:18px;min-height:0 !important;padding:0 !important;border-radius:50% !important;border:none;background:#e74c3c;color:#fff;font-size:11px !important;line-height:18px;cursor:pointer;z-index:1;}
 .lw-panel{position:fixed;z-index:400;background:#fff;border:1px solid #c9d3e0;border-radius:12px;box-shadow:0 16px 44px rgba(10,26,48,.28);display:flex;flex-direction:column;overflow:hidden;}
 .lw-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff6f5;color:#b42318;font-size:14px;}
@@ -381,7 +400,7 @@ table.grid td.limit-warn-cell{position:relative;}
 <div class="page-wrap" style="max-width:1200px;margin:0 auto;padding:28px 24px 60px;">
 
 <h1>보장분석표</h1>
-<div class="sub" id="pageSub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 승환계약 / 해지리스트 / 마스터.</div>
+<div class="sub" id="pageSub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 승환계약 / 해지리스트 / 마스터 / 당타사한도표.</div>
 
 <div class="sheettabs">
   <button class="sheettab active" data-sheet="before">보장분석표(전)</button>
@@ -391,6 +410,7 @@ table.grid td.limit-warn-cell{position:relative;}
   <button class="sheettab" data-sheet="switch">승환계약</button>
   <button class="sheettab" data-sheet="cancel">해지리스트</button>
   <button class="sheettab" data-sheet="master">마스터</button>
+  <button class="sheettab" data-sheet="limits">당타사한도표</button>
 </div>
 
 <!-- ============================== 시트: 보장분석표(전) ============================== -->
@@ -490,6 +510,20 @@ table.grid td.limit-warn-cell{position:relative;}
     </div>
     <div class="sub" style="margin-bottom:8px;">엑셀 마스터 시트처럼 아래 표에 바로 기입하세요. 별도의 "저장" 버튼 없이, 입력하면 잠시 후 자동으로 저장됩니다. 맨 오른쪽은 항상 새 플랜을 적을 수 있는 빈 열입니다.</div>
     <div class="scrollwrap"><table class="grid" id="masterTable"></table></div>
+  </div>
+</div>
+
+<!-- ============================== 시트: 당타사한도표 ============================== -->
+<div id="sheet-limits" class="sheetpanel" style="display:none;">
+  <div class="card">
+    <div class="ltl-notice">⚠ 직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요</div>
+    <div class="row" style="justify-content:space-between;margin-top:12px;">
+      <h2 style="margin:0;">당타사한도표</h2>
+      <button type="button" class="secondary" id="ltlReload" style="font-size:12px;padding:7px 12px;">↻ 새로고침</button>
+    </div>
+    <div class="sub" style="margin:6px 0 10px;">관리자가 등록한 보험사별 당타사(업계누적) 한도와 원본 자료예요. 보험사를 누르면 등록된 한도 요약과 원본 한도표를 바로 볼 수 있어요.</div>
+    <div class="ltl-ins" id="ltlIns"></div>
+    <div id="ltlBody"></div>
   </div>
 </div>
 
@@ -3345,6 +3379,112 @@ async function lwRenderFile(box, f, terms){
     box.innerHTML = '<div class="lw-loading err">자료를 불러오지 못했어요: ' + String(e.message || e).replace(/</g, "&lt;") + "</div>";
   }
 }
+var LIMIT_NOTICE = "직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요";
+/* =========================================================================
+   당타사한도표 탭 -- 관리자가 등록한 보험사별 한도(요약)와 원본 한도표(이미지/PDF/엑셀)를 바로 본다
+   ========================================================================= */
+let ltlSel = "";
+function ltlWon(n){
+  if(n == null || n === "") return "";
+  n = Number(n); if(!isFinite(n)) return "";
+  if(n >= 10000){ const e = Math.floor(n / 10000), r = n % 10000; return e + "억" + (r ? " " + r.toLocaleString("ko-KR") + "만원" : "원"); }
+  return n.toLocaleString("ko-KR") + "만원";
+}
+function ltlCond(l){
+  const out = [];
+  if(l.count_limit_months && l.count_limit_count != null) out.push(`${l.count_limit_months}개월 내 ${l.count_limit_count}건`);
+  if(l.amount_limit_months && l.amount_limit_amount != null) out.push(`${l.amount_limit_months}개월 내 ${ltlWon(l.amount_limit_amount)}`);
+  return out.join("<br>");
+}
+function ltlEtc(ex){
+  if(!ex || typeof ex !== "object") return "";
+  const part = o=> [o.max_total_limit != null ? "합산 " + ltlWon(o.max_total_limit) : "", o.amount_limit_amount != null ? "기간 내 " + ltlWon(o.amount_limit_amount) : "", o.count_limit_count != null ? "기간 내 " + o.count_limit_count + "건" : ""].filter(Boolean).join(", ");
+  const SEC = { life:"생보", nonlife:"손보" }, out = [];
+  if(ex.silson) out.push("실손 가입자: " + part(ex.silson));
+  (Array.isArray(ex.age) ? ex.age : []).forEach(b=>{ const rg = b.min != null && b.max != null ? `${b.min}~${b.max}세` : b.min != null ? `${b.min}세 이상` : `${b.max}세 이하`; out.push(rg + ": " + part(b)); });
+  if(ex.total_sector) out.push(`합산은 ${SEC[ex.total_sector] || ex.total_sector}만`);
+  if(ex.short_sector) out.push(`기간 내 건수·금액은 ${SEC[ex.short_sector] || ex.short_sector}만`);
+  (Array.isArray(ex.sector_limits) ? ex.sector_limits : []).forEach(sl=>{ if(sl && sl.max_total_limit != null) out.push(`${SEC[sl.sector] || "전체"} 합산 ${ltlWon(sl.max_total_limit)}`); });
+  if(ex.total_count != null) out.push(`전체 ${ex.total_count}건 초과 불가`);
+  if(ex.short_excl_own) out.push("기간 내 건수·금액은 당사 제외");
+  if(ex.src) out.push("원문: " + ex.src);
+  return out.map(t=> String(t).replace(/</g, "&lt;")).join("<br>");
+}
+function ltlFiles(ins){
+  const src = otherCompanySourceMap[ins] || {};
+  return (Array.isArray(src.files) ? src.files : []).map(f=> ({ ...f, uploaded_at: f.uploaded_at || src.updated_at }))
+    .sort((a, b)=> String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")));
+}
+function ltlFileBlock(ins, f, open){
+  const d = document.createElement("details"); if(open) d.open = true;
+  d.dataset.path = f.path;
+  const sm = document.createElement("summary"); sm.textContent = f.name + (f.uploaded_at ? " · " + lwDate(f.uploaded_at) : ""); d.appendChild(sm);
+  const bar = document.createElement("div"); bar.className = "lw-file";
+  const sp = document.createElement("span"); bar.appendChild(sp);
+  const big = document.createElement("button"); big.type = "button"; big.className = "secondary"; big.textContent = "크게 보기";
+  big.onclick = async ()=>{ const w = window.open("", "_blank"); try{ const b = await lwGetBlob(f.path); const u = URL.createObjectURL(b.type ? b : new Blob([b], { type: f.type })); if(w) w.location.href = u; }catch(e){ if(w) w.close(); alert(e.message); } };
+  const dl = document.createElement("button"); dl.type = "button"; dl.className = "secondary"; dl.textContent = "다운로드";
+  dl.onclick = async ()=>{ try{ const b = await lwGetBlob(f.path); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = lwSafeName(f.name); document.body.appendChild(a); a.click(); a.remove(); }catch(e){ alert(e.message); } };
+  if(lwKind(f) === "xlsx") big.style.display = "none";
+  bar.appendChild(big); bar.appendChild(dl); d.appendChild(bar);
+  const view = document.createElement("div"); view.className = "lw-view"; d.appendChild(view);
+  let done = false;
+  const load = ()=>{ if(done || !d.open) return; done = true; requestAnimationFrame(()=> lwRenderFile(view, f, [])); };
+  d.addEventListener("toggle", load);
+  if(open) setTimeout(load, 0);
+  return d;
+}
+async function renderLimitsSheet(force){
+  const insBox = document.getElementById("ltlIns"), body = document.getElementById("ltlBody");
+  if(!insBox || !body) return;
+  if(force || (!Object.keys(otherCompanyLimitsMap).length && !Object.keys(otherCompanySourceMap).length)){
+    body.innerHTML = '<div class="lw-loading">불러오는 중…</div>';
+    await loadOtherCompanyLimits();
+  }
+  const names = Array.from(new Set(Object.keys(otherCompanyLimitsMap).concat(Object.keys(otherCompanySourceMap)))).sort((a, b)=> a.localeCompare(b, "ko"));
+  insBox.innerHTML = ""; body.innerHTML = "";
+  if(!names.length){ body.innerHTML = '<div class="lw-loading">아직 등록된 당타사한도가 없어요.</div>'; return; }
+  if(!ltlSel || names.indexOf(ltlSel) < 0) ltlSel = names[0];
+  names.forEach(n=>{
+    const b = document.createElement("button"); b.type = "button"; b.className = n === ltlSel ? "on" : "";
+    const cnt = Object.keys(otherCompanyLimitsMap[n] || {}).length;
+    b.innerHTML = n.replace(/</g, "&lt;") + (cnt ? `<small>${cnt}</small>` : "");
+    b.onclick = ()=>{ ltlSel = n; renderLimitsSheet(); };
+    insBox.appendChild(b);
+  });
+  const ins = ltlSel, lim = otherCompanyLimitsMap[ins] || {}, files = ltlFiles(ins);
+  const src = otherCompanySourceMap[ins] || {};
+  const head = document.createElement("div"); head.className = "ltl-head";
+  head.innerHTML = `<b>${ins.replace(/</g, "&lt;")}</b>` + ((files[0] && files[0].uploaded_at) || src.updated_at ? `<span class="lw-date">최신화 ${lwDate((files[0] && files[0].uploaded_at) || src.updated_at)}</span>` : "");
+  body.appendChild(head);
+  const rows = Object.keys(lim).map(Number).sort((a, b)=> a - b);
+  if(rows.length){
+    let html = '<div class="ltl-wrap"><table class="ltl-tbl"><thead><tr><th>담보</th><th>합산 한도</th><th>기간 조건</th><th>세부 조건 · 원문</th><th>근거 자료</th></tr></thead><tbody>';
+    rows.forEach(r=>{
+      const l = lim[r], ex = l.extra || {};
+      const label = (ROW_DEFS.find(d=> d[0] === r) || [])[2] || ("행 " + r);
+      const sf = ex.src_file;
+      html += `<tr><td class="cov">${label}</td><td class="amt">${ltlWon(l.max_total_limit) || "-"}</td><td>${ltlCond(l) || "-"}</td><td class="etc">${ltlEtc(ex)}</td><td class="src">${sf ? `<a data-ltlpath="${String(sf.path).replace(/"/g, "&quot;")}">${String(sf.name || "자료").replace(/</g, "&lt;")}</a>` : ""}</td></tr>`;
+    });
+    html += "</tbody></table></div>";
+    body.insertAdjacentHTML("beforeend", html);
+  } else {
+    body.insertAdjacentHTML("beforeend", '<div class="lw-loading">등록된 한도 항목이 없어요. 아래 원본 자료를 참고해 주세요.</div>');
+  }
+  const fw = document.createElement("div"); fw.className = "ltl-files";
+  fw.innerHTML = `<h3>원본 한도표 (${files.length}개)</h3>`;
+  if(!files.length) fw.insertAdjacentHTML("beforeend", '<div class="lw-loading">아직 올라온 원본 자료가 없어요.</div>');
+  files.forEach((f, i)=> fw.appendChild(ltlFileBlock(ins, f, i === 0)));
+  body.appendChild(fw);
+  body.querySelectorAll("[data-ltlpath]").forEach(a=>{
+    a.onclick = ()=>{
+      const d = Array.from(fw.querySelectorAll("details")).find(x=> x.dataset.path === a.dataset.ltlpath);
+      if(!d) return;
+      d.open = true; d.scrollIntoView({ behavior:"smooth", block:"start" });
+    };
+  });
+}
+document.getElementById("ltlReload").addEventListener("click", ()=> renderLimitsSheet(true));
 function lwSafeName(s){ return String(s).replace(/[\\/:*?"<>|]/g, "_"); }
 let lwPanel = null, lwOpenKey = null, lwHoverTimer = null, lwCloseTimer = null;
 function lwClose(){ if(lwPanel){ lwPanel.remove(); lwPanel = null; lwOpenKey = null; } }
@@ -3356,6 +3496,7 @@ function lwOpen(td){
   const panel = document.createElement("div"); panel.className = "lw-panel";
   panel.innerHTML = '<div class="lw-head"><b>⚠ 당타사한도 근거 확인</b><button type="button" class="lw-x" aria-label="닫기">✕</button></div><div class="lw-body"></div>';
   const body = panel.querySelector(".lw-body");
+  const notice = document.createElement("div"); notice.className = "lw-notice"; notice.textContent = LIMIT_NOTICE; body.appendChild(notice);
   infos.forEach(info=>{
     const src = otherCompanySourceMap[info.key] || {};
     const ex = ((otherCompanyLimitsMap[info.key] || {})[info.row] || {}).extra || {};
@@ -3432,7 +3573,7 @@ function applyLimitWarningsToDom(){
     if(reasons){
       td.classList.add("limit-warn-cell");
       td.dataset.lwkey = key;
-      td.title = "⚠ 당타사한도 초과 가능 (참고용, 실제 인수 여부는 각사 심사 기준에 따름)\n" + reasons.join("\n") + "\n\n(잠시 마우스를 올려 두거나 ⓘ를 누르면 보험사 원본 한도 자료를 볼 수 있어요)";
+      td.title = LIMIT_NOTICE + "\n\n⚠ 당타사한도 초과 가능 (참고용, 실제 인수 여부는 각사 심사 기준에 따름)\n" + reasons.join("\n") + "\n\n(잠시 마우스를 올려 두거나 ⓘ를 누르면 보험사 원본 한도 자료를 볼 수 있어요)";
       if(!pin){ pin = document.createElement("button"); pin.type = "button"; pin.className = "lw-pin"; pin.textContent = "ⓘ"; pin.tabIndex = -1; pin.setAttribute("aria-label", "당타사한도 근거 보기"); td.appendChild(pin); }
     } else {
       td.classList.remove("limit-warn-cell");
@@ -3684,6 +3825,7 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     if(btn.dataset.sheet === "diff") renderDiffSheet();
     if(btn.dataset.sheet === "switch") renderSwitchSheet();
     if(btn.dataset.sheet === "cancel") renderCancelSheet();
+    if(btn.dataset.sheet === "limits") renderLimitsSheet();
     try{ btn.scrollIntoView({ inline:"center", block:"nearest", behavior:"smooth" }); }catch(_){} // 폰에서 가로로 밀리는 탭 줄에서 고른 탭이 가운데 오게
   });
 });
