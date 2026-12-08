@@ -72,6 +72,7 @@ table.result td.auto-hit{background:#ffe0b2 !important; font-weight:600;}
 .dxm-item b{font-size:20px;color:#1f3f74;}
 .dxm-item span{font-size:16px;font-weight:700;line-height:1.4;}
 .dxm-item small{font-size:12.5px;color:var(--ink-soft);}
+.dxm-picked{flex-basis:100%;font-size:14px;font-weight:700;color:#14632f;line-height:1.5;}
 .dxm-empty{grid-column:1/-1;padding:30px;text-align:center;color:var(--ink-soft);font-size:15px;}
 .dxm-foot{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap;}
 .dxm-foot input{flex:1;min-width:200px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;}
@@ -266,9 +267,10 @@ button.secondary:hover{background:#e2eee2;}
   <input type="text" id="dxmFilter" class="dxm-filter" placeholder="🔍 코드나 병명으로 찾기 (예: F51, 수면)" autocomplete="off">
   <div class="dxm-list" id="dxmList"></div>
   <div class="dxm-foot">
-    <input type="text" id="dxmOwn" placeholder="✏️ 직접 입력 (예: 비기질성수면장애 / F51)" autocomplete="off">
+    <div class="dxm-picked" id="dxmPicked"></div>
+    <input type="text" id="dxmOwn" placeholder="✏️ 직접 추가 (예: 비기질성수면장애 / F51 — 여러 개는 쉼표로)" autocomplete="off">
     <button type="button" class="primary" id="dxmApply">적용</button>
-    <button type="button" class="ghost" id="dxmClear">비우기</button>
+    <button type="button" class="ghost" id="dxmClear">모두 해제</button>
   </div>
 </div></div>
 <div class="cm-back" id="xpwModal"><div class="cm-card" style="max-width:420px;">
@@ -2080,13 +2082,19 @@ function dxCandidates(gr){
 // 「진단명 선택」을 누르면 큰 창을 띄워서 고른다(3개월 이내 병원이 많아도 스크롤 없이)
 let dxPop = null; // 열려 있는 창 정보 { __g, render }
 function closeDxPop(){ const m = document.getElementById("dxModal"); if(m) m.style.display = "none"; dxPop = null; }
-function setDx(gi, val){ const gr = lastResult && lastResult.med3[gi]; if(!gr) return; gr.sel = val; closeDxPop(); composeMed3(); }
+// 진단명 여러 개 가능: gr.selList(고른 순서) → 표시는 「진단명 / 코드, 진단명 / 코드」
+function setDx(gi, list){ const gr = lastResult && lastResult.med3[gi]; if(!gr) return; gr.selList = Array.from(new Set((list || []).map(x=> String(x).trim()).filter(Boolean))); gr.sel = gr.selList.join(", "); closeDxPop(); composeMed3(); }
 function openDxPop(_btn, gi){
   const gr = lastResult && lastResult.med3[gi]; if(!gr) return;
   const md = document.getElementById("dxModal");
   document.getElementById("dxmTitle").textContent = `진단명 선택 — ${gr.hosp}`;
   document.getElementById("dxmInfo").textContent = `${gr.start} ~ ${gr.end} · 통원 ${gr.visits}일 · 💊 ${med3Drugs(gr)}`;
-  const own = document.getElementById("dxmOwn"); own.value = gr.sel || "";
+  const own = document.getElementById("dxmOwn"); own.value = "";
+  // 창 안에서 고른 것(적용을 눌러야 반영). 처음엔 지금 적혀 있는 것들
+  const firstOpen = !dxPop || dxPop.__g !== gi;
+  if(firstOpen) openDxPop.picked = (gr.selList || (gr.sel ? gr.sel.split(/\s*,\s*(?=[^,]*\/)/) : [])).slice();
+  const picked = openDxPop.picked;
+  const candVals = new Set();
   const filter = document.getElementById("dxmFilter");
   if(!dxPop || dxPop.__g !== gi) filter.value = "";
   const render = ()=>{
@@ -2095,23 +2103,28 @@ function openDxPop(_btn, gi){
     const st = document.getElementById("dxmStatus");
     if(busy) st.textContent = `⏳ 진단코드 찾는 중… ${gr.codes.length - busy}/${gr.codes.length}개 약 완료 (처음 보는 약은 하나에 30초~1분 · 한 번 찾은 약은 다음부터 바로 떠요). 찾는 대로 아래에 추가돼요.`;
     else if(DX.err && !gr.codes.some(c=> DX.res[c] && (DX.res[c].dx || []).length)) st.textContent = "진단코드를 불러오지 못했어요: " + DX.err + " — 아래 「직접 입력」으로 적어 주세요.";
-    else st.textContent = "이 병원에서 받은 약을 처방할 때 많이 쓰는 진단코드예요 (심평원 사용량 순 · 여러 약에 겹치는 진단이 위로). 눌러서 고르세요." + (errs.length ? ` (일부 약은 조회 실패: ${errs[0]})` : "");
+    else st.textContent = "이 병원에서 받은 약을 처방할 때 많이 쓰는 진단코드예요 (심평원 사용량 순 · 여러 약에 겹치는 진단이 위로). 여러 개 눌러서 고른 뒤 아래 「적용」을 누르세요." + (errs.length ? ` (일부 약은 조회 실패: ${errs[0]})` : "");
+    document.getElementById("dxmPicked").textContent = picked.length ? `✅ 고른 것 ${picked.length}개: ${picked.join(", ")}` : "아직 고른 진단명이 없어요.";
     const q = filter.value.trim().replace(/\s+/g, "").toLowerCase();
     const list = dxCandidates(gr).filter(d=> !q || (d.code + d.name).replace(/\s+/g, "").toLowerCase().includes(q));
     const box = document.getElementById("dxmList"); box.innerHTML = "";
     if(!list.length){ const n = document.createElement("div"); n.className = "dxm-empty"; n.textContent = busy ? "찾는 중이에요…" : (q ? "검색 결과가 없어요." : "찾은 진단코드가 없어요. 아래 「직접 입력」으로 적어 주세요."); box.appendChild(n); }
     list.forEach(d=>{
       const val = `${String(d.name).replace(/\s+/g,"")} / ${d.code}`;
-      const b = document.createElement("button"); b.type = "button"; b.className = "dxm-item" + (gr.sel === val ? " on" : "");
-      b.innerHTML = `<b>${escH(d.code)}</b><span>${escH(d.name)}</span><small>${escH(d.drugs.join(", "))}</small>`;
-      b.onclick = ()=> setDx(gi, val);
+      candVals.add(val);
+      const on = picked.includes(val);
+      const b = document.createElement("button"); b.type = "button"; b.className = "dxm-item" + (on ? " on" : "");
+      b.innerHTML = `<b>${on ? "☑ " : "☐ "}${escH(d.code)}</b><span>${escH(d.name)}</span><small>${escH(d.drugs.join(", "))}</small>`;
+      b.onclick = ()=>{ const i = picked.indexOf(val); if(i >= 0) picked.splice(i, 1); else picked.push(val); render(); };
       box.appendChild(b);
     });
   };
   filter.oninput = render;
-  document.getElementById("dxmApply").onclick = ()=> setDx(gi, own.value.trim());
-  own.onkeydown = e=>{ if(e.key === "Enter") setDx(gi, own.value.trim()); };
-  document.getElementById("dxmClear").onclick = ()=> setDx(gi, "");
+  // 적용: 고른 것들 + 직접 입력(쉼표로 여러 개 가능)
+  const apply = ()=>{ const extra = own.value.trim() ? own.value.split(/\s*,\s*/).filter(Boolean) : []; setDx(gi, picked.concat(extra)); };
+  document.getElementById("dxmApply").onclick = apply;
+  own.onkeydown = e=>{ if(e.key === "Enter") apply(); };
+  document.getElementById("dxmClear").onclick = ()=>{ picked.splice(0); own.value = ""; render(); };
   dxPop = { __g: gi, __btn: null, render };
   render();
   md.style.display = "flex";
