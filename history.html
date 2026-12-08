@@ -997,7 +997,7 @@ function instMatch(a,b){ return a.length>=2 && b.length>=2 && (a===b || a.includ
 /* ===== 병력정리 문구 양식 =====
 📌 [병력 1]
 - 진단명 : 진단명 / 코드
-- 부위 : 미기재
+- 부위 : (담당자가 직접 기재)
 - 기간 : 시작 ~ 끝
 - 치료 : 수술, 통원 5일
 
@@ -1028,7 +1028,7 @@ function fmtHistBlock(n, o){
   const drugs = o.drugs == null ? null : (o.drugs.length ? o.drugs.join(" / ") : "없음");
   let t = `📌 [병력 ${n}]\n`;
   if(o.cat) t += `- 분류 : ${o.cat}\n`;
-  t += `- 진단명 : ${o.diag}${o.code ? " / " + o.code : ""}\n- 부위 : 미기재\n- 기간 : ${o.start} ~ ${o.end}\n- 치료 : ${o.treat}\n\n`;
+  t += `- 진단명 : ${o.diag}${o.code ? " / " + o.code : ""}\n- 부위 : \n- 기간 : ${o.start} ~ ${o.end}\n- 치료 : ${o.treat}\n\n`;
   t += `💉 수술명\n${surgs}\n\n` + (drugs != null ? `💊 약제명\n${drugs}\n\n` : "") + `${HIST_SEP}\n\n`;
   return t;
 }
