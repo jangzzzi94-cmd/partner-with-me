@@ -58,6 +58,24 @@ table.result td.auto-hit{background:#ffe0b2 !important; font-weight:600;}
 .slot-light.busy .dot{background:#f0b429;box-shadow:0 0 0 3px #fdf0cf;}
 .dx-btn{display:inline-block;border:1px solid #2b5190;background:#eef3fb;color:#1f3f74;border-radius:7px;padding:1px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
 .dx-btn.set{background:#e8f6ee;border-color:#22a35a;color:#14632f;}
+.dxm-back{position:fixed;inset:0;background:rgba(10,26,48,.55);z-index:250;display:none;align-items:center;justify-content:center;padding:2vh 2vw;}
+.dxm-card{background:#fff;border-radius:14px;width:min(1100px,96vw);height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+.dxm-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);font-size:19px;}
+.dxm-head button{border:none;background:transparent;font-size:24px;cursor:pointer;color:var(--ink-soft);}
+.dxm-info{padding:12px 20px 0;font-size:14.5px;line-height:1.6;color:var(--ink);}
+.dxm-status{padding:6px 20px 0;font-size:13.5px;color:var(--ink-soft);line-height:1.6;}
+.dxm-filter{margin:12px 20px 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;}
+.dxm-list{flex:1;overflow:auto;padding:8px 20px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;align-content:start;}
+.dxm-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid var(--line);background:#fbfcfe;border-radius:12px;padding:14px 16px;cursor:pointer;font-family:inherit;color:var(--ink);}
+.dxm-item:hover{border-color:#2b5190;background:#eef3fb;}
+.dxm-item.on{border-color:#22a35a;background:#e8f6ee;}
+.dxm-item b{font-size:20px;color:#1f3f74;}
+.dxm-item span{font-size:16px;font-weight:700;line-height:1.4;}
+.dxm-item small{font-size:12.5px;color:var(--ink-soft);}
+.dxm-empty{grid-column:1/-1;padding:30px;text-align:center;color:var(--ink-soft);font-size:15px;}
+.dxm-foot{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap;}
+.dxm-foot input{flex:1;min-width:200px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;}
+.dxm-foot button{padding:11px 20px;font-size:15px;border-radius:10px;}
 .dx-pop{position:fixed;z-index:300;background:#fff;border:1px solid #c9d3e0;border-radius:10px;box-shadow:0 14px 38px rgba(10,26,48,.25);width:min(440px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:6px;font-family:inherit;}
 .dx-pop .dx-h{font-size:12px;color:var(--ink-soft);padding:6px 8px;line-height:1.5;}
 .dx-pop button{display:block;width:100%;text-align:left;border:none;background:transparent;padding:7px 8px;border-radius:7px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink);}
@@ -239,6 +257,18 @@ button.secondary:hover{background:#e2eee2;}
       </div>
     </div>
     <div class="cm-msg" id="pwMsg"></div>
+  </div>
+</div></div>
+<div class="dxm-back" id="dxModal"><div class="dxm-card">
+  <div class="dxm-head"><b id="dxmTitle">진단명 선택</b><button type="button" id="dxmClose" aria-label="닫기">✕</button></div>
+  <div class="dxm-info" id="dxmInfo"></div>
+  <div class="dxm-status" id="dxmStatus"></div>
+  <input type="text" id="dxmFilter" class="dxm-filter" placeholder="🔍 코드나 병명으로 찾기 (예: F51, 수면)" autocomplete="off">
+  <div class="dxm-list" id="dxmList"></div>
+  <div class="dxm-foot">
+    <input type="text" id="dxmOwn" placeholder="✏️ 직접 입력 (예: 비기질성수면장애 / F51)" autocomplete="off">
+    <button type="button" class="primary" id="dxmApply">적용</button>
+    <button type="button" class="ghost" id="dxmClear">비우기</button>
   </div>
 </div></div>
 <div class="cm-back" id="xpwModal"><div class="cm-card" style="max-width:420px;">
@@ -1120,10 +1150,16 @@ function med3Groups(rows){
   });
   return Array.from(by.values()).map(gr=>{ const ds = Array.from(gr.dates).sort(); return { ...gr, start: ds[0], end: ds[ds.length-1], visits: ds.length, sel: "" }; });
 }
+// 💊 약제명: "제품명 N일 / 제품명 N일" (같은 약을 여러 번 받았으면 총 투약일수를 더한다)
+function med3Drugs(gr){
+  const m = new Map();
+  gr.items.forEach(x=>{ const d = parseInt(String(x.days || "").replace(/[^\d]/g, ""), 10) || 0; m.set(x.name, (m.get(x.name) || 0) + d); });
+  return Array.from(m.entries()).map(([n, d])=> d ? `${n} ${d}일` : n).join(" / ");
+}
 function med3Text(groups){
   if(!groups || !groups.length) return "";
   return groups.map(gr=> `📌[3개월 이내] ${gr.hosp}\n-진단명 : ${gr.sel || ""}\n-기간 : ${gr.start} ~ ${gr.end}\n-통원 : ${gr.visits}일\n\n💊 약제명\n` +
-    gr.items.map(x=> `- ${x.date} ${x.name}` + ([x.cls, x.days ? x.days + "일" : ""].filter(Boolean).length ? ` (${[x.cls, x.days ? "총 " + x.days + "일" : ""].filter(Boolean).join(", ")})` : "")).join("\n") +
+    med3Drugs(gr) +
     `\n\n${HIST_SEP}\n\n`).join("");
 }
 function processData(baseMatrix, detailMatrix, rxList){
@@ -1888,7 +1924,7 @@ function fetchDx(codes){
     let todo = want.filter(c=> !done(c)), errRounds = 0;
     for(let round = 0; todo.length && round < 15; round++){
       try{
-        if(!window.supabaseClient || !supabaseClient.functions) throw new Error("서버 연결이 없어요");
+        if(typeof supabaseClient === "undefined" || !supabaseClient || !supabaseClient.functions) throw new Error("서버 연결이 없어요"); // supabaseClient는 const라 window에 없음
         const { data, error } = await supabaseClient.functions.invoke("drug-dx", { body: { codes: todo } });
         if(error) throw error;
         const res = (data && data.results) || {};
@@ -1900,10 +1936,10 @@ function fetchDx(codes){
         if(DX.err) break;
         if(stillErr.length && todo.every(c=> stillErr.includes(c))){ if(++errRounds >= 2) break; await new Promise(r=> setTimeout(r, 8000)); } // 서버가 바쁘면 잠깐 쉬었다 한 번 더
       }catch(e){ console.error(e); DX.err = (e && e.message) ? e.message : String(e); break; }
-      finally{ if(dxPop && dxPop.__g != null) openDxPop(dxPop.__btn, dxPop.__g); }
+      finally{ if(dxPop && dxPop.render) dxPop.render(); }
     }
     want.forEach(c=> DX.busy.delete(c));
-    if(dxPop && dxPop.__g != null) openDxPop(dxPop.__btn, dxPop.__g);
+    if(dxPop && dxPop.render) dxPop.render();
   });
   return dxRun;
 }
@@ -1962,52 +1998,56 @@ function dxCandidates(gr){
       const e = m.get(d.code); e.qty += Number(d.qty) || 0; if(!e.drugs.includes(drug)) e.drugs.push(drug);
     });
   });
-  return Array.from(m.values()).sort((a,b)=> b.drugs.length - a.drugs.length || b.qty - a.qty).slice(0, 25);
+  return Array.from(m.values()).sort((a,b)=> b.drugs.length - a.drugs.length || b.qty - a.qty).slice(0, 40);
 }
-let dxPop = null, dxCloseT = null;
-function closeDxPop(){ if(dxPop){ dxPop.remove(); dxPop = null; } }
+// 「진단명 선택」을 누르면 큰 창을 띄워서 고른다(3개월 이내 병원이 많아도 스크롤 없이)
+let dxPop = null; // 열려 있는 창 정보 { __g, render }
+function closeDxPop(){ const m = document.getElementById("dxModal"); if(m) m.style.display = "none"; dxPop = null; }
 function setDx(gi, val){ const gr = lastResult && lastResult.med3[gi]; if(!gr) return; gr.sel = val; closeDxPop(); composeMed3(); }
-function openDxPop(btn, gi){
-  closeDxPop();
+function openDxPop(_btn, gi){
   const gr = lastResult && lastResult.med3[gi]; if(!gr) return;
-  const pop = document.createElement("div"); pop.className = "dx-pop"; pop.__g = gi; pop.__btn = btn;
-  const head = document.createElement("div"); head.className = "dx-h";
-  const busy = gr.codes.filter(c=> DX.busy.has(c) || (DX.res[c] && DX.res[c].pending)).length;
-  const errs = gr.codes.map(c=> DX.res[c] && DX.res[c].error).filter(Boolean);
-  if(busy) head.textContent = `진단코드 찾는 중… (${gr.codes.length - busy}/${gr.codes.length}개 약 완료 · 처음 보는 약은 하나에 30초~1분 걸려요. 한 번 찾은 약은 다음부터 바로 떠요)`;
-  else if(DX.err && !gr.codes.some(c=> DX.res[c])) head.textContent = "진단코드를 불러오지 못했어요: " + DX.err;
-  else head.textContent = "이 병원에서 받은 약을 처방할 때 많이 쓰는 진단코드예요 (심평원 사용량 순). 눌러서 고르세요." + (errs.length ? " (일부 약은 조회 실패: " + errs[0] + ")" : "");
-  pop.appendChild(head);
-  {
-    const list = dxCandidates(gr);
-    if(!list.length && !busy){ const n = document.createElement("div"); n.className = "dx-h"; n.textContent = "찾은 진단코드가 없어요."; pop.appendChild(n); }
+  const md = document.getElementById("dxModal");
+  document.getElementById("dxmTitle").textContent = `진단명 선택 — ${gr.hosp}`;
+  document.getElementById("dxmInfo").textContent = `${gr.start} ~ ${gr.end} · 통원 ${gr.visits}일 · 💊 ${med3Drugs(gr)}`;
+  const own = document.getElementById("dxmOwn"); own.value = gr.sel || "";
+  const filter = document.getElementById("dxmFilter");
+  if(!dxPop || dxPop.__g !== gi) filter.value = "";
+  const render = ()=>{
+    const busy = gr.codes.filter(c=> DX.busy.has(c) || (DX.res[c] && DX.res[c].pending)).length;
+    const errs = gr.codes.map(c=> DX.res[c] && DX.res[c].error).filter(Boolean);
+    const st = document.getElementById("dxmStatus");
+    if(busy) st.textContent = `⏳ 진단코드 찾는 중… ${gr.codes.length - busy}/${gr.codes.length}개 약 완료 (처음 보는 약은 하나에 30초~1분 · 한 번 찾은 약은 다음부터 바로 떠요). 찾는 대로 아래에 추가돼요.`;
+    else if(DX.err && !gr.codes.some(c=> DX.res[c] && (DX.res[c].dx || []).length)) st.textContent = "진단코드를 불러오지 못했어요: " + DX.err + " — 아래 「직접 입력」으로 적어 주세요.";
+    else st.textContent = "이 병원에서 받은 약을 처방할 때 많이 쓰는 진단코드예요 (심평원 사용량 순 · 여러 약에 겹치는 진단이 위로). 눌러서 고르세요." + (errs.length ? ` (일부 약은 조회 실패: ${errs[0]})` : "");
+    const q = filter.value.trim().replace(/\s+/g, "").toLowerCase();
+    const list = dxCandidates(gr).filter(d=> !q || (d.code + d.name).replace(/\s+/g, "").toLowerCase().includes(q));
+    const box = document.getElementById("dxmList"); box.innerHTML = "";
+    if(!list.length){ const n = document.createElement("div"); n.className = "dxm-empty"; n.textContent = busy ? "찾는 중이에요…" : (q ? "검색 결과가 없어요." : "찾은 진단코드가 없어요. 아래 「직접 입력」으로 적어 주세요."); box.appendChild(n); }
     list.forEach(d=>{
-      const b = document.createElement("button"); b.type = "button";
-      b.innerHTML = `<b>${escH(d.code)}</b>${escH(d.name)}<small>${escH(d.drugs.join(", "))}</small>`;
-      b.onclick = ()=> setDx(gi, `${String(d.name).replace(/\s+/g,"")} / ${d.code}`);
-      pop.appendChild(b);
+      const val = `${String(d.name).replace(/\s+/g,"")} / ${d.code}`;
+      const b = document.createElement("button"); b.type = "button"; b.className = "dxm-item" + (gr.sel === val ? " on" : "");
+      b.innerHTML = `<b>${escH(d.code)}</b><span>${escH(d.name)}</span><small>${escH(d.drugs.join(", "))}</small>`;
+      b.onclick = ()=> setDx(gi, val);
+      box.appendChild(b);
     });
-  }
-  const own = document.createElement("button"); own.type = "button"; own.textContent = "✏️ 직접 입력";
-  own.onclick = ()=>{ const v = prompt("진단명 / 코드를 적어 주세요 (예: 비기질성수면장애 / F51)", gr.sel || ""); if(v != null) setDx(gi, v.trim()); };
-  pop.appendChild(own);
-  if(gr.sel){ const clr = document.createElement("button"); clr.type = "button"; clr.textContent = "↺ 비우기"; clr.onclick = ()=> setDx(gi, ""); pop.appendChild(clr); }
-  document.body.appendChild(pop);
-  const r = btn.getBoundingClientRect();
-  pop.style.left = Math.max(12, Math.min(r.left, window.innerWidth - pop.offsetWidth - 12)) + "px";
-  const below = r.bottom + 6, h = pop.offsetHeight;
-  pop.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below) + "px";
-  pop.addEventListener("mouseenter", ()=> clearTimeout(dxCloseT));
-  pop.addEventListener("mouseleave", ()=>{ clearTimeout(dxCloseT); dxCloseT = setTimeout(closeDxPop, 400); });
-  dxPop = pop;
+  };
+  filter.oninput = render;
+  document.getElementById("dxmApply").onclick = ()=> setDx(gi, own.value.trim());
+  own.onkeydown = e=>{ if(e.key === "Enter") setDx(gi, own.value.trim()); };
+  document.getElementById("dxmClear").onclick = ()=> setDx(gi, "");
+  dxPop = { __g: gi, __btn: null, render };
+  render();
+  md.style.display = "flex";
 }
-["textA","textB"].forEach(id=>{
-  const el = document.getElementById(id);
-  el.addEventListener("mouseover", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b) return; clearTimeout(dxCloseT); if(!dxPop || dxPop.__btn !== b) openDxPop(b, +b.dataset.g); });
-  el.addEventListener("mouseout", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; clearTimeout(dxCloseT); dxCloseT = setTimeout(closeDxPop, 400); });
-  el.addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b) return; clearTimeout(dxCloseT); openDxPop(b, +b.dataset.g); });
-});
-document.addEventListener("mousedown", e=>{ if(dxPop && !dxPop.contains(e.target) && !(e.target.closest && e.target.closest(".dx-btn"))) closeDxPop(); });
+(function wireDxModal(){
+  const md = document.getElementById("dxModal");
+  document.getElementById("dxmClose").onclick = closeDxPop;
+  md.addEventListener("click", e=>{ if(e.target === md) closeDxPop(); });
+  document.addEventListener("keydown", e=>{ if(e.key === "Escape" && dxPop) closeDxPop(); });
+  ["textA","textB"].forEach(id=>{
+    document.getElementById(id).addEventListener("click", e=>{ const b = e.target.closest && e.target.closest(".dx-btn"); if(!b) return; openDxPop(b, +b.dataset.g); });
+  });
+})();
 document.getElementById("runBtn").addEventListener("click", async ()=>{
         const status = document.getElementById("status");
         const runBtn = document.getElementById("runBtn");
