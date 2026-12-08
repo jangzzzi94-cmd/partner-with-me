@@ -1264,28 +1264,61 @@ function processData(baseMatrix, detailMatrix, rxList){
     if(row.some(v=> v!=null && String(v).includes("순번"))){ result.splice(r,1); continue; }
   }
   // ===== 약국 행 정리 =====
-  // 병원 진료 → 같은 날 약국 = 통원 1회: 약국의 내복약 일수를 그날 같은 진단코드의 병원 행으로 옮기고 약국 행은 뺀다.
-  // 병원 없이 약국만 간 날(다른 날 약국에서 받은 경우 포함) = 통원 1회 더: 약국 행을 그대로 남겨 통원·약 일수에 넣는다.
+  // 병원 진료 → 같은 날 약국 = 통원 1회: 약국의 내복약 일수를 그날 병원 행으로 옮기고 약국 행은 뺀다.
+  // 병원 없이 약국만 간 날(다른 날 약국에서 받은 경우 포함) = 통원 1회 더: 약국 행을 남겨 통원·약 일수에 넣는다.
+  // 약국 진단코드가 「$ 해당없음」이면: ① 그날 간 병원의 진단코드로(병원이 여럿이면 처방조제에서 같은 약을 낸 병원 → 같은 약국의 다른 날 진단코드 순으로 고름)
+  //                                  ② 그날 병원이 없으면 같은 약국에 간 다른 날의 진단코드(가까운 날짜 우선)로 붙인다.
   {
     const isPh = row=> /약\s*국/.test(String(row[2]||""));
     const codeOf = row=> removeLeadingAlpha(String(row[5]||"").trim());
+    const valid = c=> /[A-Za-z]\d/.test(c);
+    const dOf = row=> normalizeDateKey(row[1]);
     const hospByDate = new Map();
-    for(let r=1;r<result.length;r++){ if(isPh(result[r])) continue; const k = normalizeDateKey(result[r][1]); if(!hospByDate.has(k)) hospByDate.set(k, []); hospByDate.get(k).push(result[r]); }
+    for(let r=1;r<result.length;r++){ if(isPh(result[r])) continue; const k = dOf(result[r]); if(!hospByDate.has(k)) hospByDate.set(k, []); hospByDate.get(k).push(result[r]); }
+    const phRows = []; for(let r=1;r<result.length;r++) if(isPh(result[r])) phRows.push(result[r]);
+    // 약국별로 「어느 진단코드로 갔었는지」 기록(날짜 포함) -- 약국 자체 코드 + 확실히 연결된 병원 코드
+    const phHist = new Map(); // 약국 → [{date, code(원본), name}]
+    const addHist = (ph, date, src)=>{ if(!valid(codeOf(src))) return; const k = normInst(ph); if(!phHist.has(k)) phHist.set(k, []); phHist.get(k).push({ date, code: src[5], name: src[6] }); };
+    const sureTarget = row=>{ const c = hospByDate.get(dOf(row)) || []; return c.find(h=> valid(codeOf(row)) && codeOf(h) === codeOf(row)) || (c.length === 1 ? c[0] : null); };
+    phRows.forEach(row=>{ if(valid(codeOf(row))) addHist(row[2], dOf(row), row); else { const t = sureTarget(row); if(t) addHist(row[2], dOf(row), t); } });
+    const histFor = (row)=>{ // 같은 약국의 다른 날 진단코드 중 날짜가 가장 가까운 것
+      const list = (phHist.get(normInst(row[2])) || []).filter(h=> h.date !== dOf(row));
+      if(!list.length) return null;
+      const t = toDateObj(row[1]); const dist = h=> Math.abs((toDateObj(h.date) || t) - t);
+      return list.slice().sort((a,b)=> dist(a) - dist(b))[0];
+    };
+    const rxPick = (row, cands)=>{ // 처방조제: 그날 이 약국에서 받은 약을 처방한 병원
+      if(!rxList || !cands.length) return null;
+      const day = dOf(row), phK = normInst(row[2]);
+      const phDrugs = new Set(rxList.filter(x=> x.date === day && instMatch(normInst(x.inst), phK)).map(x=> x.name));
+      if(!phDrugs.size) return null;
+      let best = null, bestN = 0;
+      cands.forEach(h=>{ const n = rxList.filter(x=> x.date === day && !isPharmacyRx(x) && instMatch(normInst(x.inst), normInst(h[2])) && phDrugs.has(x.name)).length; if(n > bestN){ bestN = n; best = h; } });
+      return best;
+    };
     for(let r=result.length-1;r>=1;r--){
       const row = result[r];
       if(!isPh(row)) continue;
-      const cands = hospByDate.get(normalizeDateKey(row[1])) || [];
-      const target = cands.find(h=> codeOf(row) && codeOf(h) === codeOf(row)) || (cands.length === 1 ? cands[0] : null);
+      const cands = hospByDate.get(dOf(row)) || [];
+      let target = sureTarget(row);
+      if(!target && cands.length > 1){
+        target = rxPick(row, cands);
+        if(!target){ const h = histFor(row); if(h) target = cands.find(c=> codeOf(c) === removeLeadingAlpha(String(h.code||"").trim())) || null; }
+        if(!target) target = cands[0];
+      }
       if(target){
         const pd = Number(row[9]) || 0;
         if(pd) target[9] = (Number(target[9]) || 0) + pd;
         result.splice(r,1);
-      } else if(!/[A-Za-z]\d/.test(codeOf(row))){
-        result.splice(r,1); // 진단코드가 없는($ 해당없음) 약국만 방문은 어느 병인지 몰라서 뺀다
-      } else {
-        row[3] = row[3] ? row[3] : "약국"; // 진단과 칸이 비면 약국으로 표시
-        row.__pharmOnly = true;
+        continue;
       }
+      if(!valid(codeOf(row))){
+        const h = histFor(row);
+        if(!h){ result.splice(r,1); continue; } // 어느 병인지 전혀 알 수 없으면 뺀다
+        row[5] = h.code; row[6] = h.name; // 같은 약국에 간 다른 날의 진단코드로
+      }
+      row[3] = row[3] ? row[3] : "약국";
+      row.__pharmOnly = true;
     }
   }
   const head = result[0];
