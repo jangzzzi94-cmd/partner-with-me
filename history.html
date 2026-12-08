@@ -1024,11 +1024,12 @@ function splitSurgeries(s){
 }
 function fmtHistBlock(n, o){
   const surgs = (o.surgs && o.surgs.length) ? o.surgs.map(x=>"- "+x).join("\n") : "- 없음";
-  const drugs = o.drugs == null ? "처방조제 파일 없음" : (o.drugs.length ? o.drugs.join(" / ") : "없음");
+  // 약제명: 처방조제 파일이 없거나(간편은 항상) drugs가 null이면 💊 칸 자체를 뺀다
+  const drugs = o.drugs == null ? null : (o.drugs.length ? o.drugs.join(" / ") : "없음");
   let t = `📌 [병력 ${n}]\n`;
   if(o.cat) t += `- 분류 : ${o.cat}\n`;
   t += `- 진단명 : ${o.diag}${o.code ? " / " + o.code : ""}\n- 부위 : 미기재\n- 기간 : ${o.start} ~ ${o.end}\n- 치료 : ${o.treat}\n\n`;
-  t += `💉 수술명\n${surgs}\n\n💊 약제명\n${drugs}\n\n${HIST_SEP}\n\n`;
+  t += `💉 수술명\n${surgs}\n\n` + (drugs != null ? `💊 약제명\n${drugs}\n\n` : "") + `${HIST_SEP}\n\n`;
   return t;
 }
 // 처방조제 약품명 정리: "놀텍정10밀리그램(일라프라졸)_(10mg/1정)" → "놀텍정10밀리그램"
@@ -1148,7 +1149,8 @@ function processData(baseMatrix, detailMatrix, rxList){
     return bv.localeCompare(av,"ko");
   });
   result = [head, ...dataRows];
-  // ===== 처방조제(약제명) 매칭: 날짜 + 병의원(약국은 그날 다른 병원 진료가 없을 때만) =====
+  // ===== 처방조제(약제명) 매칭: 약국에서 조제받은 약만 싣는다(병원 안에서 맞은 주사·수액 등은 제외) =====
+  // 그날 진료받은 병원이 하나면 그날 약국 조제분 전부, 여러 곳이면 이 병원 처방 목록(외래 처방 행)에 있는 약만.
   const instByDate = new Map(); // 날짜 -> 그날 진료받은 병의원(약국 제외)
   for(let r=1;r<result.length;r++){ const k = normalizeDateKey(result[r][1]); if(!k) continue; if(!instByDate.has(k)) instByDate.set(k, new Set()); instByDate.get(k).add(normInst(result[r][2])); }
   const rxByDate = new Map();
@@ -1163,9 +1165,12 @@ function processData(baseMatrix, detailMatrix, rxList){
       const inst = normInst(v.inst);
       for(let d = v.start, i = 0; d <= end && i < 400; d = addDays(d, 1), i++){
         const k = fmtDate(d), rows = rxByDate.get(k) || [];
-        rows.filter(x=> !isPharmacyRx(x) && instMatch(normInst(x.inst), inst)).forEach(x=> add(x.name));
+        const pharm = rows.filter(isPharmacyRx);
+        if(!pharm.length) continue;
         const others = Array.from(instByDate.get(k) || []).filter(x=> !instMatch(x, inst));
-        if(!others.length) rows.filter(isPharmacyRx).forEach(x=> add(x.name));
+        if(!others.length){ pharm.forEach(x=> add(x.name)); continue; }
+        const mine = new Set(rows.filter(x=> !isPharmacyRx(x) && instMatch(normInst(x.inst), inst)).map(x=> x.name));
+        pharm.filter(x=> mine.has(x.name)).forEach(x=> add(x.name));
       }
     });
     return names;
@@ -1198,7 +1203,8 @@ function processData(baseMatrix, detailMatrix, rxList){
     void dateText; void periodText;
     const vA = visitOf(row);
     textA += fmtHistBlock(++nA, { diag: diagName, code: codeText, start: fmtDate(startDate), end: fmtDate(endDate), treat: treatText,
-      surgs: splitSurgeries(row[10]), drugs: drugsFor(vA ? [vA] : []) });
+      surgs: splitSurgeries(row[10]), drugs: null }); // 간편에는 약제명을 싣지 않는다
+    void vA;
   }
   const agg = new Map();
   for(let r=1;r<result.length;r++){
