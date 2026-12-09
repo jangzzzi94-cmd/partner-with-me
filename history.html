@@ -58,14 +58,14 @@ table.result td.auto-hit{background:#ffe0b2 !important; font-weight:600;}
 .slot-light.busy .dot{background:#f0b429;box-shadow:0 0 0 3px #fdf0cf;}
 .dx-btn{display:inline-block;border:1px solid #2b5190;background:#eef3fb;color:#1f3f74;border-radius:7px;padding:1px 9px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
 .dx-btn.set{background:#e8f6ee;border-color:#22a35a;color:#14632f;}
-.dxm-back{position:fixed;inset:0;background:rgba(10,26,48,.55);z-index:250;display:none;align-items:center;justify-content:center;padding:2vh 2vw;}
+.dxm-back{overscroll-behavior:contain;position:fixed;inset:0;background:rgba(10,26,48,.55);z-index:250;display:none;align-items:center;justify-content:center;padding:2vh 2vw;}
 .dxm-card{background:#fff;border-radius:14px;width:min(1100px,96vw);height:94vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);}
 .dxm-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);font-size:19px;}
 .dxm-head button{border:none;background:transparent;font-size:24px;cursor:pointer;color:var(--ink-soft);}
 .dxm-info{padding:12px 20px 0;font-size:14.5px;line-height:1.6;color:var(--ink);}
 .dxm-status{padding:6px 20px 0;font-size:13.5px;color:var(--ink-soft);line-height:1.6;}
 .dxm-filter{margin:12px 20px 4px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;font-family:inherit;}
-.dxm-list{flex:1;overflow:auto;padding:8px 20px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;align-content:start;}
+.dxm-list{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 20px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;align-content:start;}
 .dxm-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;border:1px solid var(--line);background:#fbfcfe;border-radius:12px;padding:14px 16px;cursor:pointer;font-family:inherit;color:var(--ink);}
 .dxm-item:hover{border-color:#2b5190;background:#eef3fb;}
 .dxm-item.on{border-color:#22a35a;background:#e8f6ee;}
@@ -2081,7 +2081,21 @@ function dxCandidates(gr){
 }
 // 「진단명 선택」을 누르면 큰 창을 띄워서 고른다(3개월 이내 병원이 많아도 스크롤 없이)
 let dxPop = null; // 열려 있는 창 정보 { __g, render }
-function closeDxPop(){ const m = document.getElementById("dxModal"); if(m) m.style.display = "none"; dxPop = null; }
+// 창이 떠 있는 동안 바깥 화면은 고정(휴대폰에서 창 안을 밀 때 뒤 화면까지 같이 움직이지 않게)
+let dxLockY = null;
+function lockPageScroll(){
+  if(dxLockY != null) return;
+  dxLockY = window.scrollY || 0;
+  const b = document.body.style; b.position = "fixed"; b.top = (-dxLockY) + "px"; b.left = "0"; b.right = "0"; b.width = "100%";
+  document.documentElement.style.overflow = "hidden";
+}
+function unlockPageScroll(){
+  if(dxLockY == null) return;
+  const b = document.body.style; b.position = ""; b.top = ""; b.left = ""; b.right = ""; b.width = "";
+  document.documentElement.style.overflow = "";
+  window.scrollTo(0, dxLockY); dxLockY = null;
+}
+function closeDxPop(){ const m = document.getElementById("dxModal"); if(m) m.style.display = "none"; dxPop = null; unlockPageScroll(); }
 // 진단명 여러 개 가능: gr.selList(고른 순서) → 표시는 「진단명 / 코드, 진단명 / 코드」
 function setDx(gi, list){ const gr = lastResult && lastResult.med3[gi]; if(!gr) return; gr.selList = Array.from(new Set((list || []).map(x=> String(x).trim()).filter(Boolean))); gr.sel = gr.selList.join(", "); closeDxPop(); composeMed3(); }
 function openDxPop(_btn, gi){
@@ -2128,6 +2142,7 @@ function openDxPop(_btn, gi){
   dxPop = { __g: gi, __btn: null, render };
   render();
   md.style.display = "flex";
+  lockPageScroll();
 }
 (function wireDxModal(){
   const md = document.getElementById("dxModal");

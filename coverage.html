@@ -607,7 +607,7 @@ const CLAUSE_ROW_MAP = {
   "화재벌금담보": 41, "교통사고 벌금(대인)": 38, "다빈도질병수술": 21,
   "항암방사선약물치료비": 13, "항암방사선치료비": 13, "뇌혈관질환진단": 15,
   "허혈성심장질환진단": 19, "급성심근경색진단": 20, "암진단": 11, "암진단(유병자)": 11,
-  "소액암진단(유사암진단)": 12, "가족생활배상책임": 40, "뇌출혈진단": 17,
+  "소액암진단(유사암진단)": 12, "가족생활배상책임": 40, "일상생활배상책임": 40, "가족일상생활배상책임": 40, "뇌출혈진단": 17,
   "뇌졸중진단": 16, "간병인질병입원일당": 30, "부정맥": 18, "표적항암약물": 14,
   "상해간병인사용일당": 31, "질병간병인사용일당": 30,
 };
@@ -1131,6 +1131,8 @@ function matchCoverageLines(lines){
         targetRow = CLAUSE_ROW_MAP[nameE];
       } else if(nameE.includes("교통사고처리지원금")){
         targetRow = CLAUSE_ROW_MAP["교통사고처리지원금"];
+      } else if(/배상책임/.test(nameE) && !/화재|시설|영업|임대/.test(nameE)){
+        targetRow = 40; // 일상생활배상책임 · 가족일상생활배상책임 등 → 일상생활 배상책임 칸
       } else if(nameD){
         if(nameD.includes("부정맥")) targetRow = CLAUSE_ROW_MAP["부정맥"];
         else if(nameD.includes("표적항암약물")) targetRow = CLAUSE_ROW_MAP["표적항암약물"];
@@ -3073,7 +3075,8 @@ function monthsSinceDate(date){
 /* ---- 보험사 이름 맞추기: "KB라이프생명"·"KB생명", "라이나손해보험"·"라이나손해"처럼 조금 달라도 같은 회사로 본다 ---- */
 const INSURER_ALIASES = [["kb라이프", "kb생명", "kb라이프생명"], ["신한라이프", "신한생명"], ["라이나손해", "라이나", "라이나생명"]];
 function normInsurer(name){
-  return String(name || "").toLowerCase().replace(/\s+/g, "").replace(/\(주\)|㈜|주식회사/g, "").replace(/보험$/, "").replace(/보험/g, "");
+  // "KB손보"="KB손해"="KB손해보험", "DB손보"="DB손해", "○○생보"="○○생명" 으로 같은 회사로 본다
+  return String(name || "").toLowerCase().replace(/\s+/g, "").replace(/\(주\)|㈜|주식회사/g, "").replace(/보험$/, "").replace(/보험/g, "").replace(/손보/g, "손해").replace(/생보/g, "생명");
 }
 function insurerCanon(name){
   const n = normInsurer(name); if(!n) return "";

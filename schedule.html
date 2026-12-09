@@ -1160,6 +1160,8 @@ function wireChat(){
   });
   document.getElementById('chatSendBtn').addEventListener('click', sendChat);
   input.addEventListener('keydown', function(e){
+    // 휴대폰: 엔터는 줄바꿈만(전송 버튼으로 보냄). PC: 엔터 전송 · Shift+엔터 줄바꿈
+    if(IS_TOUCH) return;
     if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendChat(); }
   });
   input.addEventListener('input', function(){ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 110) + 'px'; });
