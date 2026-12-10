@@ -47,6 +47,33 @@
   .bc img.ph.drag{cursor:grabbing;}
   .bc img.fg{z-index:3;}
   @media (max-width:640px){.bc-stage{padding:10px;}}
+  /* 누끼 다듬기 창 */
+  .me-ov{position:fixed;inset:0;z-index:50;background:rgba(10,26,48,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
+  .me-ov.on{display:flex;}
+  .me{background:#fff;border-radius:14px;width:min(1200px,100%);height:min(860px,100%);display:flex;flex-direction:column;overflow:hidden;}
+  .me-top{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);}
+  .me-top b{font-size:16px;color:var(--navy-950);}
+  .me-msg{font-size:12.5px;color:var(--muted);margin-right:auto;}
+  .me-main{flex:1;display:flex;min-height:0;}
+  .me-view{flex:1;overflow:auto;background:#2a2f36;position:relative;touch-action:none;}
+  .me-view canvas{display:block;margin:0 auto;}
+  .me-ring{position:fixed;z-index:51;pointer-events:none;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6);display:none;transform:translate(-50%,-50%);}
+  .me-view.move{cursor:grab;} .me-view.paint{cursor:crosshair;}
+  .me-side{width:290px;overflow-y:auto;padding:14px 16px;border-left:1px solid var(--line);font-size:13px;}
+  .me-grp{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line);}
+  .me-lb{font-weight:700;color:var(--navy-950);margin-bottom:6px;}
+  .me-lb span{color:#1b6ac0;}
+  .me-lb2{margin:10px 0 4px;color:var(--muted);}
+  .me-grp input[type=range]{width:100%;accent-color:var(--navy-900);}
+  .me-sub{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);}
+  .me-seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .me-seg button{flex:1;border:0;background:#fff;padding:7px 4px;font:inherit;font-size:12.5px;cursor:pointer;border-right:1px solid var(--line);}
+  .me-seg button:last-child{border-right:0;}
+  .me-seg button.on{background:var(--navy-900);color:#fff;font-weight:600;}
+  .me-row{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;}
+  .me-row .bc-btn{padding:6px 10px;font-size:12.5px;}
+  .me-end{justify-content:flex-end;border:0;}
+  @media (max-width:760px){.me-main{flex-direction:column;}.me-side{width:auto;border-left:0;border-top:1px solid var(--line);max-height:45%;}}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
       z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
   .toast.on{opacity:1;}
@@ -98,6 +125,7 @@
     <div class="bc-tools" id="photoTools" style="display:none">
       사진 크기 <input type="range" id="photoSize" min="50" max="180" value="100">
       <button class="bc-btn" type="button" id="photoResetPos">사진 위치·크기 처음대로</button>
+      <button class="bc-btn pri" type="button" id="cutEditBtn">✂ 누끼 다듬기</button>
       <span>· 사진을 끌어서 옮길 수 있어요</span>
     </div>
     <div class="bc-status" id="photoStatus"></div>
@@ -105,6 +133,58 @@
   </div>
 </div>
 <input type="file" id="photoFile" accept="image/*" style="display:none">
+
+<!-- 누끼 다듬기 창 -->
+<div class="me-ov" id="meOv">
+  <div class="me">
+    <div class="me-top"><b>누끼 다듬기</b><span class="me-msg" id="meMsg"></span><button class="bc-btn" type="button" id="meClose">닫기</button></div>
+    <div class="me-main">
+      <div class="me-view" id="meView"><canvas id="meCv"></canvas></div>
+      <div class="me-ring" id="meRing"></div>
+      <div class="me-side">
+        <div class="me-grp">
+          <div class="me-lb">누끼 기준 <span id="vLevel">0</span></div>
+          <input type="range" id="sLevel" min="-50" max="50" value="0">
+          <div class="me-sub"><span>← 느슨하게(더 남김)</span><span>엄격하게(더 깎음) →</span></div>
+        </div>
+        <div class="me-grp">
+          <div class="me-lb">가장자리 위치 <span id="vEdge">0</span>px</div>
+          <input type="range" id="sEdge" min="-10" max="10" value="0">
+          <div class="me-sub"><span>← 안으로 깎기</span><span>밖으로 넓히기 →</span></div>
+        </div>
+        <div class="me-grp">
+          <div class="me-lb">가장자리 부드럽게 <span id="vSoft">0</span></div>
+          <input type="range" id="sSoft" min="0" max="10" value="0">
+        </div>
+        <div class="me-grp">
+          <div class="me-lb">붓으로 직접 고치기</div>
+          <div class="me-seg" id="meTool">
+            <button type="button" data-tool="move" class="on">✋ 이동</button>
+            <button type="button" data-tool="erase">지우기</button>
+            <button type="button" data-tool="restore">살리기</button>
+          </div>
+          <div class="me-lb2">붓 크기 <span id="vBrush">30</span>px</div>
+          <input type="range" id="sBrush" min="4" max="150" value="30">
+          <div class="me-row"><button class="bc-btn" type="button" id="meUndo">↶ 되돌리기</button><button class="bc-btn" type="button" id="meClearBrush">붓질 모두 지우기</button></div>
+        </div>
+        <div class="me-grp">
+          <div class="me-lb">보기</div>
+          <div class="me-seg" id="meBg">
+            <button type="button" data-bg="black" class="on">검정</button>
+            <button type="button" data-bg="blue">파랑</button>
+            <button type="button" data-bg="check">체크</button>
+            <button type="button" data-bg="orig">원본</button>
+          </div>
+          <div class="me-row">확대 <button class="bc-btn" type="button" id="meZoomOut">−</button><span id="vZoom">100%</span><button class="bc-btn" type="button" id="meZoomIn">+</button></div>
+        </div>
+        <div class="me-row me-end">
+          <button class="bc-btn" type="button" id="meReset">처음대로</button>
+          <button class="bc-btn pri" type="button" id="meSave">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -457,27 +537,115 @@ function cleanMask(a, w, h){
     if(sum / qt > 50) for(let k = 0; k < qt; k++) a[q[k]] = 255; // 반쯤이라도 사람으로 잡힌 곳 → 채움 (진짜 빈 틈은 0 근처라 그대로)
   }
 }
-async function removeBg(blob){
+// 원본(최대 1600px) + 모델이 잡은 누끼(raw, 얼룩·구멍 정리까지) 를 돌려준다
+async function makeRawMask(blob){
   const cv = toCanvas(await blobToImage(blob));
-  if(hasTransparency(cv)) return await new Promise(r => cv.toBlob(r, 'image/png')); // 이미 누끼 딴 PNG
+  const w = cv.width, h = cv.height, a = new Uint8ClampedArray(w * h);
+  if(hasTransparency(cv)){ // 이미 누끼 딴 PNG
+    const d = cv.getContext('2d').getImageData(0, 0, w, h).data;
+    for(let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    REMOVED_WITH = 'big';
+    return { cv, raw: a };
+  }
   if(!TF) TF = await import(TF_URL);
   const image = await TF.RawImage.fromURL(cv.toDataURL('image/jpeg', 0.95));
   let t = null, used = 'small';
   try{ status('배경 지우는 준비 중...'); await getModel('big'); status('배경 지우는 중... (10~20초)'); t = await infer('big', image); used = 'big'; }
   catch(err){ console.warn('IS-Net 실패 → 가벼운 방식으로', err); t = null; }
   if(!t){ status('배경 지우는 중... (가벼운 방식)'); t = await infer('small', image); }
-  const mask = await TF.RawImage.fromTensor(t.mul_(255).to('uint8')).resize(cv.width, cv.height);
-  const a = new Uint8ClampedArray(cv.width * cv.height);
+  const mask = await TF.RawImage.fromTensor(t.mul_(255).to('uint8')).resize(w, h);
   const md = mask.data, ch = mask.channels || 1;
   for(let i = 0; i < a.length; i++) a[i] = md[i * ch];
-  if(used === 'small') fillHoles(a, cv.width, cv.height);
-  else cleanMask(a, cv.width, cv.height);
-  const ctx = cv.getContext('2d');
-  const id = ctx.getImageData(0, 0, cv.width, cv.height);
-  for(let i = 0; i < a.length; i++) id.data[i * 4 + 3] = a[i];
-  ctx.putImageData(id, 0, 0);
+  if(used === 'small') fillHoles(a, w, h);
+  else cleanMask(a, w, h);
   REMOVED_WITH = used;
-  return await new Promise(r => cv.toBlob(r, 'image/png'));
+  return { cv, raw: a };
+}
+
+/* ── 누끼 조절: 기준(민감도)·가장자리 위치·부드럽게 + 붓(지우기/살리기) ── */
+const EDIT_DEF = { level: 0, edge: 0, soft: 0 };
+function minMax1D(src, w, h, r, horiz, useMax){
+  const out = new Uint8ClampedArray(src.length);
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){
+    let v = useMax ? 0 : 255;
+    for(let k = -r; k <= r; k++){
+      const xx = horiz ? x + k : x, yy = horiz ? y : y + k;
+      if(xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      const u = src[yy * w + xx];
+      if(useMax ? u > v : u < v) v = u;
+    }
+    out[y * w + x] = v;
+  }
+  return out;
+}
+function boxBlur1D(src, w, h, r, horiz){
+  const out = new Uint8ClampedArray(src.length);
+  if(horiz){
+    for(let y = 0; y < h; y++){
+      let acc = 0, n = 0; const row = y * w;
+      for(let x = -r; x < w; x++){
+        const add = x + r; if(add < w){ acc += src[row + add]; n++; }
+        const rem = x - r - 1; if(rem >= 0){ acc -= src[row + rem]; n--; }
+        if(x >= 0) out[row + x] = acc / n;
+      }
+    }
+  } else {
+    for(let x = 0; x < w; x++){
+      let acc = 0, n = 0;
+      for(let y = -r; y < h; y++){
+        const add = y + r; if(add < h){ acc += src[add * w + x]; n++; }
+        const rem = y - r - 1; if(rem >= 0){ acc -= src[rem * w + x]; n--; }
+        if(y >= 0) out[y * w + x] = acc / n;
+      }
+    }
+  }
+  return out;
+}
+// 슬라이더 값만 반영한 알파(붓질 전)
+function adjustAlpha(raw, w, h, e){
+  let a = new Uint8ClampedArray(raw);
+  const t = (e.level || 0) / 50; // -1(느슨) ~ +1(엄격)
+  if(t > 0){ const k = t * 200; for(let i = 0; i < a.length; i++) a[i] = (a[i] - k) / (255 - k) * 255; }
+  else if(t < 0){ const k = 255 + t * 200; for(let i = 0; i < a.length; i++) a[i] = a[i] / k * 255; }
+  const r = Math.round(e.edge || 0);
+  if(r){ const mx = r > 0, rr = Math.abs(r); a = minMax1D(minMax1D(a, w, h, rr, true, mx), w, h, rr, false, mx); }
+  const sft = Math.round(e.soft || 0);
+  if(sft){ for(let k = 0; k < 2; k++) a = boxBlur1D(boxBlur1D(a, w, h, sft, true), w, h, sft, false); }
+  return a;
+}
+function applyBrush(base, er, rs, out, i0, i1){
+  for(let i = i0; i < i1; i++){
+    let v = base[i];
+    if(rs[i] > v) v = rs[i];
+    if(er[i]) v = v * (255 - er[i]) / 255;
+    out[i] = v;
+  }
+}
+// 원본 + 최종 알파 → PNG
+async function composeCut(cv, alpha){
+  const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(cv, 0, 0);
+  const id = ctx.getImageData(0, 0, out.width, out.height);
+  for(let i = 0; i < alpha.length; i++) id.data[i * 4 + 3] = alpha[i];
+  ctx.putImageData(id, 0, 0);
+  return await new Promise(r => out.toBlob(r, 'image/png'));
+}
+// 한 채널(0~255)을 PNG 로 / PNG 에서
+async function channelsToPng(w, h, r, g){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), id = ctx.createImageData(w, h);
+  for(let i = 0; i < w * h; i++){ id.data[i * 4] = r[i]; id.data[i * 4 + 1] = g ? g[i] : 0; id.data[i * 4 + 3] = 255; }
+  ctx.putImageData(id, 0, 0);
+  return await new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function pngToChannels(blob, w, h){
+  const img = await blobToImage(blob);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, w, h);
+  const d = ctx.getImageData(0, 0, w, h).data, r = new Uint8ClampedArray(w * h), g = new Uint8ClampedArray(w * h);
+  for(let i = 0; i < w * h; i++){ r[i] = d[i * 4]; g[i] = d[i * 4 + 1]; }
+  return { r, g };
 }
 let REMOVED_WITH = 'big';
 // 누끼 이미지에서 사람이 있는 범위(투명하지 않은 곳)
@@ -512,6 +680,12 @@ function clearPhoto(){
   renderCard('black');
 }
 
+// 현재 사진의 저장 파일 이름들(원본 키 + 누끼 방식 버전으로 구분)
+let CUR = null; // { srcPath, key, names:{cut,mask,edit,brush} }
+function namesFor(srcKey){
+  const h = hashKey(srcKey + '|' + MODELS.big.ver);
+  return { cut: 'cut-' + h + '.png', mask: 'mask-' + h + '.png', edit: 'edit-' + h + '.json', brush: 'brush-' + h + '.png' };
+}
 async function loadBlackPhoto(){
   const sb = supabaseClient.storage.from(BUCKET), dir = selfDir();
   status('사진 불러오는 중...');
@@ -527,32 +701,41 @@ async function loadBlackPhoto(){
       if(error) console.error(error);
       if(tp){ srcPath = tp; srcKey = tp; }
     }
-    if(!srcPath){ clearPhoto(); status('프로필사진(흑)이 아직 없어요. 「프로필사진 넣기」로 사진을 넣어주세요.'); return; }
-    const nameFor = kind => 'cut-' + hashKey(srcKey + '|' + MODELS[kind].ver) + '.png';
+    if(!srcPath){ CUR = null; clearPhoto(); status('프로필사진(흑)이 아직 없어요. 「프로필사진 넣기」로 사진을 넣어주세요.'); return; }
+    const names = namesFor(srcKey);
+    CUR = { srcPath, names };
     const has = n => files.some(f => f.name === n);
-    // 깔끔한(big) 누끼가 있으면 그것, 그래픽카드가 없는 기기면 가벼운(small) 누끼라도 있으면 그것
-    let ready = has(nameFor('big')) ? nameFor('big') : null;
-    if(ready){
-      const { data, error } = await sb.download(dir + '/' + ready);
+    if(has(names.cut)){
+      const { data, error } = await sb.download(dir + '/' + names.cut);
       if(!error && data){ await setPhoto(data); status(''); return; }
     }
     const { data: src, error: e1 } = await sb.download(srcPath);
     if(e1 || !src) throw e1 || new Error('사진을 받지 못했어요');
     status('배경 지우는 준비 중...');
-    let cut;
-    try{ cut = await removeBg(src); }
+    let r;
+    try{ r = await makeRawMask(src); }
     catch(err){
       console.error(err);
       await setPhoto(src);
       status('배경 지우기에 실패해서 원본 사진을 그대로 넣었어요. 새로고침 후 다시 해보세요.', true);
       return;
     }
+    const w = r.cv.width, h = r.cv.height;
+    // 예전에 조절해 둔 값이 있으면 그대로 적용
+    let edit = Object.assign({}, EDIT_DEF), brush = null;
+    if(has(names.edit)){ try{ const { data } = await sb.download(dir + '/' + names.edit); edit = Object.assign(edit, JSON.parse(await data.text())); }catch(_){} }
+    if(has(names.brush)){ try{ const { data } = await sb.download(dir + '/' + names.brush); brush = await pngToChannels(data, w, h); }catch(_){} }
+    const base = adjustAlpha(r.raw, w, h, edit), fin = new Uint8ClampedArray(base.length);
+    applyBrush(base, brush ? brush.r : new Uint8ClampedArray(base.length), brush ? brush.g : new Uint8ClampedArray(base.length), fin, 0, fin.length);
+    const cut = await composeCut(r.cv, fin);
     await setPhoto(cut);
     status(REMOVED_WITH === 'big' ? '' : '정밀 누끼가 실패해서 가벼운 방식으로 지웠어요. 새로고침하면 다시 시도해요.');
-    const cutName = nameFor(REMOVED_WITH);
-    // 다음에 바로 쓰도록 저장, 예전 누끼는 정리
-    const old = files.filter(f => /^cut-.*\.png$/.test(f.name) && f.name !== cutName && f.name !== nameFor('big')).map(f => dir + '/' + f.name);
-    await sb.upload(dir + '/' + cutName, cut, { contentType: 'image/png', upsert: true });
+    if(REMOVED_WITH !== 'big') return; // 가벼운 방식 결과는 저장하지 않고 다음에 다시 시도
+    await sb.upload(dir + '/' + names.cut, cut, { contentType: 'image/png', upsert: true });
+    await sb.upload(dir + '/' + names.mask, await channelsToPng(w, h, r.raw), { contentType: 'image/png', upsert: true });
+    // 다른 사진/예전 방식으로 만든 파일 정리
+    const keep = new Set(Object.values(names).concat(['card-photo']));
+    const old = files.filter(f => /^(cut|mask|edit|brush)-/.test(f.name) && !keep.has(f.name)).map(f => dir + '/' + f.name);
     if(old.length) sb.remove(old);
   }catch(err){
     console.error(err);
@@ -575,7 +758,7 @@ document.getElementById('photoDelBtn').addEventListener('click', async () => {
   if(!confirm('내가 넣은 사진을 빼고 팀원관리에 올라간 프로필사진(흑)으로 돌아갈까요?')) return;
   const dir = selfDir();
   const { data: list } = await supabaseClient.storage.from(BUCKET).list(dir, { limit: 100 });
-  const rm = (list || []).filter(f => f.name === 'card-photo' || /^cut-/.test(f.name)).map(f => dir + '/' + f.name);
+  const rm = (list || []).filter(f => f.name === 'card-photo' || /^(cut|mask|edit|brush)-/.test(f.name)).map(f => dir + '/' + f.name);
   if(rm.length) await supabaseClient.storage.from(BUCKET).remove(rm);
   ST.black.adj = { k: 1, dx: 0, dy: 0 }; lsDel(lsKey('black', 'photo'));
   await loadBlackPhoto();
@@ -615,6 +798,210 @@ document.addEventListener('pointerup', () => {
   pDrag.el.classList.remove('drag'); pDrag = null;
   lsSet(lsKey('black', 'photo'), ST.black.adj);
 });
+
+/* ============================================================================
+   누끼 다듬기 창
+   ============================================================================ */
+const ME_ST = { cv: null, w: 0, h: 0, raw: null, edit: null, base: null, fin: null, er: null, rs: null,
+  undo: [], tool: 'move', brush: 30, zoom: 1, bg: 'black', img: null, srcData: null, fitW: 0 };
+function meMsg(t){ document.getElementById('meMsg').textContent = t || ''; }
+async function openCutEditor(){
+  if(!CUR){ toast('먼저 사진이 있어야 해요'); return; }
+  const ov = document.getElementById('meOv'); ov.classList.add('on'); document.body.style.overflow = 'hidden';
+  meMsg('불러오는 중...');
+  const sb = supabaseClient.storage.from(BUCKET), dir = selfDir();
+  try{
+    const { data: src, error } = await sb.download(CUR.srcPath);
+    if(error || !src) throw error || new Error('원본 사진을 받지 못했어요');
+    let cv = toCanvas(await blobToImage(src)), raw = null;
+    const w = cv.width, h = cv.height;
+    const { data: list } = await sb.list(dir, { limit: 100 });
+    const has = n => (list || []).some(f => f.name === CUR.names[n]);
+    if(has('mask')){ const { data } = await sb.download(dir + '/' + CUR.names.mask); raw = (await pngToChannels(data, w, h)).r; }
+    if(!raw){ meMsg('배경 지우는 중...'); const r = await makeRawMask(src); cv = r.cv; raw = r.raw; status(''); }
+    let edit = Object.assign({}, EDIT_DEF), er = new Uint8ClampedArray(w * h), rs = new Uint8ClampedArray(w * h);
+    if(has('edit')){ try{ const { data } = await sb.download(dir + '/' + CUR.names.edit); edit = Object.assign(edit, JSON.parse(await data.text())); }catch(_){} }
+    if(has('brush')){ try{ const { data } = await sb.download(dir + '/' + CUR.names.brush); const c = await pngToChannels(data, w, h); er = c.r; rs = c.g; }catch(_){} }
+    Object.assign(ME_ST, { cv, w, h, raw, edit, er, rs, undo: [] });
+    ME_ST.srcData = cv.getContext('2d').getImageData(0, 0, w, h);
+    const mc = document.getElementById('meCv'); mc.width = w; mc.height = h;
+    ME_ST.img = mc.getContext('2d').createImageData(w, h);
+    for(let i = 0; i < w * h * 4; i++) ME_ST.img.data[i] = ME_ST.srcData.data[i];
+    document.getElementById('sLevel').value = edit.level; document.getElementById('sEdge').value = edit.edge; document.getElementById('sSoft').value = edit.soft;
+    syncLabels();
+    ME_ST.zoom = 1; fitView();
+    recomputeBase();
+    meMsg('슬라이더로 기준을 맞추고, 볼처럼 잘린 곳은 「살리기」 붓으로 칠해 보세요.');
+  }catch(err){ console.error(err); meMsg('불러오기 실패: ' + (err.message || err)); }
+}
+function closeCutEditor(){ document.getElementById('meOv').classList.remove('on'); document.body.style.overflow = ''; }
+function syncLabels(){
+  document.getElementById('vLevel').textContent = ME_ST.edit.level > 0 ? '+' + ME_ST.edit.level : ME_ST.edit.level;
+  document.getElementById('vEdge').textContent = ME_ST.edit.edge > 0 ? '+' + ME_ST.edit.edge : ME_ST.edit.edge;
+  document.getElementById('vSoft').textContent = ME_ST.edit.soft;
+  document.getElementById('vBrush').textContent = ME_ST.brush;
+  document.getElementById('vZoom').textContent = Math.round(ME_ST.zoom * 100) + '%';
+}
+function fitView(){
+  const v = document.getElementById('meView'), mc = document.getElementById('meCv');
+  const fit = Math.min((v.clientWidth - 20) / ME_ST.w, (v.clientHeight - 20) / ME_ST.h);
+  ME_ST.fitW = ME_ST.w * fit;
+  mc.style.width = (ME_ST.fitW * ME_ST.zoom) + 'px';
+  mc.style.height = (ME_ST.h * fit * ME_ST.zoom) + 'px';
+  mc.style.marginTop = ME_ST.zoom === 1 ? '10px' : '0';
+  syncLabels();
+}
+let recomputeTimer = 0;
+function recomputeBase(){
+  cancelAnimationFrame(recomputeTimer);
+  recomputeTimer = requestAnimationFrame(() => {
+    const S = ME_ST;
+    S.base = adjustAlpha(S.raw, S.w, S.h, S.edit);
+    S.fin = new Uint8ClampedArray(S.base.length);
+    applyBrush(S.base, S.er, S.rs, S.fin, 0, S.fin.length);
+    drawView(0, 0, S.w, S.h);
+  });
+}
+const CHECK = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#ddd'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#aaa'; x.fillRect(0, 0, 16, 16); x.fillRect(16, 16, 16, 16); return c; })();
+// 보기 배경 위에 누끼 결과를 그린다(바뀐 영역만)
+const tmpCv = document.createElement('canvas');
+function drawView(x0, y0, x1, y1){
+  const S = ME_ST, mc = document.getElementById('meCv'), ctx = mc.getContext('2d');
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(S.w, Math.ceil(x1)); y1 = Math.min(S.h, Math.ceil(y1));
+  if(x1 <= x0 || y1 <= y0) return;
+  const d = S.img.data, sd = S.srcData.data;
+  for(let y = y0; y < y1; y++) for(let x = x0; x < x1; x++){
+    const i = y * S.w + x; d[i * 4 + 3] = S.bg === 'orig' ? 255 : S.fin[i];
+  }
+  tmpCv.width = x1 - x0; tmpCv.height = y1 - y0;
+  tmpCv.getContext('2d').putImageData(S.img, -x0, -y0, x0, y0, x1 - x0, y1 - y0);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+  if(S.bg === 'check'){ ctx.fillStyle = ctx.createPattern(CHECK, 'repeat'); }
+  else ctx.fillStyle = S.bg === 'blue' ? '#2f6db5' : '#000';
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.drawImage(tmpCv, x0, y0);
+  ctx.restore();
+}
+// 슬라이더
+['sLevel', 'sEdge', 'sSoft'].forEach(id => document.getElementById(id).addEventListener('input', e => {
+  const k = { sLevel: 'level', sEdge: 'edge', sSoft: 'soft' }[id];
+  ME_ST.edit[k] = Number(e.target.value); syncLabels(); recomputeBase();
+}));
+document.getElementById('sBrush').addEventListener('input', e => { ME_ST.brush = Number(e.target.value); syncLabels(); });
+document.getElementById('meTool').addEventListener('click', e => {
+  const b = e.target.closest('[data-tool]'); if(!b) return;
+  ME_ST.tool = b.dataset.tool;
+  document.querySelectorAll('#meTool button').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('meView').className = 'me-view ' + (ME_ST.tool === 'move' ? 'move' : 'paint');
+});
+document.getElementById('meBg').addEventListener('click', e => {
+  const b = e.target.closest('[data-bg]'); if(!b) return;
+  ME_ST.bg = b.dataset.bg;
+  document.querySelectorAll('#meBg button').forEach(x => x.classList.toggle('on', x === b));
+  drawView(0, 0, ME_ST.w, ME_ST.h);
+});
+function setZoom(z, cx, cy){
+  const v = document.getElementById('meView');
+  const old = ME_ST.zoom, nz = Math.max(1, Math.min(8, z));
+  if(nz === old) return;
+  const rx = (v.scrollLeft + (cx == null ? v.clientWidth / 2 : cx)) / old, ry = (v.scrollTop + (cy == null ? v.clientHeight / 2 : cy)) / old;
+  ME_ST.zoom = nz; fitView();
+  v.scrollLeft = rx * nz - (cx == null ? v.clientWidth / 2 : cx);
+  v.scrollTop = ry * nz - (cy == null ? v.clientHeight / 2 : cy);
+}
+document.getElementById('meZoomIn').addEventListener('click', () => setZoom(ME_ST.zoom * 1.5));
+document.getElementById('meZoomOut').addEventListener('click', () => setZoom(ME_ST.zoom / 1.5));
+document.getElementById('meView').addEventListener('wheel', e => {
+  if(!e.ctrlKey && !e.metaKey && ME_ST.tool === 'move' && ME_ST.zoom > 1 && !e.altKey) return; // 그냥 스크롤
+  e.preventDefault();
+  const r = e.currentTarget.getBoundingClientRect();
+  setZoom(ME_ST.zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+// 붓질 / 이동
+let mePtr = null;
+function imgXY(e){
+  const r = document.getElementById('meCv').getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * ME_ST.w, y: (e.clientY - r.top) / r.height * ME_ST.h, k: ME_ST.w / r.width };
+}
+function paintAt(x, y, k){
+  const S = ME_ST, rad = S.brush / 2 * k, rr = rad * rad, soft = Math.max(1, rad * 0.25);
+  const x0 = Math.max(0, Math.floor(x - rad)), x1 = Math.min(S.w, Math.ceil(x + rad)), y0 = Math.max(0, Math.floor(y - rad)), y1 = Math.min(S.h, Math.ceil(y + rad));
+  const erase = S.tool === 'erase';
+  for(let yy = y0; yy < y1; yy++) for(let xx = x0; xx < x1; xx++){
+    const dx = xx + .5 - x, dy = yy + .5 - y, d2 = dx * dx + dy * dy;
+    if(d2 > rr) continue;
+    const dist = Math.sqrt(d2), v = dist < rad - soft ? 255 : Math.round(255 * (rad - dist) / soft);
+    const i = yy * S.w + xx;
+    if(erase){ if(v > S.er[i]) S.er[i] = v; S.rs[i] = Math.min(S.rs[i], 255 - v); }
+    else { if(v > S.rs[i]) S.rs[i] = v; S.er[i] = Math.min(S.er[i], 255 - v); }
+    let a = S.base[i]; if(S.rs[i] > a) a = S.rs[i]; if(S.er[i]) a = a * (255 - S.er[i]) / 255; S.fin[i] = a;
+  }
+  drawView(x0, y0, x1, y1);
+}
+const meView = document.getElementById('meView');
+meView.addEventListener('pointerdown', e => {
+  if(e.button !== 0 || !ME_ST.base) return;
+  e.preventDefault(); meView.setPointerCapture(e.pointerId);
+  if(ME_ST.tool === 'move'){ mePtr = { move: true, x: e.clientX, y: e.clientY, sl: meView.scrollLeft, st: meView.scrollTop }; return; }
+  ME_ST.undo.push({ er: ME_ST.er.slice(), rs: ME_ST.rs.slice() });
+  if(ME_ST.undo.length > 15) ME_ST.undo.shift();
+  const p = imgXY(e); mePtr = { last: p }; paintAt(p.x, p.y, p.k);
+});
+meView.addEventListener('pointermove', e => {
+  const ring = document.getElementById('meRing');
+  if(ME_ST.tool !== 'move'){ ring.style.display = 'block'; ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; ring.style.width = ring.style.height = ME_ST.brush + 'px'; ring.style.borderColor = ME_ST.tool === 'erase' ? '#ff6b6b' : '#5ee08a'; }
+  else ring.style.display = 'none';
+  if(!mePtr) return;
+  if(mePtr.move){ meView.scrollLeft = mePtr.sl - (e.clientX - mePtr.x); meView.scrollTop = mePtr.st - (e.clientY - mePtr.y); return; }
+  const p = imgXY(e), l = mePtr.last;
+  const dist = Math.hypot(p.x - l.x, p.y - l.y), step = Math.max(1, ME_ST.brush * p.k / 5), n = Math.ceil(dist / step);
+  for(let i = 1; i <= n; i++) paintAt(l.x + (p.x - l.x) * i / n, l.y + (p.y - l.y) * i / n, p.k);
+  mePtr.last = p;
+});
+const endPtr = () => { mePtr = null; };
+meView.addEventListener('pointerleave', () => { document.getElementById('meRing').style.display = 'none'; });
+meView.addEventListener('pointerup', endPtr); meView.addEventListener('pointercancel', endPtr);
+document.getElementById('meUndo').addEventListener('click', () => {
+  const u = ME_ST.undo.pop(); if(!u){ toast('되돌릴 붓질이 없어요'); return; }
+  ME_ST.er = u.er; ME_ST.rs = u.rs; recomputeBase();
+});
+document.getElementById('meClearBrush').addEventListener('click', () => {
+  ME_ST.undo.push({ er: ME_ST.er.slice(), rs: ME_ST.rs.slice() });
+  ME_ST.er = new Uint8ClampedArray(ME_ST.w * ME_ST.h); ME_ST.rs = new Uint8ClampedArray(ME_ST.w * ME_ST.h); recomputeBase();
+});
+document.getElementById('meReset').addEventListener('click', () => {
+  if(!confirm('슬라이더와 붓질을 모두 처음 상태로 돌릴까요?')) return;
+  ME_ST.undo.push({ er: ME_ST.er.slice(), rs: ME_ST.rs.slice() });
+  ME_ST.edit = Object.assign({}, EDIT_DEF);
+  ME_ST.er = new Uint8ClampedArray(ME_ST.w * ME_ST.h); ME_ST.rs = new Uint8ClampedArray(ME_ST.w * ME_ST.h);
+  document.getElementById('sLevel').value = 0; document.getElementById('sEdge').value = 0; document.getElementById('sSoft').value = 0;
+  syncLabels(); recomputeBase();
+});
+document.getElementById('meClose').addEventListener('click', () => {
+  if(ME_ST.undo.length && !confirm('저장하지 않고 닫을까요?')) return;
+  closeCutEditor();
+});
+document.getElementById('meSave').addEventListener('click', async () => {
+  const S = ME_ST, btn = document.getElementById('meSave');
+  if(!S.base) return;
+  btn.disabled = true; btn.textContent = '저장 중...';
+  try{
+    const sb = supabaseClient.storage.from(BUCKET), dir = selfDir();
+    const cut = await composeCut(S.cv, S.fin);
+    await sb.upload(dir + '/' + CUR.names.cut, cut, { contentType: 'image/png', upsert: true });
+    await sb.upload(dir + '/' + CUR.names.mask, await channelsToPng(S.w, S.h, S.raw), { contentType: 'image/png', upsert: true });
+    await sb.upload(dir + '/' + CUR.names.edit, new Blob([JSON.stringify(S.edit)], { type: 'application/json' }), { contentType: 'application/json', upsert: true });
+    await sb.upload(dir + '/' + CUR.names.brush, await channelsToPng(S.w, S.h, S.er, S.rs), { contentType: 'image/png', upsert: true });
+    await setPhoto(cut);
+    S.undo = [];
+    closeCutEditor();
+    toast('누끼를 저장했어요');
+  }catch(err){ console.error(err); toast('저장 실패: ' + (err.message || err)); }
+  btn.disabled = false; btn.textContent = '저장';
+});
+document.getElementById('cutEditBtn').addEventListener('click', openCutEditor);
+window.addEventListener('resize', () => { if(document.getElementById('meOv').classList.contains('on')) fitView(); });
 
 document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
 
