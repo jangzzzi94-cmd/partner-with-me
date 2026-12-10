@@ -23,9 +23,12 @@ async function getMyProfile(){
     // 팀원관리용 추가정보(핸드폰/통신사/영문명/MBTI/사번) 칸이 있으면 함께 읽고, 아직 없으면 예전 칸만 읽는다
     let { data, error } = await supabaseClient
         .from("profiles")
-        .select(BASE_COLS + ", fax, phone, carrier, eng_name, mbti, emp_no")
+        .select(BASE_COLS + ", fax, phone, carrier, eng_name, mbti, emp_no, passport_no, passport_exp")
         .eq("id", session.user.id)
         .single();
+    if(error){
+        ({ data, error } = await supabaseClient.from("profiles").select(BASE_COLS + ", fax, phone, carrier, eng_name, mbti, emp_no").eq("id", session.user.id).single());
+    }
     if(error){
         ({ data, error } = await supabaseClient.from("profiles").select(BASE_COLS + ", fax").eq("id", session.user.id).single());
     }
@@ -63,6 +66,16 @@ async function updateMyExtra(extra){
     if(error){
         console.error(error);
         return { ok:false, message: /update_my_extra/.test(error.message || "") ? "추가정보 저장 기능이 아직 준비되지 않았어요(관리자에게 문의)" : error.message };
+    }
+    return { ok:true };
+}
+
+// 내 여권번호/만료일 저장 (만료일은 1994-05-06 형태, 비우면 null)
+async function updateMyPassport(no, expIso){
+    const { error } = await supabaseClient.rpc("update_my_passport", { p_no: String(no || "").trim(), p_exp: expIso || null });
+    if(error){
+        console.error(error);
+        return { ok:false, message: /update_my_passport/.test(error.message || "") ? "여권정보 저장 기능이 아직 준비되지 않았어요(관리자에게 문의)" : error.message };
     }
     return { ok:true };
 }
