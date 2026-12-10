@@ -363,9 +363,8 @@ async function getModel(kind){
   const id = MODELS[kind].id;
   let opts;
   if(kind === 'big'){
-    const g = await gpuAdapter();
-    opts = { device: 'webgpu', dtype: g && g.features && g.features.has('shader-f16') ? 'fp16' : 'fp32' };
-  } else opts = { dtype: 'q8' };
+    opts = { device: 'webgpu', dtype: 'fp32' }; // fp16 은 일부 그래픽카드(셰이더 버퍼 16개 제한)에서 안 돌아서 fp32
+  } else opts = { device: 'wasm', dtype: 'q8' };
   const model = await TF.AutoModel.from_pretrained(id, Object.assign(opts, { progress_callback }));
   const proc = await TF.AutoProcessor.from_pretrained(id);
   return LOADED[kind] = { model, proc };
