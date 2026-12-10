@@ -94,6 +94,20 @@
   .kk-side select{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;}
   .kk-side input[type=range]{width:100%;accent-color:var(--navy-900);}
   .kk-end{justify-content:flex-end;}
+  .kk-list-wrap{margin-top:26px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;}
+  .kk-list-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+  .kk-list-head h2{margin:0;font-size:18px;color:var(--navy-950);}
+  .kk-list-head .kk-hint{margin-right:auto;}
+  .kk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;}
+  .kk-item{position:relative;cursor:pointer;border-radius:10px;overflow:hidden;border:2px solid transparent;background:var(--paper);}
+  .kk-item.cur{border-color:#2383e2;}
+  .kk-item img{display:block;width:100%;aspect-ratio:1;object-fit:cover;}
+  .kk-item .nm{font-size:12px;padding:5px 7px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .kk-item .x{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:13px;line-height:22px;text-align:center;cursor:pointer;display:none;padding:0;}
+  .kk-item:hover .x{display:block;}
+  .kk-item .x:hover{background:#c0392b;}
+  @media (hover:none){.kk-item .x{display:block;}}
+  .kk-empty{grid-column:1/-1;color:var(--muted);font-size:13px;padding:14px 0;}
   @media (max-width:820px){.kk-main{flex-direction:column;}.kk-side{width:auto;align-self:stretch;}}
   /* 누끼 다듬기 창 */
   .me-ov{position:fixed;inset:0;z-index:50;background:rgba(10,26,48,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
@@ -329,6 +343,11 @@
     </div>
   </div>
   <input type="file" id="kkFile" accept="image/*" style="display:none">
+  <div class="kk-list-wrap">
+    <div class="kk-list-head"><h2>저장한 이미지</h2><span class="kk-hint" id="kkCur"></span><button class="bc-btn" type="button" id="kkNew">+ 새로 만들기</button></div>
+    <p class="bc-hint" style="margin:0 0 10px">누르면 그때 작업하던 상태로 다시 열려요. 마우스를 올리면 오른쪽 위 × 로 지울 수 있어요.</p>
+    <div class="kk-list" id="kkList"><div class="kk-empty">불러오는 중...</div></div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1416,9 +1435,15 @@ document.getElementById('kkAddText').addEventListener('click', () => {
 document.getElementById('kkAddImg').addEventListener('click', () => document.getElementById('kkFile').click());
 document.getElementById('kkFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
-  const el = await loadImg(URL.createObjectURL(f));
+  const raw = await loadImg(URL.createObjectURL(f));
+  // 나중에 다시 열 수 있게 사진도 같이 저장(최대 1200px)
+  const r = Math.min(1, 1200 / Math.max(raw.naturalWidth, raw.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(raw.naturalWidth * r); c.height = Math.round(raw.naturalHeight * r);
+  c.getContext('2d').drawImage(raw, 0, 0, c.width, c.height);
+  const src = c.toDataURL(/png|gif|webp/i.test(f.type) ? 'image/png' : 'image/jpeg', 0.9);
+  const el = await loadImg(src);
   const k = Math.min(700 / el.naturalWidth, 700 / el.naturalHeight, 1.5);
-  const o = { type: 'img', el, w: el.naturalWidth * k, h: el.naturalHeight * k, x: 1080, y: 1080, rot: 0, k: 1 };
+  const o = { type: 'img', el, src, w: el.naturalWidth * k, h: el.naturalHeight * k, x: 1080, y: 1080, rot: 0, k: 1 };
   KK.objs.push(o); KK.sel = o; kkSyncPanel(); kkRender();
 });
 document.getElementById('kkFront').addEventListener('click', () => { const o = KK.sel; if(!o) return; KK.objs = KK.objs.filter(x => x !== o).concat([o]); kkRender(); });
@@ -1430,8 +1455,8 @@ document.getElementById('kkDel').addEventListener('click', () => {
 });
 document.getElementById('kkReset').addEventListener('click', () => {
   if(!confirm('글씨·사진·배경을 처음 상태로 돌릴까요?')) return;
-  KK.bg = '#1b1f1e'; KK.pat = 0.27; KK.logo = true; KK.objs = [KK_TEXT_DEF()]; KK.sel = null;
-  lsDel('wp_kk_' + ME.id); kkInit();
+  KK.bg = '#1b1f1e'; KK.pat = 0.27; KK.logo = true; KK.objs = [KK_TEXT_DEF()]; KK.sel = null; KK.cur = null;
+  lsDel('wp_kk_' + ME.id); kkInit(); kkRenderList();
 });
 // 끌기: 이동 / 크기 / 회전
 let kkDrag = null;
@@ -1473,9 +1498,93 @@ document.getElementById('kkSave').addEventListener('click', async () => {
     const nm = cleanName(t.replace(/\s+/g, '')) || '카톡방이미지';
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm + '.png';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast(nm + '.png 저장했어요');
+    try{ await kkStoreProject(nm, cv); toast(nm + '.png 저장했어요 · 아래 목록에도 넣었어요'); }
+    catch(err2){ console.error(err2); toast(nm + '.png 는 받았지만 목록 저장은 실패했어요: ' + (err2.message || err2)); }
   }catch(err){ console.error(err); toast('저장 실패: ' + (err.message || err)); }
   btn.disabled = false; btn.textContent = '이미지 저장';
+});
+
+/* ── 저장한 이미지 목록: team-files/{내 uid}/kakao/ 에 작업 내용(json)+미리보기(jpg)+목록(index.json) ── */
+KK.cur = null; KK.list = [];
+function kkDir(){ return ME.id + '/kakao'; }
+function kkSerialize(name){
+  return { v: 1, name, bg: KK.bg, pat: KK.pat, logo: KK.logo,
+    objs: KK.objs.map(o => o.type === 'text'
+      ? { type: 'text', text: o.text, font: o.font, size: o.size, weight: o.weight, lh: o.lh, color: o.color, x: o.x, y: o.y, rot: o.rot, k: o.k }
+      : { type: 'img', src: o.src, w: o.w, h: o.h, x: o.x, y: o.y, rot: o.rot, k: o.k }) };
+}
+async function kkReadIndex(){
+  const { data, error } = await supabaseClient.storage.from(BUCKET).download(kkDir() + '/index.json');
+  if(error || !data) return [];
+  try{ const j = JSON.parse(await data.text()); return Array.isArray(j) ? j : []; }catch(_){ return []; }
+}
+async function kkWriteIndex(list){
+  await supabaseClient.storage.from(BUCKET).upload(kkDir() + '/index.json', new Blob([JSON.stringify(list)], { type: 'application/json' }), { contentType: 'application/json', upsert: true });
+}
+async function kkStoreProject(name, fullCanvas){
+  const sb = supabaseClient.storage.from(BUCKET);
+  const id = KK.cur || (Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  const th = document.createElement('canvas'); th.width = th.height = 400;
+  th.getContext('2d').drawImage(fullCanvas, 0, 0, 400, 400);
+  const thumb = await new Promise(r => th.toBlob(r, 'image/jpeg', 0.85));
+  const json = new Blob([JSON.stringify(kkSerialize(name))], { type: 'application/json' });
+  let r = await sb.upload(kkDir() + '/' + id + '.json', json, { contentType: 'application/json', upsert: true }); if(r.error) throw r.error;
+  r = await sb.upload(kkDir() + '/' + id + '.jpg', thumb, { contentType: 'image/jpeg', upsert: true }); if(r.error) throw r.error;
+  const list = (await kkReadIndex()).filter(x => x.id !== id);
+  list.unshift({ id, name, at: new Date().toISOString() });
+  await kkWriteIndex(list);
+  KK.cur = id; KK.list = list;
+  await kkRenderList();
+}
+async function kkRenderList(){
+  const box = document.getElementById('kkList');
+  document.getElementById('kkCur').textContent = KK.cur ? '· 지금 고치는 것: ' + ((KK.list.find(x => x.id === KK.cur) || {}).name || '') + ' (저장하면 이 항목이 바뀌어요)' : '';
+  if(!KK.list.length){ box.innerHTML = '<div class="kk-empty">아직 저장한 이미지가 없어요. 「이미지 저장」을 누르면 여기에 모여요.</div>'; return; }
+  const paths = KK.list.map(x => kkDir() + '/' + x.id + '.jpg');
+  const { data } = await supabaseClient.storage.from(BUCKET).createSignedUrls(paths, 3600);
+  const urls = {}; (data || []).forEach((d, i) => { urls[KK.list[i].id] = d && d.signedUrl; });
+  box.innerHTML = KK.list.map(x => '<div class="kk-item' + (x.id === KK.cur ? ' cur' : '') + '" data-kk="' + esc(x.id) + '" title="눌러서 다시 열기">' +
+    '<img src="' + esc(urls[x.id] || '') + '" alt="" loading="lazy"><div class="nm">' + esc(x.name) + '</div>' +
+    '<button class="x" type="button" data-kkdel="' + esc(x.id) + '" title="지우기">×</button></div>').join('');
+}
+async function kkLoadList(){ KK.list = await kkReadIndex(); await kkRenderList(); }
+document.getElementById('kkList').addEventListener('click', async e => {
+  const del = e.target.closest('[data-kkdel]');
+  if(del){
+    e.stopPropagation();
+    const id = del.dataset.kkdel, it = KK.list.find(x => x.id === id);
+    if(!confirm('「' + (it ? it.name : '') + '」 을(를) 목록에서 지울까요?')) return;
+    await supabaseClient.storage.from(BUCKET).remove([kkDir() + '/' + id + '.json', kkDir() + '/' + id + '.jpg']);
+    KK.list = KK.list.filter(x => x.id !== id); await kkWriteIndex(KK.list);
+    if(KK.cur === id) KK.cur = null;
+    kkRenderList(); return;
+  }
+  const item = e.target.closest('[data-kk]'); if(!item) return;
+  const id = item.dataset.kk;
+  const { data, error } = await supabaseClient.storage.from(BUCKET).download(kkDir() + '/' + id + '.json');
+  if(error || !data){ toast('불러오지 못했어요'); return; }
+  try{
+    const j = JSON.parse(await data.text());
+    const objs = [];
+    for(const o of (j.objs || [])){
+      if(o.type === 'img'){ if(!o.src) continue; objs.push(Object.assign({}, o, { el: await loadImg(o.src) })); }
+      else objs.push(Object.assign(KK_TEXT_DEF(), o));
+    }
+    KK.bg = j.bg || KK.bg; KK.pat = j.pat != null ? j.pat : KK.pat; KK.logo = j.logo !== false; KK.objs = objs; KK.sel = null; KK.cur = id;
+    document.getElementById('kkBg').value = KK.bg; document.getElementById('kkPat').value = Math.round(KK.pat * 100); document.getElementById('vPat').textContent = Math.round(KK.pat * 100);
+    document.getElementById('kkLogo').checked = KK.logo;
+    kkMarkSw(); kkSyncPanel();
+    for(const o of KK.objs) if(o.type === 'text') await kkFontReady(o);
+    kkRender(); kkRenderList();
+    document.getElementById('kakaoView').scrollIntoView({ behavior: 'smooth' });
+    toast('「' + (j.name || '') + '」 작업을 열었어요');
+  }catch(err){ console.error(err); toast('불러오기 실패: ' + (err.message || err)); }
+});
+document.getElementById('kkNew').addEventListener('click', () => {
+  KK.cur = null; KK.objs = [KK_TEXT_DEF()]; KK.sel = null;
+  const saved = lsGet('wp_kk_' + ME.id, null); if(saved && saved.text) Object.assign(KK.objs[0], saved.text);
+  kkSyncPanel(); kkFontReady(KK.objs[0]).then(kkRender); kkRender(); kkRenderList();
+  toast('새로 만들기 — 저장하면 새 항목으로 들어가요');
 });
 
 document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
@@ -1488,6 +1597,7 @@ document.getElementById('logoutLink').addEventListener('click', async e => { e.p
     document.getElementById('kakaoView').style.display = '';
     ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
     kkInit();
+    kkLoadList();
     return;
   }
   if(v === 'contacts'){
