@@ -802,6 +802,7 @@ function openRowMenu(anchor, id){
 const BUCKET = 'team-files';
 function FILES(){
   const m = META();
+  if(Array.isArray(m.files)) m.files.forEach(f => { if('save' in f) delete f.save; }); // 예전 공통 저장명은 정리
   if(!Array.isArray(m.files)) m.files = [
     { key: 'f_black', label: '프로필사진 흑' },
     { key: 'f_white', label: '프로필사진 백' },
@@ -818,8 +819,10 @@ function extOf(f){
   return t ? '.' + t.replace('jpeg', 'jpg') : '';
 }
 function cleanName(s){ return String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-function saveNameOf(field){ return (field.save || '').trim() || field.label; }
-function downloadName(m, field, f){ return cleanName(personName(m) + ' ' + saveNameOf(field)) + extOf(f); }
+// 저장명은 사람마다 따로: SHEET.cells[uid].__save[항목] — 비워두면 항목 이름(예: 여권사진)이 기본
+function ownSave(uid, key){ const c = SHEET.cells[uid]; return (c && c.__save && c.__save[key]) || ''; }
+function saveNameOf(field, uid){ return ownSave(uid, field.key).trim() || field.label; }
+function downloadName(m, field, f){ return cleanName(personName(m) + ' ' + saveNameOf(field, m.uid)) + extOf(f); }
 
 function togglePick(id){
   if(PICKED.has(id)) PICKED.delete(id); else PICKED.add(id);
@@ -910,12 +913,12 @@ function renderPerson(){
   const sub = [cellValue(m, { key: 'grade' }), cellValue(m, { key: 'emp_no' })].filter(Boolean).join(' · ');
   let h = '<div class="pp-hd"><div><div class="pp-nm">' + esc(personName(m)) + '</div><div class="pp-sub">' + esc(sub || (m.manual ? '직접 추가한 사람' : '')) +
           (isB(m) ? ' · B코드' : '') + '</div></div><button class="pp-x" id="ppX" title="닫기">×</button></div><div class="pp-body">';
-  h += '<div class="pp-sec">첨부 파일<small>항목은 모든 팀원에게 똑같이 보여요 · 받을 때 이름은 「이름 저장명」</small></div>';
+  h += '<div class="pp-sec">첨부 파일<small>항목은 모든 팀원에게 똑같이 보여요 · 저장명은 이 사람만 따로 바뀌어요</small></div>';
   FILES().forEach(f => {
     const fi = fileOf(m.uid, f.key);
     h += '<div class="fs" data-f="' + esc(f.key) + '"><div class="fs-top">' + esc(f.label) + '<button class="fs-m" data-fm="' + esc(f.key) + '" title="항목 이름 바꾸기·삭제">⋯</button></div>' +
-         '<div class="fs-save">저장명 <input data-save="' + esc(f.key) + '" maxlength="30" value="' + esc(f.save || '') + '" placeholder="' + esc(f.label) + '"> → <span class="fn" data-fn="' + esc(f.key) + '">' +
-         esc(cleanName(personName(m) + ' ' + saveNameOf(f)) + (fi ? extOf(fi) : '')) + '</span></div>' +
+         '<div class="fs-save">저장명 <input data-save="' + esc(f.key) + '" maxlength="30" value="' + esc(ownSave(m.uid, f.key)) + '" placeholder="' + esc(f.label) + '"> → <span class="fn" data-fn="' + esc(f.key) + '">' +
+         esc(cleanName(personName(m) + ' ' + saveNameOf(f, m.uid)) + (fi ? extOf(fi) : '')) + '</span></div>' +
          '<div class="fs-box" data-up="' + esc(f.key) + '">' +
          (fi ? (/^image\//.test(fi.type || '') ? '<img data-th="' + esc(fi.path) + '" alt="">' : '<div class="ph">' + esc((extOf(fi) || 'FILE').replace('.', '').toUpperCase()) + '</div>') +
                '<div class="meta"><b>' + esc(fi.name || '') + '</b>' + fmtSize(fi.size || 0) + ' · ' + esc(String(fi.at || '').slice(0, 10)) + '<br>눌러서 바꾸기 · 파일을 끌어다 놓아도 돼요</div>'
@@ -1003,10 +1006,13 @@ document.addEventListener('input', e => {
   const sv = e.target.closest && e.target.closest('#pp input[data-save]');
   if(sv){
     const f = FILES().find(x => x.key === sv.dataset.save); if(!f) return;
-    const v = sv.value.trim(); if(v) f.save = v; else delete f.save;
+    const v = sv.value.trim();
+    SHEET.cells[ppId] = SHEET.cells[ppId] || {};
+    const own = SHEET.cells[ppId].__save = SHEET.cells[ppId].__save || {};
+    if(v) own[f.key] = v; else delete own[f.key];
     const m = ROWS.find(r => r.uid === ppId), fi = fileOf(ppId, f.key);
     const fn = document.querySelector('#pp [data-fn="' + CSS.escape(f.key) + '"]');
-    if(fn && m) fn.textContent = cleanName(personName(m) + ' ' + saveNameOf(f)) + (fi ? extOf(fi) : '');
+    if(fn && m) fn.textContent = cleanName(personName(m) + ' ' + saveNameOf(f, m.uid)) + (fi ? extOf(fi) : '');
     saveSheet();
     return;
   }
