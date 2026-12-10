@@ -18,8 +18,9 @@
   @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
   @media (max-width:640px){.card-grid{gap:10px;}.feature-card{padding:16px 14px;}.feature-card h3{font-size:15px;}
     .navbar{padding:14px 16px;}.navbar nav a{margin-left:14px;}.dash-wrap{padding:32px 16px;}}
-  .back{display:inline-block;font-size:13px;color:var(--muted);margin-bottom:10px;}
-  .back:hover{color:var(--navy-900);}
+  .back{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--navy-900);background:#fff;border:1px solid var(--line);
+      border-radius:10px;padding:9px 16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(10,26,48,.06);}
+  .back:hover{background:var(--navy-100);border-color:var(--navy-600);}
   .bc-wide{max-width:1080px;}
   .bc-hint{font-size:12.5px;color:var(--muted);margin:0 0 18px;}
   .bc-sec{margin-bottom:44px;}
@@ -173,7 +174,7 @@
 
 <!-- 명함 -->
 <div class="dash-wrap bc-wide" id="cardView" style="display:none">
-  <a class="back" href="convenience.html">← 편의</a>
+  <a class="back" href="convenience.html">← 뒤로가기</a>
   <h1>명함</h1>
   <p class="bc-hint">이름·직급·핸드폰·팩스·이메일은 내 프로필에서 가져와요. 명함 위 글씨를 눌러서 바로 고칠 수 있어요(고친 내용은 이 기기에 기억돼요).</p>
 
@@ -260,7 +261,7 @@
 
 <!-- 연락처저장 -->
 <div class="dash-wrap bc-wide" id="contactView" style="display:none">
-  <a class="back" href="convenience.html">← 편의</a>
+  <a class="back" href="convenience.html">← 뒤로가기</a>
   <h1>연락처저장</h1>
   <p class="bc-hint">체크한 번호를 VCF 파일 하나로 받아요. 휴대폰에서 받은 파일을 열면 한 번에 연락처에 저장돼요(아이폰은 「모든 연락처 추가」).</p>
   <div class="ct-bar"><span id="ctSel">선택 0개</span><button class="bc-btn pri" type="button" id="ctDown">연락처 받기 (VCF)</button></div>
@@ -299,7 +300,7 @@
 
 <!-- 카톡방이미지 -->
 <div class="dash-wrap bc-wide" id="kakaoView" style="display:none">
-  <a class="back" href="convenience.html">← 편의</a>
+  <a class="back" href="convenience.html">← 뒤로가기</a>
   <h1>카톡방이미지</h1>
   <p class="bc-hint">배경색과 글씨를 정하고 「이미지 저장」을 누르세요. 글씨·사진은 눌러서 고른 뒤 끌어서 옮기고, 모서리 ■ 로 크기, 위쪽 ● 로 회전해요.</p>
   <div class="kk-main">

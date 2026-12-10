@@ -16,8 +16,9 @@
   @media (max-width:640px){.card-grid{gap:10px;}.feature-card{padding:16px 14px;}.feature-card h3{font-size:15px;}
     .navbar{padding:14px 16px;}.navbar nav a{margin-left:14px;}.dash-wrap{padding:32px 16px;}}
   .team-wide{max-width:1240px;}
-  .back{display:inline-block;font-size:13px;color:var(--muted);margin-bottom:10px;}
-  .back:hover{color:var(--navy-900);}
+  .back{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:var(--navy-900);background:#fff;border:1px solid var(--line);
+      border-radius:10px;padding:9px 16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(10,26,48,.06);}
+  .back:hover{background:var(--navy-100);border-color:var(--navy-600);}
   .gate{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px 22px;color:var(--muted);}
 
   /* ── 노션 스타일 표 ── */
@@ -148,7 +149,7 @@
   .tx-btn:hover{background:var(--paper);}
   .tx-btn.pri{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600;}
   .tx-btn.pri:hover{background:var(--navy-700);}
-  #txArea{width:100%;box-sizing:border-box;min-height:380px;border:1px solid var(--line);border-radius:12px;padding:16px;font:inherit;font-size:15px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);}
+  #txArea{width:100%;box-sizing:border-box;min-height:200px;overflow:hidden;border:1px solid var(--line);border-radius:12px;padding:16px;font:inherit;font-size:15px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);}
   #txArea:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
   .tx-foot{display:flex;justify-content:flex-end;margin-top:10px;}
   #txSaved{color:#1e7e50;margin-left:6px;}
@@ -184,7 +185,7 @@
 
 <!-- 후보자 / 위촉·시험 링크 (항목 박스) -->
 <div class="dash-wrap" id="candView" style="display:none">
-  <a class="back" href="team.html">← 팀원관리</a>
+  <a class="back" href="team.html">← 뒤로가기</a>
   <h1>후보자</h1>
   <p class="sub">항목을 선택해주세요</p>
   <div class="card-grid">
@@ -194,7 +195,7 @@
   </div>
 </div>
 <div class="dash-wrap" id="linksView" style="display:none">
-  <a class="back" href="team.html?v=cand">← 후보자</a>
+  <a class="back" href="team.html?v=cand">← 뒤로가기</a>
   <h1>위촉/시험 링크</h1>
   <p class="sub">항목을 선택해주세요</p>
   <div class="card-grid">
@@ -204,7 +205,7 @@
 </div>
 <!-- 복사용 글 (후보자 양식 / 시험 링크 / 위촉 링크) -->
 <div class="dash-wrap" id="textView" style="display:none;max-width:760px">
-  <a class="back" id="txBack" href="team.html?v=cand">← 후보자</a>
+  <a class="back" id="txBack" href="team.html?v=cand">← 뒤로가기</a>
   <div class="tx-head"><h1 id="txTitle"></h1><button class="tx-btn pri" type="button" id="txCopy">📋 복사하기</button></div>
   <p class="sub" style="margin-bottom:12px">글을 직접 고치면 자동으로 저장돼서 다음에도 그대로 나와요.<span id="txSaved"></span></p>
   <textarea id="txArea" spellcheck="false"></textarea>
@@ -213,7 +214,7 @@
 
 <!-- 팀원정보 -->
 <div class="dash-wrap team-wide" id="infoView" style="display:none">
-  <a class="back" href="team.html">← 팀원관리</a>
+  <a class="back" href="team.html">← 뒤로가기</a>
   <div class="nt" id="nt">
     <div class="nt-bar">
       <div class="ttl">팀원정보<small id="ntCount"></small></div>
@@ -1218,7 +1219,7 @@ async function openTextView(k){
   document.getElementById('textView').style.display = '';
   document.getElementById('txTitle').textContent = d.title;
   document.title = d.title + ' | With Partners';
-  const back = document.getElementById('txBack'); back.href = d.back[0]; back.textContent = d.back[1];
+  const back = document.getElementById('txBack'); back.href = d.back[0];
   const ta = document.getElementById('txArea');
   ta.value = d.text; ta.disabled = true;
   try{
@@ -1226,8 +1227,13 @@ async function openTextView(k){
     if(!error && data) ta.value = await data.text();
   }catch(_){}
   ta.disabled = false;
+  txFit();
 }
+// 글 길이만큼 칸이 늘어나게(안쪽 스크롤 없이 전부 보이게)
+function txFit(){ const ta = document.getElementById('txArea'); ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }
+window.addEventListener('resize', () => { if(TX_KEY) txFit(); });
 document.getElementById('txArea').addEventListener('input', () => {
+  txFit();
   clearTimeout(txTimer);
   document.getElementById('txSaved').textContent = '';
   txTimer = setTimeout(async () => {
@@ -1243,7 +1249,7 @@ document.getElementById('txCopy').addEventListener('click', async () => {
 });
 document.getElementById('txReset').addEventListener('click', async () => {
   if(!confirm('고친 글을 지우고 기본 양식으로 되돌릴까요?')) return;
-  document.getElementById('txArea').value = TX_DEF[TX_KEY].text;
+  document.getElementById('txArea').value = TX_DEF[TX_KEY].text; txFit();
   await supabaseClient.storage.from(BUCKET).remove([txPath(TX_KEY)]);
   document.getElementById('txSaved').textContent = '✓ 기본 양식';
 });
