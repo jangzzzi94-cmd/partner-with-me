@@ -70,7 +70,7 @@
   .ct-tbl input:disabled{background:var(--paper);color:var(--muted);}
   .ct-tbl .del{border:0;background:none;color:#c0392b;cursor:pointer;font-size:16px;}
   .ct-empty{text-align:center;color:var(--muted);padding:18px !important;}
-  .ct-bar{position:sticky;bottom:12px;display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 6px 20px rgba(10,26,48,.12);font-size:13.5px;}
+  .ct-bar{position:sticky;top:12px;z-index:5;margin-bottom:18px;display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 6px 20px rgba(10,26,48,.12);font-size:13.5px;}
   /* 누끼 다듬기 창 */
   .me-ov{position:fixed;inset:0;z-index:50;background:rgba(10,26,48,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
   .me-ov.on{display:flex;}
@@ -220,6 +220,7 @@
   <a class="back" href="convenience.html">← 편의</a>
   <h1>연락처저장</h1>
   <p class="bc-hint">체크한 번호를 VCF 파일 하나로 받아요. 휴대폰에서 받은 파일을 열면 한 번에 연락처에 저장돼요(아이폰은 「모든 연락처 추가」).</p>
+  <div class="ct-bar"><span id="ctSel">선택 0개</span><button class="bc-btn pri" type="button" id="ctDown">연락처 받기 (VCF)</button></div>
 
   <div class="ct-sec">
     <div class="ct-head"><h2>팀원 번호</h2><span class="ct-cnt" id="tmCnt"></span>
@@ -251,7 +252,6 @@
     <p class="bc-hint" style="margin-top:8px">매니저 번호는 팀 전체가 같이 써요. 고치기·지우기는 올린 사람과 관리자만 할 수 있어요.</p>
   </div>
 
-  <div class="ct-bar"><span id="ctSel">선택 0개</span><button class="bc-btn pri" type="button" id="ctDown">연락처 받기 (VCF)</button></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1122,7 +1122,7 @@ async function loadContacts(){
   ['tmPre', 'tmSuf', 'mgSuf'].forEach(k => document.getElementById(k).value = CT.fmt[k]);
   ['tmName', 'tmGrade', 'mgCo', 'mgName', 'mgTitle'].forEach(k => document.getElementById(k).checked = !!CT.fmt[k]);
   ctUpdateEx();
-  const [t, m] = await Promise.all([supabaseClient.rpc('team_contacts'), supabaseClient.from('contact_managers').select('*').order('company').order('name')]);
+  const [t, m] = await Promise.all([supabaseClient.rpc('team_contacts'), supabaseClient.from('contact_managers').select('*').order('sort').order('created_at')]);
   if(t.error){ console.error(t.error); document.getElementById('tmBody').innerHTML = '<tr><td colspan="5" class="ct-empty">불러오지 못했어요: ' + esc(t.error.message) + '</td></tr>'; }
   else {
     CT.tm = (t.data || []).slice().sort((a, b) => {
@@ -1156,7 +1156,8 @@ document.addEventListener('click', e => {
 });
 // 매니저 추가/수정/삭제
 document.getElementById('mgAdd').addEventListener('click', async () => {
-  const { data, error } = await supabaseClient.from('contact_managers').insert({ company: '', name: '', title: '', phone: '' }).select('*').single();
+  const sort = CT.mg.reduce((m, x) => Math.max(m, x.sort || 0), 0) + 10;
+  const { data, error } = await supabaseClient.from('contact_managers').insert({ company: '', name: '', title: '', phone: '', sort }).select('*').single();
   if(error){ toast('추가 실패: ' + error.message); return; }
   CT.mg.push(data); CT.mgSel.add(data.id); renderMg();
   const tr = document.querySelector('#mgBody tr[data-mg="' + data.id + '"] input[data-f="company"]'); if(tr) tr.focus();
