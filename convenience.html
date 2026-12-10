@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>편의 | With Partners</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .card-grid{grid-template-columns:1fr 1fr 1fr;gap:14px;}
+  .feature-card{padding:20px 20px;cursor:pointer;}
+  .feature-card .icon{margin-bottom:8px;font-size:26px;}
+  .feature-card h3{margin:0;}
+  .feature-card p{margin-top:4px;font-size:12.5px;}
+  @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
+  @media (max-width:640px){.card-grid{gap:10px;}.feature-card{padding:16px 14px;}.feature-card h3{font-size:15px;}
+    .navbar{padding:14px 16px;}.navbar nav a{margin-left:14px;}.dash-wrap{padding:32px 16px;}}
+  .back{display:inline-block;font-size:13px;color:var(--muted);margin-bottom:10px;}
+  .back:hover{color:var(--navy-900);}
+  .bc-wide{max-width:1080px;}
+  .bc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
+  .bc-head h1{margin:0 auto 0 0;}
+  .bc-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink);}
+  .bc-btn:hover{background:var(--paper);}
+  .bc-btn.pri{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600;}
+  .bc-btn.pri:hover{background:var(--navy-700);}
+  .bc-hint{font-size:12.5px;color:var(--muted);margin:0 0 12px;}
+
+  /* 명함 미리보기: PPT 슬라이드(960×540pt)를 그대로 옮긴 좌표, 화면 폭에 맞춰 축소 */
+  .bc-stage{width:100%;background:#e9edf3;border-radius:14px;padding:18px;box-sizing:border-box;}
+  .bc-fit{position:relative;width:100%;overflow:hidden;box-shadow:0 8px 28px rgba(10,26,48,.16);border-radius:4px;background:#fff;}
+  .bc{position:absolute;left:0;top:0;width:960px;height:540px;background:#fff;transform-origin:0 0;color:#000;
+      font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:0;}
+  .bc .t{position:absolute;display:flex;align-items:center;white-space:pre;outline:none;border-radius:2px;line-height:1.2;}
+  .bc .t.wrap{display:block;white-space:pre-wrap;word-break:keep-all;}
+  .bc .t:hover{box-shadow:0 0 0 1px rgba(35,131,226,.45);}
+  .bc .t:focus{box-shadow:0 0 0 2px #2383e2;background:rgba(35,131,226,.05);}
+  .bc img{position:absolute;pointer-events:none;}
+
+  .bc-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;}
+  .bc-form h3{grid-column:1/-1;margin:0 0 2px;font-size:15px;color:var(--navy-950);display:flex;align-items:center;gap:8px;}
+  .bc-form h3 small{font-weight:400;color:var(--muted);font-size:12px;}
+  .bc-form label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+  .bc-form input,.bc-form textarea,.bc-form select{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:#fff;color:var(--ink);}
+  .bc-form textarea{resize:vertical;min-height:62px;}
+  .bc-form input:focus,.bc-form textarea:focus,.bc-form select:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
+  .bc-form .full{grid-column:1/-1;}
+  .bc-form .changed input,.bc-form .changed textarea{border-color:#e0a100;background:#fffaf0;}
+  @media (max-width:640px){.bc-form{grid-template-columns:1fr;}.bc-stage{padding:10px;}}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
+      z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
+  .toast.on{opacity:1;}
+</style>
+</head>
+<body>
+<div class="navbar">
+<a href="dashboard.html" class="brand">With <span>Partners</span></a>
+<nav><a href="dashboard.html">대시보드</a><a href="profile.html">프로필</a><a href="#" id="logoutLink">로그아웃</a></nav>
+</div>
+
+<!-- 첫 화면: 대시보드처럼 항목 박스 -->
+<div class="dash-wrap" id="homeView" style="display:none">
+  <h1>편의</h1>
+  <p class="sub">필요한 기능을 선택해주세요</p>
+  <div class="card-grid">
+    <a href="convenience.html?v=card" class="feature-card">
+      <div class="icon">🪪</div>
+      <h3>명함</h3>
+      <p>내 정보로 명함 이미지 만들기</p>
+    </a>
+    <!-- 새 항목은 여기에 같은 모양의 <a class="feature-card"> 를 추가하면 됩니다 -->
+  </div>
+</div>
+
+<!-- 명함 -->
+<div class="dash-wrap bc-wide" id="cardView" style="display:none">
+  <a class="back" href="convenience.html">← 편의</a>
+  <div class="bc-head">
+    <h1>명함</h1>
+    <button class="bc-btn" id="resetBtn" type="button">프로필 값으로 되돌리기</button>
+    <button class="bc-btn pri" id="saveImgBtn" type="button">이미지 저장</button>
+  </div>
+  <p class="bc-hint">이름·직급·핸드폰·팩스·이메일은 내 프로필에서 가져와요. 명함 위 글씨를 직접 눌러 고치거나 아래 칸에서 고칠 수 있어요(고친 내용은 이 기기에 기억돼요).</p>
+  <div class="bc-stage"><div class="bc-fit" id="bcFit"><div class="bc" id="bc"></div></div></div>
+  <div class="bc-form" id="bcForm"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/supabase-client.js"></script>
+<script>
+/* ============================================================================
+   편의 > 명함 — 「진수팀 일반 명함 양식.pptx」(960×540pt)의 위치·크기를 그대로 옮겼다.
+   이름/직급/핸드폰/팩스/이메일 = 프로필(직급은 팀벌금 직급, 후보자는 AP)
+   나머지는 고정값. 모든 글씨는 고칠 수 있고, 고친 값은 이 기기(localStorage)에 기억한다.
+   이미지 저장은 같은 좌표로 canvas 에 다시 그려 PNG(2880×1620)로 만든다.
+   ============================================================================ */
+const GRADE_TITLE = {
+  SM: 'Sales Manager ㅣ SM',
+  TL: 'TeamLeader ㅣ TL',
+  AP: 'Authentic Planner ㅣ AP',
+};
+// x, y, w, h: pt(=화면 px) / s: 글자 크기 / b: 굵게 / wrap: 줄바꿈 허용
+const FIELDS = [
+  { k: 'name',    label: '이름',       x: 80.7,  y: 65.2,  w: 420, h: 48.5, s: 40, b: 1 },
+  { k: 'title',   label: '직급',       x: 82.5,  y: 119.6, w: 500, h: 30.3, s: 25 },
+  { k: 'cert',    label: '자격',       x: 82.5,  y: 161.0, w: 420, h: 24.2, s: 20, b: 1 },
+  { k: 'lMobile', label: 'Mobile 글자', x: 80.7, y: 292.4, w: 160, h: 30.3, s: 25, lab: 1 },
+  { k: 'lTel',    label: 'Tel 글자',   x: 80.7,  y: 330.7, w: 160, h: 30.3, s: 25, lab: 1 },
+  { k: 'lFax',    label: 'Fax 글자',   x: 80.7,  y: 369.0, w: 160, h: 30.3, s: 25, lab: 1 },
+  { k: 'lEmail',  label: 'E-mail 글자', x: 80.7, y: 407.1, w: 160, h: 30.3, s: 25, lab: 1 },
+  { k: 'lWeb',    label: 'Web 글자',   x: 80.7,  y: 445.4, w: 160, h: 30.3, s: 25, lab: 1 },
+  { k: 'mobile',  label: '핸드폰',     x: 246.3, y: 292.4, w: 340, h: 30.3, s: 25 },
+  { k: 'tel',     label: 'Tel',        x: 246.3, y: 330.7, w: 340, h: 30.3, s: 25 },
+  { k: 'fax',     label: '팩스',       x: 246.3, y: 369.0, w: 340, h: 30.3, s: 25 },
+  { k: 'email',   label: '이메일',     x: 246.3, y: 407.1, w: 345, h: 30.3, s: 25 },
+  { k: 'web',     label: 'Web',        x: 246.3, y: 445.4, w: 340, h: 30.3, s: 25 },
+  { k: 'branch',  label: '지점',       x: 601.7, y: 333.8, w: 340, h: 33.9, s: 28, b: 1 },
+  { k: 'company', label: '회사',       x: 601.7, y: 381.3, w: 340, h: 30.3, s: 25 },
+  { k: 'addr',    label: '주소',       x: 601.7, y: 428.1, w: 301, h: 24.2, s: 20, wrap: 1 },
+];
+const LOGO = { src: 'assets/afg-logo.png', x: 636.9, y: 22.4, w: 265.9, h: 94.7 };
+const FIXED = {
+  cert: '보험심사평가사 1급',
+  lMobile: 'Mobile', lTel: 'Tel', lFax: 'Fax', lEmail: 'E-mail', lWeb: 'Web',
+  tel: '032 . 217 . 9113',
+  web: 'www.afg.kr',
+  branch: 'WITH Branch',
+  company: '(주)어센틱금융그룹',
+  addr: '경기도 수원시 권광로 271,4층 AFG',
+};
+const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+
+let ME = null, BASE = {}, VAL = {}, LS_KEY = '';
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+let toastTimer = null;
+function toast(t){
+  const el = document.getElementById('toast');
+  el.textContent = t; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1600);
+}
+
+/* 프로필 → 명함 기본값 */
+function spacedName(n){
+  n = String(n || '').trim();
+  return /^[가-힣]{2,4}$/.test(n) ? n.split('').join('    ') : n;
+}
+function dotted(p){
+  const raw = String(p || '').trim(); if(!raw) return '';
+  const d = raw.replace(/[^0-9]/g, '');
+  let parts;
+  if(/[-.\s]/.test(raw.replace(/^\s+|\s+$/g, ''))) parts = raw.split(/[^0-9]+/).filter(Boolean);
+  else if(d.length === 11) parts = [d.slice(0,3), d.slice(3,7), d.slice(7)];
+  else if(d.length === 12) parts = [d.slice(0,4), d.slice(4,8), d.slice(8)];
+  else if(d.length === 10) parts = /^02/.test(d) ? [d.slice(0,2), d.slice(2,6), d.slice(6)] : [d.slice(0,3), d.slice(3,6), d.slice(6)];
+  else return raw;
+  return parts.join(' . ');
+}
+function buildBase(profile, grade){
+  const g = grade === 'SM' || grade === 'TL' ? grade : 'AP'; // 후보자·미설정은 AP
+  return Object.assign({}, FIXED, {
+    name: spacedName(profile.name || profile.nickname || ''),
+    title: GRADE_TITLE[g],
+    mobile: dotted(profile.phone),
+    fax: dotted(profile.fax),
+    email: profile.email || '',
+  });
+}
+function loadOverrides(){ try{ return JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; }catch(_){ return {}; } }
+function saveOverrides(){
+  const o = {};
+  FIELDS.forEach(f => { if(VAL[f.k] !== BASE[f.k]) o[f.k] = VAL[f.k]; });
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(o)); }catch(_){}
+}
+
+/* 미리보기 그리기 */
+function renderCard(){
+  const bc = document.getElementById('bc');
+  let h = '<img src="' + LOGO.src + '" style="left:' + LOGO.x + 'px;top:' + LOGO.y + 'px;width:' + LOGO.w + 'px;height:' + LOGO.h + 'px" alt="">';
+  FIELDS.forEach(f => {
+    const st = 'left:' + f.x + 'px;top:' + f.y + 'px;' + (f.wrap ? 'width:' + f.w + 'px;min-height:' : 'height:') + f.h + 'px;font-size:' + f.s + 'px;font-weight:' + (f.b ? 700 : f.lab ? 500 : 400) + ';';
+    h += '<div class="t' + (f.wrap ? ' wrap' : '') + '" data-k="' + f.k + '" contenteditable="plaintext-only" spellcheck="false" title="' + esc(f.label) + ' — 눌러서 고치기" style="' + st + '">' + esc(VAL[f.k]) + '</div>';
+  });
+  bc.innerHTML = h;
+  fitCard();
+}
+function fitCard(){
+  const fit = document.getElementById('bcFit'), bc = document.getElementById('bc');
+  const k = fit.clientWidth / 960;
+  bc.style.transform = 'scale(' + k + ')';
+  fit.style.height = (540 * k) + 'px';
+}
+window.addEventListener('resize', fitCard);
+
+function renderForm(){
+  const form = document.getElementById('bcForm');
+  let h = '<h3>명함 내용<small>노란 칸 = 프로필/기본값에서 고친 칸</small></h3>';
+  FIELDS.forEach(f => {
+    const ch = VAL[f.k] !== BASE[f.k];
+    h += '<div class="' + (f.wrap ? 'full ' : '') + (ch ? 'changed' : '') + '" data-row="' + f.k + '"><label>' + esc(f.label) + '</label>' +
+      (f.wrap ? '<textarea data-in="' + f.k + '">' + esc(VAL[f.k]) + '</textarea>' : '<input data-in="' + f.k + '" value="' + esc(VAL[f.k]) + '">') + '</div>';
+  });
+  form.innerHTML = h;
+}
+function markChanged(k){
+  const row = document.querySelector('[data-row="' + k + '"]');
+  if(row) row.classList.toggle('changed', VAL[k] !== BASE[k]);
+}
+
+// 아래 칸에서 고치기 → 명함에 바로 반영
+document.addEventListener('input', e => {
+  const inp = e.target.closest && e.target.closest('[data-in]');
+  if(inp){
+    const k = inp.dataset.in; VAL[k] = inp.value;
+    const t = document.querySelector('#bc .t[data-k="' + k + '"]'); if(t) t.textContent = inp.value;
+    markChanged(k); saveOverrides();
+    return;
+  }
+  // 명함 위 글씨를 직접 고치기 → 아래 칸에도 반영
+  const t = e.target.closest && e.target.closest('#bc .t[data-k]');
+  if(t){
+    const k = t.dataset.k; VAL[k] = t.innerText.replace(/\n$/, '');
+    const f = FIELDS.find(x => x.k === k);
+    if(f && !f.wrap) VAL[k] = VAL[k].replace(/\n/g, ' ');
+    const i = document.querySelector('[data-in="' + k + '"]'); if(i) i.value = VAL[k];
+    markChanged(k); saveOverrides();
+  }
+});
+// 한 줄 칸에서 Enter 는 줄바꿈 대신 편집 끝내기
+document.addEventListener('keydown', e => {
+  const t = e.target.closest && e.target.closest('#bc .t[data-k]');
+  if(t && e.key === 'Enter' && !t.classList.contains('wrap')){ e.preventDefault(); t.blur(); }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if(!confirm('고친 내용을 지우고 프로필/기본값으로 되돌릴까요?')) return;
+  VAL = Object.assign({}, BASE);
+  try{ localStorage.removeItem(LS_KEY); }catch(_){}
+  renderCard(); renderForm();
+  toast('프로필 값으로 되돌렸어요');
+});
+
+/* 이미지 저장: 같은 좌표로 canvas 에 다시 그린다 */
+function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function wrapLines(ctx, text, maxW){
+  const out = [];
+  String(text).split('\n').forEach(par => {
+    const words = par.split(/(\s+)/);
+    let line = '';
+    words.forEach(w => {
+      const test = line + w;
+      if(line && ctx.measureText(test.trimEnd()).width > maxW && w.trim()){ out.push(line.trimEnd()); line = w.trimStart(); }
+      else line = test;
+    });
+    out.push(line.trimEnd());
+  });
+  return out;
+}
+document.getElementById('saveImgBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('saveImgBtn');
+  btn.disabled = true; btn.textContent = '만드는 중...';
+  try{
+    const S = 3;
+    const cv = document.createElement('canvas'); cv.width = 960 * S; cv.height = 540 * S;
+    const ctx = cv.getContext('2d');
+    ctx.scale(S, S);
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 960, 540);
+    // 쓰는 글자의 글꼴 조각을 먼저 받아 둔다(안 그러면 기본 글꼴로 그려질 수 있음)
+    await Promise.all(FIELDS.map(f => document.fonts.load((f.b ? 700 : f.lab ? 500 : 400) + ' ' + f.s + 'px ' + FONT, VAL[f.k] || 'A').catch(() => {})));
+    const logo = await loadImg(LOGO.src);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(logo, LOGO.x, LOGO.y, LOGO.w, LOGO.h);
+    ctx.fillStyle = '#000';
+    FIELDS.forEach(f => {
+      const v = VAL[f.k] || ''; if(!v) return;
+      ctx.font = (f.b ? 700 : f.lab ? 500 : 400) + ' ' + f.s + 'px ' + FONT;
+      if(f.wrap){
+        ctx.textBaseline = 'middle';
+        wrapLines(ctx, v, f.w).forEach((ln, i) => ctx.fillText(ln, f.x, f.y + f.s * 0.6 + i * f.s * 1.2));
+      } else {
+        ctx.textBaseline = 'middle';
+        ctx.fillText(v, f.x, f.y + f.h / 2);
+      }
+    });
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const nm = (VAL.name || '').replace(/\s+/g, '') || '명함';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nm + ' 명함.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('이미지로 저장했어요');
+  }catch(err){
+    console.error(err); toast('저장 실패: ' + (err.message || err));
+  }
+  btn.disabled = false; btn.textContent = '이미지 저장';
+});
+
+document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
+
+(async () => {
+  const session = await requireLogin();
+  if(!session) return;
+  const v = new URLSearchParams(location.search).get('v');
+  if(v !== 'card'){ document.getElementById('homeView').style.display = ''; return; }
+  document.getElementById('cardView').style.display = '';
+  ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
+  const grade = await getMyTeamGrade(ME).catch(() => null);
+  LS_KEY = 'wp_bizcard_' + ME.id;
+  BASE = buildBase(ME, grade);
+  VAL = Object.assign({}, BASE, loadOverrides());
+  renderCard(); renderForm();
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitCard);
+})();
+</script>
+</body>
+</html>
