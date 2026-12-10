@@ -19,35 +19,34 @@
   .back{display:inline-block;font-size:13px;color:var(--muted);margin-bottom:10px;}
   .back:hover{color:var(--navy-900);}
   .bc-wide{max-width:1080px;}
-  .bc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;}
-  .bc-head h1{margin:0 auto 0 0;}
-  .bc-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink);}
+  .bc-hint{font-size:12.5px;color:var(--muted);margin:0 0 18px;}
+  .bc-sec{margin-bottom:44px;}
+  .bc-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .bc-head h2{margin:0 auto 0 0;font-size:19px;color:var(--navy-950);}
+  .bc-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 13px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink);}
   .bc-btn:hover{background:var(--paper);}
+  .bc-btn:disabled{opacity:.55;cursor:default;}
   .bc-btn.pri{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600;}
   .bc-btn.pri:hover{background:var(--navy-700);}
-  .bc-hint{font-size:12.5px;color:var(--muted);margin:0 0 12px;}
+  .bc-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:13px;color:var(--muted);}
+  .bc-tools input[type=range]{width:150px;accent-color:var(--navy-900);}
+  .bc-status{font-size:13px;color:#1b6ac0;margin:0 0 10px;min-height:18px;}
+  .bc-status.err{color:#c0392b;}
 
-  /* 명함 미리보기: PPT 슬라이드(960×540pt)를 그대로 옮긴 좌표, 화면 폭에 맞춰 축소 */
+  /* 명함 미리보기: PPT 좌표 그대로(일반 960×540, 흑색 1024×768), 화면 폭에 맞춰 축소 */
   .bc-stage{width:100%;background:#e9edf3;border-radius:14px;padding:18px;box-sizing:border-box;}
   .bc-fit{position:relative;width:100%;overflow:hidden;box-shadow:0 8px 28px rgba(10,26,48,.16);border-radius:4px;background:#fff;}
-  .bc{position:absolute;left:0;top:0;width:960px;height:540px;background:#fff;transform-origin:0 0;color:#000;
+  .bc{position:absolute;left:0;top:0;background:#fff;transform-origin:0 0;color:#000;overflow:hidden;
       font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:0;}
-  .bc .t{position:absolute;display:flex;align-items:center;white-space:pre;outline:none;border-radius:2px;line-height:1.2;}
-  .bc .t.wrap{display:block;white-space:pre-wrap;word-break:keep-all;}
-  .bc .t:hover{box-shadow:0 0 0 1px rgba(35,131,226,.45);}
-  .bc .t:focus{box-shadow:0 0 0 2px #2383e2;background:rgba(35,131,226,.05);}
-  .bc img{position:absolute;pointer-events:none;}
-
-  .bc-form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;}
-  .bc-form h3{grid-column:1/-1;margin:0 0 2px;font-size:15px;color:var(--navy-950);display:flex;align-items:center;gap:8px;}
-  .bc-form h3 small{font-weight:400;color:var(--muted);font-size:12px;}
-  .bc-form label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
-  .bc-form input,.bc-form textarea,.bc-form select{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;background:#fff;color:var(--ink);}
-  .bc-form textarea{resize:vertical;min-height:62px;}
-  .bc-form input:focus,.bc-form textarea:focus,.bc-form select:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
-  .bc-form .full{grid-column:1/-1;}
-  .bc-form .changed input,.bc-form .changed textarea{border-color:#e0a100;background:#fffaf0;}
-  @media (max-width:640px){.bc-form{grid-template-columns:1fr;}.bc-stage{padding:10px;}}
+  .bc.dark{background:#000;color:#fff;}
+  .bc .t{position:absolute;display:flex;align-items:center;white-space:pre;outline:none;border-radius:2px;line-height:1.2;z-index:3;}
+  .bc .t:hover{box-shadow:0 0 0 1px rgba(35,131,226,.55);}
+  .bc .t:focus{box-shadow:0 0 0 2px #2383e2;background:rgba(35,131,226,.08);}
+  .bc img{position:absolute;pointer-events:none;user-select:none;}
+  .bc img.ph{pointer-events:auto;cursor:grab;z-index:2;touch-action:none;}
+  .bc img.ph.drag{cursor:grabbing;}
+  .bc img.fg{z-index:3;}
+  @media (max-width:640px){.bc-stage{padding:10px;}}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
       z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
   .toast.on{opacity:1;}
@@ -76,70 +75,127 @@
 <!-- 명함 -->
 <div class="dash-wrap bc-wide" id="cardView" style="display:none">
   <a class="back" href="convenience.html">← 편의</a>
-  <div class="bc-head">
-    <h1>명함</h1>
-    <button class="bc-btn" id="resetBtn" type="button">프로필 값으로 되돌리기</button>
-    <button class="bc-btn pri" id="saveImgBtn" type="button">이미지 저장</button>
+  <h1>명함</h1>
+  <p class="bc-hint">이름·직급·핸드폰·팩스·이메일은 내 프로필에서 가져와요. 명함 위 글씨를 눌러서 바로 고칠 수 있어요(고친 내용은 이 기기에 기억돼요).</p>
+
+  <div class="bc-sec">
+    <div class="bc-head">
+      <h2>일반 명함</h2>
+      <button class="bc-btn" type="button" data-reset="white">프로필 값으로 되돌리기</button>
+      <button class="bc-btn pri" type="button" data-save="white">이미지 저장</button>
+    </div>
+    <div class="bc-stage"><div class="bc-fit" data-fit="white"><div class="bc" data-card="white"></div></div></div>
   </div>
-  <p class="bc-hint">이름·직급·핸드폰·팩스·이메일은 내 프로필에서 가져와요. 명함 위 글씨를 직접 눌러 고치거나 아래 칸에서 고칠 수 있어요(고친 내용은 이 기기에 기억돼요).</p>
-  <div class="bc-stage"><div class="bc-fit" id="bcFit"><div class="bc" id="bc"></div></div></div>
-  <div class="bc-form" id="bcForm"></div>
+
+  <div class="bc-sec">
+    <div class="bc-head">
+      <h2>흑색 명함</h2>
+      <button class="bc-btn" type="button" id="photoBtn">프로필사진 넣기</button>
+      <button class="bc-btn" type="button" id="photoDelBtn" style="display:none">내가 넣은 사진 빼기</button>
+      <button class="bc-btn" type="button" data-reset="black">프로필 값으로 되돌리기</button>
+      <button class="bc-btn pri" type="button" data-save="black">이미지 저장</button>
+    </div>
+    <div class="bc-tools" id="photoTools" style="display:none">
+      사진 크기 <input type="range" id="photoSize" min="50" max="180" value="100">
+      <button class="bc-btn" type="button" id="photoResetPos">사진 위치·크기 처음대로</button>
+      <span>· 사진을 끌어서 옮길 수 있어요</span>
+    </div>
+    <div class="bc-status" id="photoStatus"></div>
+    <div class="bc-stage"><div class="bc-fit" data-fit="black"><div class="bc dark" data-card="black"></div></div></div>
+  </div>
 </div>
+<input type="file" id="photoFile" accept="image/*" style="display:none">
 
 <div class="toast" id="toast"></div>
 
 <script src="assets/supabase-client.js"></script>
 <script>
 /* ============================================================================
-   편의 > 명함 — 「진수팀 일반 명함 양식.pptx」(960×540pt)의 위치·크기를 그대로 옮겼다.
-   이름/직급/핸드폰/팩스/이메일 = 프로필(직급은 팀벌금 직급, 후보자는 AP)
-   나머지는 고정값. 모든 글씨는 고칠 수 있고, 고친 값은 이 기기(localStorage)에 기억한다.
-   이미지 저장은 같은 좌표로 canvas 에 다시 그려 PNG(2880×1620)로 만든다.
+   편의 > 명함
+   - 일반 명함: 「진수팀 일반 명함 양식.pptx」(960×540pt) 좌표 그대로
+   - 흑색 명함: 「진수팀 스티커명함양식.pptx」(1024×768pt) 좌표 그대로
+     인물사진 = 내가 넣은 사진(team-files/{내 uid}/self/card-photo) 이 있으면 그것,
+               없으면 팀원관리에서 SM이 올린 「프로필사진 흑」(서버 함수 my_team_photo)
+     배경 지우기(누끼)는 브라우저 안에서 MODNet(Apache-2.0, transformers.js)으로 하고,
+     결과는 team-files/{내 uid}/self/cut-{원본키}.png 로 저장해 두었다가 다시 쓴다.
+   - 이름/직급/핸드폰/팩스/이메일 = 프로필(직급은 팀벌금 직급, 후보자는 AP). 나머지 고정값.
+   - 모든 글씨는 명함 위에서 바로 고칠 수 있고, 고친 값은 이 기기(localStorage)에 기억한다.
+   - 이미지 저장은 같은 좌표로 canvas 에 다시 그려 PNG(3배)로 만든다.
    ============================================================================ */
-const GRADE_TITLE = {
-  SM: 'Sales Manager ㅣ SM',
-  TL: 'TeamLeader ㅣ TL',
-  AP: 'Authentic Planner ㅣ AP',
+const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+const BUCKET = 'team-files';
+const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
+const TF_MODEL = 'Xenova/modnet';
+
+function lab(k, label, x, y){ return { k, label, x, y, w: 160, h: 30.3, s: 25, wt: 500 }; }
+const CARDS = {
+  white: {
+    W: 960, H: 540, color: '#000', bg: '#fff', file: '명함',
+    titles: { SM: 'Sales Manager ㅣ SM', TL: 'TeamLeader ㅣ TL', AP: 'Authentic Planner ㅣ AP' },
+    fields: [
+      { k: 'name',    label: '이름',   x: 80.7,  y: 65.2,  w: 420, h: 48.5, s: 40, wt: 700 },
+      { k: 'title',   label: '직급',   x: 82.5,  y: 119.6, w: 500, h: 30.3, s: 25 },
+      { k: 'cert',    label: '자격',   x: 82.5,  y: 161.0, w: 420, h: 24.2, s: 20, wt: 700 },
+      lab('lMobile', 'Mobile', 80.7, 292.4), lab('lTel', 'Tel', 80.7, 330.7), lab('lFax', 'Fax', 80.7, 369.0),
+      lab('lEmail', 'E-mail', 80.7, 407.1), lab('lWeb', 'Web', 80.7, 445.4),
+      { k: 'mobile',  label: '핸드폰', x: 246.3, y: 292.4, w: 340, h: 30.3, s: 25 },
+      { k: 'tel',     label: 'Tel',    x: 246.3, y: 330.7, w: 340, h: 30.3, s: 25 },
+      { k: 'fax',     label: '팩스',   x: 246.3, y: 369.0, w: 340, h: 30.3, s: 25 },
+      { k: 'email',   label: '이메일', x: 246.3, y: 407.1, w: 345, h: 30.3, s: 25 },
+      { k: 'web',     label: 'Web',    x: 246.3, y: 445.4, w: 340, h: 30.3, s: 25 },
+      { k: 'branch',  label: '지점',   x: 601.7, y: 333.8, w: 340, h: 33.9, s: 28, wt: 700 },
+      { k: 'company', label: '회사',   x: 601.7, y: 381.3, w: 340, h: 30.3, s: 25 },
+      { k: 'addr',    label: '주소',   x: 601.7, y: 428.1, w: 340, h: 24.2, s: 20 },
+    ],
+    fixed: { addr: '경기도 수원시 권광로 271,4층 AFG' },
+    imgs: [{ src: 'assets/afg-logo.png', x: 636.9, y: 22.4, w: 265.9, h: 94.7 }],
+  },
+  black: {
+    W: 1024, H: 768, color: '#fff', bg: '#000', file: '명함(흑)',
+    titles: { SM: 'SALES MANAGER', TL: 'TEAM LEADER', AP: 'Authentic Planner' },
+    fields: [
+      { k: 'branch',  label: '지점',   x: 54.6,  y: 52.0,  w: 420, h: 48.5, s: 40 },
+      { k: 'name',    label: '이름',   x: 89.7,  y: 123.6, w: 420, h: 48.5, s: 40, wt: 500 },
+      { k: 'title',   label: '직급',   x: 95.5,  y: 175.6, w: 420, h: 30.3, s: 25 },
+      { k: 'cert',    label: '자격',   x: 95.5,  y: 232.5, w: 420, h: 24.2, s: 20 },
+      lab('lMobile', 'Mobile', 89.7, 317.7), lab('lTel', 'Tel', 89.7, 356.0), lab('lFax', 'Fax', 89.7, 394.3),
+      lab('lEmail', 'E-mail', 89.7, 432.5), lab('lWeb', 'Web', 89.7, 470.8),
+      { k: 'mobile',  label: '핸드폰', x: 255.3, y: 317.7, w: 340, h: 30.3, s: 25 },
+      { k: 'tel',     label: 'Tel',    x: 255.3, y: 356.0, w: 340, h: 30.3, s: 25 },
+      { k: 'fax',     label: '팩스',   x: 255.3, y: 394.3, w: 340, h: 30.3, s: 25 },
+      { k: 'email',   label: '이메일', x: 255.3, y: 432.5, w: 345, h: 30.3, s: 25 },
+      { k: 'web',     label: 'Web',    x: 255.3, y: 470.8, w: 340, h: 30.3, s: 25 },
+      { k: 'company', label: '회사',   x: 223.8, y: 583.6, w: 400, h: 33.9, s: 28 },
+      { k: 'addr',    label: '주소1',  x: 227.5, y: 640.1, w: 400, h: 24.2, s: 20 },
+      { k: 'addr2',   label: '주소2',  x: 227.5, y: 674.9, w: 400, h: 24.2, s: 20 },
+    ],
+    fixed: { addr: '경기도 수원시 권광로 271', addr2: 'AFG 4층' },
+    bgImgs: [{ src: 'assets/afg-symbol-bg.png', x: 39.2, y: 0, w: 798.4, h: 768 }],
+    imgs: [{ src: 'assets/afg-logo-white.png', x: 73.8, y: 583.6, w: 103.6, h: 120.3 }],
+    // 인물사진 자리(양식 사진 기준): 머리 위 y=81, 아래는 명함 끝, 가운데 x=757, 최대 폭 440
+    photoArea: { top: 81, bottom: 768, cx: 757, maxW: 440 },
+  },
 };
-// x, y, w, h: pt(=화면 px) / s: 글자 크기 / b: 굵게 / wrap: 줄바꿈 허용
-const FIELDS = [
-  { k: 'name',    label: '이름',       x: 80.7,  y: 65.2,  w: 420, h: 48.5, s: 40, b: 1 },
-  { k: 'title',   label: '직급',       x: 82.5,  y: 119.6, w: 500, h: 30.3, s: 25 },
-  { k: 'cert',    label: '자격',       x: 82.5,  y: 161.0, w: 420, h: 24.2, s: 20, b: 1 },
-  { k: 'lMobile', label: 'Mobile 글자', x: 80.7, y: 292.4, w: 160, h: 30.3, s: 25, lab: 1 },
-  { k: 'lTel',    label: 'Tel 글자',   x: 80.7,  y: 330.7, w: 160, h: 30.3, s: 25, lab: 1 },
-  { k: 'lFax',    label: 'Fax 글자',   x: 80.7,  y: 369.0, w: 160, h: 30.3, s: 25, lab: 1 },
-  { k: 'lEmail',  label: 'E-mail 글자', x: 80.7, y: 407.1, w: 160, h: 30.3, s: 25, lab: 1 },
-  { k: 'lWeb',    label: 'Web 글자',   x: 80.7,  y: 445.4, w: 160, h: 30.3, s: 25, lab: 1 },
-  { k: 'mobile',  label: '핸드폰',     x: 246.3, y: 292.4, w: 340, h: 30.3, s: 25 },
-  { k: 'tel',     label: 'Tel',        x: 246.3, y: 330.7, w: 340, h: 30.3, s: 25 },
-  { k: 'fax',     label: '팩스',       x: 246.3, y: 369.0, w: 340, h: 30.3, s: 25 },
-  { k: 'email',   label: '이메일',     x: 246.3, y: 407.1, w: 345, h: 30.3, s: 25 },
-  { k: 'web',     label: 'Web',        x: 246.3, y: 445.4, w: 340, h: 30.3, s: 25 },
-  { k: 'branch',  label: '지점',       x: 601.7, y: 333.8, w: 340, h: 33.9, s: 28, b: 1 },
-  { k: 'company', label: '회사',       x: 601.7, y: 381.3, w: 340, h: 30.3, s: 25 },
-  { k: 'addr',    label: '주소',       x: 601.7, y: 428.1, w: 301, h: 24.2, s: 20, wrap: 1 },
-];
-const LOGO = { src: 'assets/afg-logo.png', x: 636.9, y: 22.4, w: 265.9, h: 94.7 };
-const FIXED = {
+const COMMON = {
   cert: '보험심사평가사 1급',
   lMobile: 'Mobile', lTel: 'Tel', lFax: 'Fax', lEmail: 'E-mail', lWeb: 'Web',
-  tel: '032 . 217 . 9113',
-  web: 'www.afg.kr',
-  branch: 'WITH Branch',
-  company: '(주)어센틱금융그룹',
-  addr: '경기도 수원시 권광로 271,4층 AFG',
+  tel: '032 . 217 . 9113', web: 'www.afg.kr',
+  branch: 'WITH Branch', company: '(주)어센틱금융그룹',
 };
-const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
-let ME = null, BASE = {}, VAL = {}, LS_KEY = '';
+let ME = null, GRADE = 'AP';
+const ST = {}; // 카드별 상태 { BASE, VAL, photo, adj }
+
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
 let toastTimer = null;
 function toast(t){
   const el = document.getElementById('toast');
   el.textContent = t; el.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1600);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1800);
 }
+function lsGet(k, d){ try{ const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; }catch(_){ return d; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(_){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(_){} }
 
 /* 프로필 → 명함 기본값 */
 function spacedName(n){
@@ -150,150 +206,321 @@ function dotted(p){
   const raw = String(p || '').trim(); if(!raw) return '';
   const d = raw.replace(/[^0-9]/g, '');
   let parts;
-  if(/[-.\s]/.test(raw.replace(/^\s+|\s+$/g, ''))) parts = raw.split(/[^0-9]+/).filter(Boolean);
+  if(/[-.\s]/.test(raw)) parts = raw.split(/[^0-9]+/).filter(Boolean);
   else if(d.length === 11) parts = [d.slice(0,3), d.slice(3,7), d.slice(7)];
   else if(d.length === 12) parts = [d.slice(0,4), d.slice(4,8), d.slice(8)];
   else if(d.length === 10) parts = /^02/.test(d) ? [d.slice(0,2), d.slice(2,6), d.slice(6)] : [d.slice(0,3), d.slice(3,6), d.slice(6)];
   else return raw;
   return parts.join(' . ');
 }
-function buildBase(profile, grade){
-  const g = grade === 'SM' || grade === 'TL' ? grade : 'AP'; // 후보자·미설정은 AP
-  return Object.assign({}, FIXED, {
-    name: spacedName(profile.name || profile.nickname || ''),
-    title: GRADE_TITLE[g],
-    mobile: dotted(profile.phone),
-    fax: dotted(profile.fax),
-    email: profile.email || '',
+function buildBase(id){
+  const C = CARDS[id], g = GRADE === 'SM' || GRADE === 'TL' ? GRADE : 'AP'; // 후보자·미설정은 AP
+  return Object.assign({}, COMMON, C.fixed, {
+    name: spacedName(ME.name || ME.nickname || ''),
+    title: C.titles[g],
+    mobile: dotted(ME.phone),
+    fax: dotted(ME.fax),
+    email: ME.email || '',
   });
 }
-function loadOverrides(){ try{ return JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; }catch(_){ return {}; } }
-function saveOverrides(){
-  const o = {};
-  FIELDS.forEach(f => { if(VAL[f.k] !== BASE[f.k]) o[f.k] = VAL[f.k]; });
-  try{ localStorage.setItem(LS_KEY, JSON.stringify(o)); }catch(_){}
+function lsKey(id, what){ return 'wp_bizcard_' + (id === 'white' ? '' : id + '_') + (what ? what + '_' : '') + ME.id; }
+function saveOverrides(id){
+  const s = ST[id], o = {};
+  CARDS[id].fields.forEach(f => { if(s.VAL[f.k] !== s.BASE[f.k]) o[f.k] = s.VAL[f.k]; });
+  lsSet(lsKey(id), o);
 }
 
-/* 미리보기 그리기 */
-function renderCard(){
-  const bc = document.getElementById('bc');
-  let h = '<img src="' + LOGO.src + '" style="left:' + LOGO.x + 'px;top:' + LOGO.y + 'px;width:' + LOGO.w + 'px;height:' + LOGO.h + 'px" alt="">';
-  FIELDS.forEach(f => {
-    const st = 'left:' + f.x + 'px;top:' + f.y + 'px;' + (f.wrap ? 'width:' + f.w + 'px;min-height:' : 'height:') + f.h + 'px;font-size:' + f.s + 'px;font-weight:' + (f.b ? 700 : f.lab ? 500 : 400) + ';';
-    h += '<div class="t' + (f.wrap ? ' wrap' : '') + '" data-k="' + f.k + '" contenteditable="plaintext-only" spellcheck="false" title="' + esc(f.label) + ' — 눌러서 고치기" style="' + st + '">' + esc(VAL[f.k]) + '</div>';
+/* ── 미리보기 ── */
+function photoRect(id){
+  const s = ST[id], p = s.photo, A = CARDS[id].photoArea;
+  if(!p || !A) return null;
+  const bb = p.bbox;
+  const k = Math.min((A.bottom - A.top) / bb.h, A.maxW / bb.w) * s.adj.k;
+  return { x: A.cx - (bb.x + bb.w / 2) * k + s.adj.dx, y: A.top - bb.y * k + s.adj.dy, w: p.w * k, h: p.h * k };
+}
+function imgTag(im, cls){ return '<img class="' + (cls || '') + '" src="' + im.src + '" style="left:' + im.x + 'px;top:' + im.y + 'px;width:' + im.w + 'px;height:' + im.h + 'px" alt="">'; }
+function renderCard(id){
+  const C = CARDS[id], s = ST[id];
+  const bc = document.querySelector('.bc[data-card="' + id + '"]');
+  bc.style.width = C.W + 'px'; bc.style.height = C.H + 'px';
+  let h = '';
+  (C.bgImgs || []).forEach(im => { h += imgTag(im); });
+  const pr = photoRect(id);
+  if(pr) h += imgTag({ src: s.photo.url, x: pr.x, y: pr.y, w: pr.w, h: pr.h }, 'ph');
+  (C.imgs || []).forEach(im => { h += imgTag(im, 'fg'); });
+  C.fields.forEach(f => {
+    const st = 'left:' + f.x + 'px;top:' + f.y + 'px;height:' + f.h + 'px;font-size:' + f.s + 'px;font-weight:' + (f.wt || 400) + ';';
+    h += '<div class="t" data-k="' + f.k + '" contenteditable="plaintext-only" spellcheck="false" title="' + esc(f.label) + ' — 눌러서 고치기" style="' + st + '">' + esc(s.VAL[f.k]) + '</div>';
   });
   bc.innerHTML = h;
-  fitCard();
+  fitCard(id);
 }
-function fitCard(){
-  const fit = document.getElementById('bcFit'), bc = document.getElementById('bc');
-  const k = fit.clientWidth / 960;
+function fitCard(id){
+  const C = CARDS[id];
+  const fit = document.querySelector('[data-fit="' + id + '"]'), bc = document.querySelector('.bc[data-card="' + id + '"]');
+  if(!fit || !bc) return;
+  const k = fit.clientWidth / C.W;
   bc.style.transform = 'scale(' + k + ')';
-  fit.style.height = (540 * k) + 'px';
+  fit.style.height = (C.H * k) + 'px';
+  fit.style.background = C.bg;
 }
-window.addEventListener('resize', fitCard);
+window.addEventListener('resize', () => Object.keys(CARDS).forEach(fitCard));
 
-function renderForm(){
-  const form = document.getElementById('bcForm');
-  let h = '<h3>명함 내용<small>노란 칸 = 프로필/기본값에서 고친 칸</small></h3>';
-  FIELDS.forEach(f => {
-    const ch = VAL[f.k] !== BASE[f.k];
-    h += '<div class="' + (f.wrap ? 'full ' : '') + (ch ? 'changed' : '') + '" data-row="' + f.k + '"><label>' + esc(f.label) + '</label>' +
-      (f.wrap ? '<textarea data-in="' + f.k + '">' + esc(VAL[f.k]) + '</textarea>' : '<input data-in="' + f.k + '" value="' + esc(VAL[f.k]) + '">') + '</div>';
-  });
-  form.innerHTML = h;
-}
-function markChanged(k){
-  const row = document.querySelector('[data-row="' + k + '"]');
-  if(row) row.classList.toggle('changed', VAL[k] !== BASE[k]);
-}
-
-// 아래 칸에서 고치기 → 명함에 바로 반영
+// 명함 위 글씨 고치기
 document.addEventListener('input', e => {
-  const inp = e.target.closest && e.target.closest('[data-in]');
-  if(inp){
-    const k = inp.dataset.in; VAL[k] = inp.value;
-    const t = document.querySelector('#bc .t[data-k="' + k + '"]'); if(t) t.textContent = inp.value;
-    markChanged(k); saveOverrides();
-    return;
-  }
-  // 명함 위 글씨를 직접 고치기 → 아래 칸에도 반영
-  const t = e.target.closest && e.target.closest('#bc .t[data-k]');
-  if(t){
-    const k = t.dataset.k; VAL[k] = t.innerText.replace(/\n$/, '');
-    const f = FIELDS.find(x => x.k === k);
-    if(f && !f.wrap) VAL[k] = VAL[k].replace(/\n/g, ' ');
-    const i = document.querySelector('[data-in="' + k + '"]'); if(i) i.value = VAL[k];
-    markChanged(k); saveOverrides();
-  }
+  const t = e.target.closest && e.target.closest('.bc .t[data-k]');
+  if(!t) return;
+  const id = t.closest('.bc').dataset.card;
+  ST[id].VAL[t.dataset.k] = t.innerText.replace(/\n/g, ' ');
+  saveOverrides(id);
 });
-// 한 줄 칸에서 Enter 는 줄바꿈 대신 편집 끝내기
 document.addEventListener('keydown', e => {
-  const t = e.target.closest && e.target.closest('#bc .t[data-k]');
-  if(t && e.key === 'Enter' && !t.classList.contains('wrap')){ e.preventDefault(); t.blur(); }
+  const t = e.target.closest && e.target.closest('.bc .t[data-k]');
+  if(t && e.key === 'Enter'){ e.preventDefault(); t.blur(); }
 });
-
-document.getElementById('resetBtn').addEventListener('click', () => {
-  if(!confirm('고친 내용을 지우고 프로필/기본값으로 되돌릴까요?')) return;
-  VAL = Object.assign({}, BASE);
-  try{ localStorage.removeItem(LS_KEY); }catch(_){}
-  renderCard(); renderForm();
+document.addEventListener('click', e => {
+  const r = e.target.closest && e.target.closest('[data-reset]');
+  if(!r) return;
+  const id = r.dataset.reset;
+  if(!confirm('이 명함에서 고친 글씨를 지우고 프로필/기본값으로 되돌릴까요?')) return;
+  ST[id].VAL = Object.assign({}, ST[id].BASE);
+  lsDel(lsKey(id));
+  renderCard(id);
   toast('프로필 값으로 되돌렸어요');
 });
 
-/* 이미지 저장: 같은 좌표로 canvas 에 다시 그린다 */
+/* ── 이미지 저장: 같은 좌표로 canvas 에 다시 그린다 ── */
 function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
-function wrapLines(ctx, text, maxW){
-  const out = [];
-  String(text).split('\n').forEach(par => {
-    const words = par.split(/(\s+)/);
-    let line = '';
-    words.forEach(w => {
-      const test = line + w;
-      if(line && ctx.measureText(test.trimEnd()).width > maxW && w.trim()){ out.push(line.trimEnd()); line = w.trimStart(); }
-      else line = test;
-    });
-    out.push(line.trimEnd());
-  });
-  return out;
-}
-document.getElementById('saveImgBtn').addEventListener('click', async () => {
-  const btn = document.getElementById('saveImgBtn');
-  btn.disabled = true; btn.textContent = '만드는 중...';
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-save]');
+  if(!b) return;
+  const id = b.dataset.save, C = CARDS[id], s = ST[id];
+  b.disabled = true; const label = b.textContent; b.textContent = '만드는 중...';
   try{
     const S = 3;
-    const cv = document.createElement('canvas'); cv.width = 960 * S; cv.height = 540 * S;
+    const cv = document.createElement('canvas'); cv.width = C.W * S; cv.height = C.H * S;
     const ctx = cv.getContext('2d');
     ctx.scale(S, S);
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 960, 540);
-    // 쓰는 글자의 글꼴 조각을 먼저 받아 둔다(안 그러면 기본 글꼴로 그려질 수 있음)
-    await Promise.all(FIELDS.map(f => document.fonts.load((f.b ? 700 : f.lab ? 500 : 400) + ' ' + f.s + 'px ' + FONT, VAL[f.k] || 'A').catch(() => {})));
-    const logo = await loadImg(LOGO.src);
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(logo, LOGO.x, LOGO.y, LOGO.w, LOGO.h);
-    ctx.fillStyle = '#000';
-    FIELDS.forEach(f => {
-      const v = VAL[f.k] || ''; if(!v) return;
-      ctx.font = (f.b ? 700 : f.lab ? 500 : 400) + ' ' + f.s + 'px ' + FONT;
-      if(f.wrap){
-        ctx.textBaseline = 'middle';
-        wrapLines(ctx, v, f.w).forEach((ln, i) => ctx.fillText(ln, f.x, f.y + f.s * 0.6 + i * f.s * 1.2));
-      } else {
-        ctx.textBaseline = 'middle';
-        ctx.fillText(v, f.x, f.y + f.h / 2);
-      }
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, C.W, C.H);
+    await Promise.all(C.fields.map(f => document.fonts.load((f.wt || 400) + ' ' + f.s + 'px ' + FONT, s.VAL[f.k] || 'A').catch(() => {})));
+    for(const im of (C.bgImgs || [])) ctx.drawImage(await loadImg(im.src), im.x, im.y, im.w, im.h);
+    const pr = photoRect(id);
+    if(pr) ctx.drawImage(await loadImg(s.photo.url), pr.x, pr.y, pr.w, pr.h);
+    for(const im of (C.imgs || [])) ctx.drawImage(await loadImg(im.src), im.x, im.y, im.w, im.h);
+    ctx.fillStyle = C.color; ctx.textBaseline = 'middle';
+    C.fields.forEach(f => {
+      const v = s.VAL[f.k] || ''; if(!v) return;
+      ctx.font = (f.wt || 400) + ' ' + f.s + 'px ' + FONT;
+      ctx.fillText(v, f.x, f.y + f.h / 2);
     });
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-    const nm = (VAL.name || '').replace(/\s+/g, '') || '명함';
+    const nm = (s.VAL.name || '').replace(/\s+/g, '') || '내';
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = nm + ' 명함.png';
+    a.href = URL.createObjectURL(blob); a.download = nm + ' ' + C.file + '.png';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     toast('이미지로 저장했어요');
   }catch(err){
     console.error(err); toast('저장 실패: ' + (err.message || err));
   }
-  btn.disabled = false; btn.textContent = '이미지 저장';
+  b.disabled = false; b.textContent = label;
+});
+
+/* ============================================================================
+   흑색 명함 인물사진
+   ============================================================================ */
+function status(t, err){ const el = document.getElementById('photoStatus'); el.textContent = t || ''; el.classList.toggle('err', !!err); }
+function hashKey(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+function selfDir(){ return ME.id + '/self'; }
+
+let TF = null, MODEL = null, PROC = null;
+async function loadTF(){
+  if(MODEL) return;
+  TF = await import(TF_URL);
+  MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { dtype: 'q8' });
+  PROC = await TF.AutoProcessor.from_pretrained(TF_MODEL);
+}
+function blobToImage(blob){ return loadImg(URL.createObjectURL(blob)); }
+// 사진을 최대 1600px(긴 변)로 줄여 canvas 로
+function toCanvas(img){
+  const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return cv;
+}
+function hasTransparency(cv){
+  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+  let n = 0, tot = 0;
+  for(let i = 3; i < d.length; i += 4 * 7){ tot++; if(d[i] < 20) n++; }
+  return n / tot > 0.03;
+}
+// 사람 모양 안쪽에 생긴 구멍(어두운 양복 등)을 메운다: 위·왼쪽·오른쪽 끝에서 이어지는 빈 곳만 진짜 배경
+function fillHoles(a, w, h){
+  const low = new Uint8Array(w * h), seen = new Uint8Array(w * h);
+  for(let i = 0; i < w * h; i++) low[i] = a[i] < 230 ? 1 : 0;
+  const q = new Int32Array(w * h); let qh = 0, qt = 0;
+  function push(i){ if(low[i] && !seen[i]){ seen[i] = 1; q[qt++] = i; } }
+  for(let x = 0; x < w; x++) push(x);
+  for(let y = 0; y < h; y++){ push(y * w); push(y * w + w - 1); }
+  while(qh < qt){
+    const i = q[qh++], x = i % w;
+    if(x > 0) push(i - 1);
+    if(x < w - 1) push(i + 1);
+    if(i >= w) push(i - w);
+    if(i < w * (h - 1)) push(i + w);
+  }
+  for(let i = 0; i < w * h; i++) if(low[i] && !seen[i]) a[i] = 255;
+}
+async function removeBg(blob){
+  const cv = toCanvas(await blobToImage(blob));
+  if(hasTransparency(cv)) return await new Promise(r => cv.toBlob(r, 'image/png')); // 이미 누끼 딴 PNG
+  await loadTF();
+  const image = await TF.RawImage.fromURL(cv.toDataURL('image/jpeg', 0.95));
+  const { pixel_values } = await PROC(image);
+  const { output } = await MODEL({ input: pixel_values });
+  const mask = await TF.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(cv.width, cv.height);
+  const a = new Uint8ClampedArray(cv.width * cv.height);
+  const md = mask.data, ch = mask.channels || 1;
+  for(let i = 0; i < a.length; i++) a[i] = md[i * ch];
+  fillHoles(a, cv.width, cv.height);
+  const ctx = cv.getContext('2d');
+  const id = ctx.getImageData(0, 0, cv.width, cv.height);
+  for(let i = 0; i < a.length; i++) id.data[i * 4 + 3] = a[i];
+  ctx.putImageData(id, 0, 0);
+  return await new Promise(r => cv.toBlob(r, 'image/png'));
+}
+// 누끼 이미지에서 사람이 있는 범위(투명하지 않은 곳)
+function alphaBBox(img){
+  const k = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+  let x0 = cv.width, y0 = cv.height, x1 = -1, y1 = -1;
+  for(let y = 0; y < cv.height; y++) for(let x = 0; x < cv.width; x++){
+    if(d[(y * cv.width + x) * 4 + 3] > 60){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+  }
+  if(x1 < 0) return { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+  return { x: x0 / k, y: y0 / k, w: (x1 - x0 + 1) / k, h: (y1 - y0 + 1) / k };
+}
+async function setPhoto(blob){
+  const s = ST.black;
+  if(s.photo && s.photo.url) URL.revokeObjectURL(s.photo.url);
+  const url = URL.createObjectURL(blob);
+  const img = await loadImg(url);
+  s.photo = { url, w: img.naturalWidth, h: img.naturalHeight, bbox: alphaBBox(img) };
+  document.getElementById('photoTools').style.display = '';
+  document.getElementById('photoSize').value = Math.round(s.adj.k * 100);
+  renderCard('black');
+}
+function clearPhoto(){
+  const s = ST.black;
+  if(s.photo && s.photo.url) URL.revokeObjectURL(s.photo.url);
+  s.photo = null;
+  document.getElementById('photoTools').style.display = 'none';
+  renderCard('black');
+}
+
+async function loadBlackPhoto(){
+  const sb = supabaseClient.storage.from(BUCKET), dir = selfDir();
+  status('사진 불러오는 중...');
+  try{
+    const { data: list } = await sb.list(dir, { limit: 100 });
+    const files = list || [];
+    const own = files.find(f => f.name === 'card-photo');
+    document.getElementById('photoDelBtn').style.display = own ? '' : 'none';
+    let srcPath = null, srcKey = null;
+    if(own){ srcPath = dir + '/card-photo'; srcKey = 'own-' + (own.updated_at || own.created_at || ''); }
+    else {
+      const { data: tp, error } = await supabaseClient.rpc('my_team_photo', { p_key: 'f_black' });
+      if(error) console.error(error);
+      if(tp){ srcPath = tp; srcKey = tp; }
+    }
+    if(!srcPath){ clearPhoto(); status('프로필사진(흑)이 아직 없어요. 「프로필사진 넣기」로 사진을 넣어주세요.'); return; }
+    const cutName = 'cut-' + hashKey(srcKey) + '.png';
+    if(files.some(f => f.name === cutName)){
+      const { data, error } = await sb.download(dir + '/' + cutName);
+      if(!error && data){ await setPhoto(data); status(''); return; }
+    }
+    const { data: src, error: e1 } = await sb.download(srcPath);
+    if(e1 || !src) throw e1 || new Error('사진을 받지 못했어요');
+    status('배경 지우는 중... (처음 한 번은 1분 정도 걸릴 수 있어요)');
+    let cut;
+    try{ cut = await removeBg(src); }
+    catch(err){
+      console.error(err);
+      await setPhoto(src);
+      status('배경 지우기에 실패해서 원본 사진을 그대로 넣었어요. 새로고침 후 다시 해보세요.', true);
+      return;
+    }
+    await setPhoto(cut);
+    status('');
+    // 다음에 바로 쓰도록 저장, 예전 누끼는 정리
+    const old = files.filter(f => /^cut-.*\.png$/.test(f.name) && f.name !== cutName).map(f => dir + '/' + f.name);
+    await sb.upload(dir + '/' + cutName, cut, { contentType: 'image/png', upsert: true });
+    if(old.length) sb.remove(old);
+  }catch(err){
+    console.error(err);
+    status('사진을 불러오지 못했어요: ' + (err.message || err), true);
+  }
+}
+
+document.getElementById('photoBtn').addEventListener('click', () => document.getElementById('photoFile').click());
+document.getElementById('photoFile').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = '';
+  if(!file) return;
+  if(file.size > 20 * 1024 * 1024){ toast('20MB 이하 사진만 넣을 수 있어요'); return; }
+  status('사진 올리는 중...');
+  const { error } = await supabaseClient.storage.from(BUCKET).upload(selfDir() + '/card-photo', file, { contentType: file.type || 'image/jpeg', upsert: true });
+  if(error){ console.error(error); status('사진 올리기 실패: ' + error.message, true); return; }
+  ST.black.adj = { k: 1, dx: 0, dy: 0 }; lsDel(lsKey('black', 'photo'));
+  await loadBlackPhoto();
+});
+document.getElementById('photoDelBtn').addEventListener('click', async () => {
+  if(!confirm('내가 넣은 사진을 빼고 팀원관리에 올라간 프로필사진(흑)으로 돌아갈까요?')) return;
+  const dir = selfDir();
+  const { data: list } = await supabaseClient.storage.from(BUCKET).list(dir, { limit: 100 });
+  const rm = (list || []).filter(f => f.name === 'card-photo' || /^cut-/.test(f.name)).map(f => dir + '/' + f.name);
+  if(rm.length) await supabaseClient.storage.from(BUCKET).remove(rm);
+  ST.black.adj = { k: 1, dx: 0, dy: 0 }; lsDel(lsKey('black', 'photo'));
+  await loadBlackPhoto();
+});
+document.getElementById('photoSize').addEventListener('input', e => {
+  ST.black.adj.k = Number(e.target.value) / 100;
+  lsSet(lsKey('black', 'photo'), ST.black.adj);
+  renderCard('black');
+});
+document.getElementById('photoResetPos').addEventListener('click', () => {
+  ST.black.adj = { k: 1, dx: 0, dy: 0 };
+  lsDel(lsKey('black', 'photo'));
+  document.getElementById('photoSize').value = 100;
+  renderCard('black');
+});
+// 사진 끌어서 옮기기
+let pDrag = null;
+document.addEventListener('pointerdown', e => {
+  const ph = e.target.closest && e.target.closest('.bc img.ph');
+  if(!ph) return;
+  e.preventDefault();
+  const fit = document.querySelector('[data-fit="black"]');
+  pDrag = { x: e.clientX, y: e.clientY, dx: ST.black.adj.dx, dy: ST.black.adj.dy, k: fit.clientWidth / CARDS.black.W, el: ph };
+  ph.classList.add('drag');
+  try{ ph.setPointerCapture(e.pointerId); }catch(_){}
+});
+document.addEventListener('pointermove', e => {
+  if(!pDrag) return;
+  const a = ST.black.adj;
+  a.dx = pDrag.dx + (e.clientX - pDrag.x) / pDrag.k;
+  a.dy = pDrag.dy + (e.clientY - pDrag.y) / pDrag.k;
+  const pr = photoRect('black');
+  pDrag.el.style.left = pr.x + 'px'; pDrag.el.style.top = pr.y + 'px';
+});
+document.addEventListener('pointerup', () => {
+  if(!pDrag) return;
+  pDrag.el.classList.remove('drag'); pDrag = null;
+  lsSet(lsKey('black', 'photo'), ST.black.adj);
 });
 
 document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
@@ -305,12 +532,15 @@ document.getElementById('logoutLink').addEventListener('click', async e => { e.p
   if(v !== 'card'){ document.getElementById('homeView').style.display = ''; return; }
   document.getElementById('cardView').style.display = '';
   ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
-  const grade = await getMyTeamGrade(ME).catch(() => null);
-  LS_KEY = 'wp_bizcard_' + ME.id;
-  BASE = buildBase(ME, grade);
-  VAL = Object.assign({}, BASE, loadOverrides());
-  renderCard(); renderForm();
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitCard);
+  GRADE = await getMyTeamGrade(ME).catch(() => null) || 'AP';
+  Object.keys(CARDS).forEach(id => {
+    const BASE = buildBase(id);
+    ST[id] = { BASE, VAL: Object.assign({}, BASE, lsGet(lsKey(id), {})), photo: null, adj: { k: 1, dx: 0, dy: 0 } };
+    renderCard(id);
+  });
+  ST.black.adj = Object.assign({ k: 1, dx: 0, dy: 0 }, lsGet(lsKey('black', 'photo'), {}));
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => Object.keys(CARDS).forEach(fitCard));
+  loadBlackPhoto();
 })();
 </script>
 </body>

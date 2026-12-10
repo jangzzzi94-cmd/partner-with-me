@@ -10,6 +10,7 @@
         - 그 외 : 오류
    5) team_sheet : SM 별 팀원정보 표 설정(항목 순서·직접 만든 항목·그 칸의 값·첨부파일 정보)
    6) team-files : 팀원 첨부파일용 비공개 저장소 (올린 SM 본인만 열람)
+   7) 명함용: 팀원 본인은 자기 사진 열람 가능 + my_team_photo()
    여러 번 실행해도 안전합니다.
    ============================================================================ */
 
@@ -192,5 +193,24 @@ create policy team_files_upd on storage.objects for update to authenticated
   using (bucket_id = 'team-files' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy team_files_del on storage.objects for delete to authenticated
   using (bucket_id = 'team-files' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- 7) 명함(편의 > 명함)용: 팀원 본인은 자기에 대한 첨부파일(경로 두 번째 폴더 = 내 uid)을 볼 수 있다
+drop policy if exists team_files_sel_self on storage.objects;
+create policy team_files_sel_self on storage.objects for select to authenticated
+  using (bucket_id = 'team-files' and (storage.foldername(name))[2] = auth.uid()::text);
+
+-- 팀원관리에서 SM이 올린 「내」 첨부파일 경로(가장 최근 것). 기본은 프로필사진 흑(f_black)
+create or replace function public.my_team_photo(p_key text default 'f_black')
+returns text
+language sql stable security definer set search_path = public as $$
+  select ts.cells -> (auth.uid()::text) -> '__files' -> p_key ->> 'path'
+  from public.team_sheet ts
+  where auth.uid() is not null
+    and (ts.cells -> (auth.uid()::text) -> '__files' -> p_key ->> 'path') is not null
+  order by (ts.cells -> (auth.uid()::text) -> '__files' -> p_key ->> 'at') desc nulls last
+  limit 1
+$$;
+revoke all on function public.my_team_photo(text) from public, anon;
+grant execute on function public.my_team_photo(text) to authenticated;
 
 select 'ok' as result;
