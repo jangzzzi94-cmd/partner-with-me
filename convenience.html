@@ -348,18 +348,42 @@ async function loadTF(){
     if(p && p.status === 'progress' && p.total){
       prog[p.file] = [p.loaded || 0, p.total];
       let a = 0, b = 0; Object.values(prog).forEach(v => { a += v[0]; b += v[1]; });
-      status('배경 지우는 프로그램 받는 중... ' + Math.floor(a / b * 100) + '% (처음 한 번만, 약 100~200MB)');
+      status('배경 지우는 프로그램 받는 중... ' + Math.floor(a / b * 100) + '% (처음 한 번만, 약 220MB)');
     }
   };
-  // 그래픽카드(WebGPU)가 되면 가볍고 빠른 fp16, 아니면 fp32
+  // 그래픽카드(WebGPU)가 되면 그걸로(빠름), 안 되면 CPU(wasm). 같은 fp32 파일이라 한 번만 받는다
   let gpu = null;
   try{ gpu = navigator.gpu ? await navigator.gpu.requestAdapter() : null; }catch(_){ gpu = null; }
-  if(gpu){
-    try{ MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { device: 'webgpu', dtype: 'fp16', progress_callback }); }
+  if(gpu && !NO_GPU){
+    try{ MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { device: 'webgpu', dtype: 'fp32', progress_callback }); MODEL_DEV = 'webgpu'; }
     catch(err){ console.warn('webgpu 실패, wasm 으로', err); MODEL = null; }
   }
-  if(!MODEL) MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { dtype: 'fp32', progress_callback });
-  PROC = await TF.AutoProcessor.from_pretrained(TF_MODEL);
+  if(!MODEL){ MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { dtype: 'fp32', progress_callback }); MODEL_DEV = 'wasm'; }
+  if(!PROC) PROC = await TF.AutoProcessor.from_pretrained(TF_MODEL);
+}
+let MODEL_DEV = '', NO_GPU = false;
+async function runModel(pixel_values){
+  const go = async () => {
+    const sess = MODEL.sessions && MODEL.sessions.model;
+    const inName = (sess && sess.inputNames && sess.inputNames[0]) || 'input_image';
+    const out = await MODEL({ [inName]: pixel_values });
+    const outName = (sess && sess.outputNames && sess.outputNames[sess.outputNames.length - 1]) || Object.keys(out)[0];
+    const t = out[outName][0];
+    // 그래픽카드 계산이 깨지면 NaN/전부 같은 값이 나온다 → 실패로 본다
+    const d = t.data; let mn = Infinity, mx = -Infinity;
+    for(let i = 0; i < d.length; i += 97){ const v = d[i]; if(!(v === v)) throw new Error('NaN'); if(v < mn) mn = v; if(v > mx) mx = v; }
+    if(mx - mn < 1e-3) throw new Error('빈 결과');
+    return t;
+  };
+  try{ return await go(); }
+  catch(err){
+    if(MODEL_DEV !== 'webgpu') throw err;
+    console.warn('webgpu 계산 실패 → CPU로 다시', err);
+    status('그래픽카드로 안 돼서 CPU로 다시 하는 중... (30초~1분)');
+    NO_GPU = true; MODEL = null;
+    await loadTF();
+    return await go();
+  }
 }
 function blobToImage(blob){ return loadImg(URL.createObjectURL(blob)); }
 // 사진을 최대 1600px(긴 변)로 줄여 canvas 로
@@ -400,11 +424,7 @@ async function removeBg(blob){
   status('배경 지우는 중... (사진 1장에 10~40초)');
   const image = await TF.RawImage.fromURL(cv.toDataURL('image/jpeg', 0.95));
   const { pixel_values } = await PROC(image);
-  const sess = MODEL.sessions && MODEL.sessions.model;
-  const inName = (sess && sess.inputNames && sess.inputNames[0]) || 'input_image';
-  const out = await MODEL({ [inName]: pixel_values });
-  const outName = (sess && sess.outputNames && sess.outputNames[sess.outputNames.length - 1]) || Object.keys(out)[0];
-  let t = out[outName][0];
+  let t = await runModel(pixel_values);
   if(t.data.some(x => x < -1e-5 || x > 1 + 1e-5)) t = t.sigmoid_(); // 확률이 아니면 sigmoid
   const mask = await TF.RawImage.fromTensor(t.mul_(255).to('uint8')).resize(cv.width, cv.height);
   const a = new Uint8ClampedArray(cv.width * cv.height);
