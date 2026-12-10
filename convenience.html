@@ -126,10 +126,11 @@ const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Ne
 const BUCKET = 'team-files';
 const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 // 누끼 모델
-//  big  : BiRefNet lite(MIT) — 사진 편집 앱 수준으로 깔끔. 그래픽카드(WebGPU)가 있는 PC에서만(처음 한 번 115~220MB 받음)
-//  small: MODNet(Apache-2.0) — 가볍지만 어두운 양복/다리가 덜 잡힘. 그래픽카드가 없을 때만 대신 씀
+//  big  : IS-Net(DIS, 사진 누끼 앱들이 쓰는 모델, 44MB) — 어두운 양복·다리까지 깔끔. CPU(wasm)에서 10~20초
+//         ※ 이 변환본(onnx-community/ISNet-ONNX)은 AGPL-3.0 표기 — 사이트 코드가 공개 저장소라 문제 없음
+//  small: MODNet(Apache-2.0) — big 이 실패할 때만 대신 씀
 const MODELS = {
-  big:   { id: 'onnx-community/BiRefNet_lite-ONNX', ver: 'big1' },
+  big:   { id: 'onnx-community/ISNet-ONNX', ver: 'isnet1' },
   small: { id: 'Xenova/modnet', ver: 'small1' },
 };
 
@@ -363,7 +364,7 @@ async function getModel(kind){
   const id = MODELS[kind].id;
   let opts;
   if(kind === 'big'){
-    opts = { device: 'webgpu', dtype: 'fp32' }; // fp16 은 일부 그래픽카드(셰이더 버퍼 16개 제한)에서 안 돌아서 fp32
+    opts = { device: 'wasm', dtype: 'q8' }; // 그래픽카드(WebGPU)는 기기마다 깨지는 경우가 있어 CPU 로 통일
   } else opts = { device: 'wasm', dtype: 'q8' };
   const model = await TF.AutoModel.from_pretrained(id, Object.assign(opts, { progress_callback }));
   const proc = await TF.AutoProcessor.from_pretrained(id);
@@ -376,7 +377,8 @@ async function infer(kind, image){
   const sess = model.sessions && model.sessions.model;
   const inName = (sess && sess.inputNames && sess.inputNames[0]) || 'input_image';
   const out = await model({ [inName]: pixel_values });
-  const outName = (sess && sess.outputNames && sess.outputNames[sess.outputNames.length - 1]) || Object.keys(out)[0];
+  const names = (sess && sess.outputNames) || Object.keys(out);
+  const outName = ['output', 'output_image'].find(n => names.includes(n)) || names[0]; // IS-Net 은 보조 출력이 많아 'output' 만 쓴다
   let t = out[outName][0];
   const d = t.data; let mn = Infinity, mx = -Infinity;
   for(let i = 0; i < d.length; i += 97){ const v = d[i]; if(!(v === v)) throw new Error('NaN'); if(v < mn) mn = v; if(v > mx) mx = v; }
@@ -422,10 +424,8 @@ async function removeBg(blob){
   if(!TF) TF = await import(TF_URL);
   const image = await TF.RawImage.fromURL(cv.toDataURL('image/jpeg', 0.95));
   let t = null, used = 'small';
-  if(await gpuAdapter()){
-    try{ status('배경 지우는 준비 중...'); await getModel('big'); status('배경 지우는 중... (10~30초)'); t = await infer('big', image); used = 'big'; }
-    catch(err){ console.warn('BiRefNet(그래픽카드) 실패 → 가벼운 방식으로', err); t = null; }
-  }
+  try{ status('배경 지우는 준비 중...'); await getModel('big'); status('배경 지우는 중... (10~20초)'); t = await infer('big', image); used = 'big'; }
+  catch(err){ console.warn('IS-Net 실패 → 가벼운 방식으로', err); t = null; }
   if(!t){ status('배경 지우는 중... (가벼운 방식)'); t = await infer('small', image); }
   const mask = await TF.RawImage.fromTensor(t.mul_(255).to('uint8')).resize(cv.width, cv.height);
   const a = new Uint8ClampedArray(cv.width * cv.height);
@@ -491,7 +491,7 @@ async function loadBlackPhoto(){
     const nameFor = kind => 'cut-' + hashKey(srcKey + '|' + MODELS[kind].ver) + '.png';
     const has = n => files.some(f => f.name === n);
     // 깔끔한(big) 누끼가 있으면 그것, 그래픽카드가 없는 기기면 가벼운(small) 누끼라도 있으면 그것
-    let ready = has(nameFor('big')) ? nameFor('big') : (!(await gpuAdapter()) && has(nameFor('small')) ? nameFor('small') : null);
+    let ready = has(nameFor('big')) ? nameFor('big') : null;
     if(ready){
       const { data, error } = await sb.download(dir + '/' + ready);
       if(!error && data){ await setPhoto(data); status(''); return; }
@@ -508,7 +508,7 @@ async function loadBlackPhoto(){
       return;
     }
     await setPhoto(cut);
-    status(REMOVED_WITH === 'big' ? '' : '이 기기는 그래픽카드 가속이 안 돼서 가벼운 방식으로 지웠어요. 그래픽카드 있는 PC(크롬)에서 한 번 열면 깔끔하게 다시 만들어져요.');
+    status(REMOVED_WITH === 'big' ? '' : '정밀 누끼가 실패해서 가벼운 방식으로 지웠어요. 새로고침하면 다시 시도해요.');
     const cutName = nameFor(REMOVED_WITH);
     // 다음에 바로 쓰도록 저장, 예전 누끼는 정리
     const old = files.filter(f => /^cut-.*\.png$/.test(f.name) && f.name !== cutName && f.name !== nameFor('big')).map(f => dir + '/' + f.name);
