@@ -130,7 +130,7 @@ const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
 //         ※ 이 변환본(onnx-community/ISNet-ONNX)은 AGPL-3.0 표기 — 사이트 코드가 공개 저장소라 문제 없음
 //  small: MODNet(Apache-2.0) — big 이 실패할 때만 대신 씀
 const MODELS = {
-  big:   { id: 'onnx-community/ISNet-ONNX', ver: 'isnet1' },
+  big:   { id: 'onnx-community/ISNet-ONNX', ver: 'isnet2' },
   small: { id: 'Xenova/modnet', ver: 'small1' },
 };
 
@@ -418,6 +418,45 @@ function fillHoles(a, w, h){
   }
   for(let i = 0; i < w * h; i++) if(low[i] && !seen[i]) a[i] = 255;
 }
+// 정밀 누끼 다듬기
+// 1) 사람과 떨어진 작은 얼룩(배경 먼지 등) 지우기: 가장 큰 덩어리와 이어진 부분만 남김
+// 2) 다리 사이처럼 사람 안쪽인데 반투명하게 빠진 곳 채우기(바깥 배경과 이어지지 않고, 평균이 어느 정도 잡혀 있는 곳만)
+function cleanMask(a, w, h){
+  const N = w * h, lab = new Int32Array(N), q = new Int32Array(N);
+  let best = -1, bestSize = 0, nlab = 0;
+  for(let s0 = 0; s0 < N; s0++){
+    if(a[s0] <= 20 || lab[s0]) continue;
+    nlab++; let qh = 0, qt = 0; q[qt++] = s0; lab[s0] = nlab;
+    while(qh < qt){
+      const i = q[qh++], x = i % w;
+      const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < N - w ? i + w : -1];
+      for(const j of nb) if(j >= 0 && !lab[j] && a[j] > 20){ lab[j] = nlab; q[qt++] = j; }
+    }
+    if(qt > bestSize){ bestSize = qt; best = nlab; }
+  }
+  for(let i = 0; i < N; i++) if(a[i] > 0 && lab[i] !== best) a[i] = 0;
+  // 2) 위·왼쪽·오른쪽 끝에서 이어지지 않는 덜 잡힌 곳(<230) 덩어리별로 평균 확인 후 채우기
+  const low = new Uint8Array(N), seen = new Uint8Array(N);
+  for(let i = 0; i < N; i++) low[i] = a[i] < 230 ? 1 : 0;
+  let qh = 0, qt = 0;
+  const push = i => { if(low[i] && !seen[i]){ seen[i] = 1; q[qt++] = i; } };
+  for(let x = 0; x < w; x++) push(x);
+  for(let y = 0; y < h; y++){ push(y * w); push(y * w + w - 1); }
+  while(qh < qt){
+    const i = q[qh++], x = i % w;
+    if(x > 0) push(i - 1); if(x < w - 1) push(i + 1); if(i >= w) push(i - w); if(i < N - w) push(i + w);
+  }
+  for(let s0 = 0; s0 < N; s0++){
+    if(!low[s0] || seen[s0]) continue;
+    qh = 0; qt = 0; seen[s0] = 2; q[qt++] = s0; let sum = 0;
+    while(qh < qt){
+      const i = q[qh++], x = i % w; sum += a[i];
+      const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < N - w ? i + w : -1];
+      for(const j of nb) if(j >= 0 && low[j] && !seen[j]){ seen[j] = 2; q[qt++] = j; }
+    }
+    if(sum / qt > 50) for(let k = 0; k < qt; k++) a[q[k]] = 255; // 반쯤이라도 사람으로 잡힌 곳 → 채움 (진짜 빈 틈은 0 근처라 그대로)
+  }
+}
 async function removeBg(blob){
   const cv = toCanvas(await blobToImage(blob));
   if(hasTransparency(cv)) return await new Promise(r => cv.toBlob(r, 'image/png')); // 이미 누끼 딴 PNG
@@ -432,6 +471,7 @@ async function removeBg(blob){
   const md = mask.data, ch = mask.channels || 1;
   for(let i = 0; i < a.length; i++) a[i] = md[i * ch];
   if(used === 'small') fillHoles(a, cv.width, cv.height);
+  else cleanMask(a, cv.width, cv.height);
   const ctx = cv.getContext('2d');
   const id = ctx.getImageData(0, 0, cv.width, cv.height);
   for(let i = 0; i < a.length; i++) id.data[i * 4 + 3] = a[i];
