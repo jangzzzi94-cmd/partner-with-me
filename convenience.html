@@ -1310,13 +1310,15 @@ function kkSize(ctx, o){
   if(o.type === 'text'){ const b = kkTextBox(ctx, o); return { w: b.w * o.k, h: b.h * o.k }; }
   return { w: o.w * o.k, h: o.h * o.k };
 }
-async function kkDraw(forExport){
+// 배경 그림은 미리 받아 두고, 그리기는 한 번에(동기) — 겹쳐 그려져 무늬가 진해지는 것 방지
+const KK_AS = {};
+async function kkPreload(){ KK_AS.sym = await kkLoadAsset('assets/afg-kakao-symbol.png'); KK_AS.logo = await kkLoadAsset('assets/afg-kakao-logo.png'); }
+function kkDraw(forExport){
   const cv = forExport || document.getElementById('kkCv'), ctx = cv.getContext('2d'), S = KK.S;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = KK.bg; ctx.fillRect(0, 0, S, S);
-  const sym = await kkLoadAsset('assets/afg-kakao-symbol.png');
-  ctx.globalAlpha = KK.pat; ctx.drawImage(sym, 95, 203, 1899, 1805); ctx.globalAlpha = 1;
-  if(KK.logo){ const lg = await kkLoadAsset('assets/afg-kakao-logo.png'); ctx.drawImage(lg, 726, 1890, 771, 154); }
+  if(KK_AS.sym){ ctx.globalAlpha = KK.pat; ctx.drawImage(KK_AS.sym, 95, 203, 1899, 1805); ctx.globalAlpha = 1; }
+  if(KK.logo && KK_AS.logo) ctx.drawImage(KK_AS.logo, 726, 1890, 771, 154);
   for(const o of KK.objs){
     ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot); ctx.scale(o.k, o.k);
     if(o.type === 'text'){
@@ -1386,6 +1388,7 @@ function kkInit(){
   document.getElementById('kkBg').value = KK.bg; document.getElementById('kkPat').value = Math.round(KK.pat * 100); document.getElementById('vPat').textContent = Math.round(KK.pat * 100);
   document.getElementById('kkLogo').checked = KK.logo;
   kkMarkSw(); kkSyncPanel();
+  kkPreload().then(kkRender);
   kkFontReady(KK.objs[0]).then(kkRender);
   if(document.fonts) document.fonts.ready.then(kkRender);
 }
@@ -1464,7 +1467,7 @@ document.getElementById('kkSave').addEventListener('click', async () => {
   try{
     for(const o of KK.objs) if(o.type === 'text') await kkFontReady(o);
     const cv = document.createElement('canvas'); cv.width = cv.height = KK.S;
-    await kkDraw(cv);
+    await kkPreload(); kkDraw(cv);
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
     const t = KK.objs.filter(x => x.type === 'text').map(x => x.text).join(' ');
     const nm = cleanName(t.replace(/\s+/g, '')) || '카톡방이미지';
