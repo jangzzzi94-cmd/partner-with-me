@@ -218,11 +218,11 @@ button.secondary:hover{background:#e2eee2;}
       <div class="meta" id="rowMeta"></div>
     </div>
     <div class="panel" id="p-a">
-      <div class="copy-row"><button class="secondary copybtn" id="copyBtnA" type="button">📋 간편 고지사항 복사</button><span class="copied-msg" id="copyMsgA"></span><span class="hd-name"><input type="text" class="hdName" placeholder="고객명" maxlength="20" autocomplete="off" title="복사할 때 맨 위에 「✅ㅁㅁㅁ님 설계심사 부탁드립니다」로 들어가요"></span><label class="rx-toggle" style="display:none;"><input type="checkbox" class="rxOn" checked><span class="rx-sw"></span><span class="rx-lb">처방조제</span></label></div>
+      <div class="copy-row"><button class="secondary copybtn" id="copyBtnA" type="button">📋 간편 고지사항 복사</button><span class="copied-msg" id="copyMsgA"></span><span class="hd-name"><input type="text" class="hdName" name="hd-cust-x" placeholder="고객명" maxlength="20" autocomplete="off" data-lpignore="true" title="복사할 때 맨 위에 「✅ㅁㅁㅁ님 설계심사 부탁드립니다」로 들어가요"></span><label class="rx-toggle" style="display:none;"><input type="checkbox" class="rxOn" checked><span class="rx-sw"></span><span class="rx-lb">처방조제</span></label></div>
       <div class="textbox" id="textA"></div>
     </div>
     <div class="panel" id="p-b">
-      <div class="copy-row"><button class="secondary copybtn" id="copyBtnB" type="button">📋 표준체 고지사항 복사</button><span class="copied-msg" id="copyMsgB"></span><span class="hd-name"><input type="text" class="hdName" placeholder="고객명" maxlength="20" autocomplete="off" title="복사할 때 맨 위에 「✅ㅁㅁㅁ님 설계심사 부탁드립니다」로 들어가요"></span><label class="rx-toggle" style="display:none;"><input type="checkbox" class="rxOn" checked><span class="rx-sw"></span><span class="rx-lb">처방조제</span></label></div>
+      <div class="copy-row"><button class="secondary copybtn" id="copyBtnB" type="button">📋 표준체 고지사항 복사</button><span class="copied-msg" id="copyMsgB"></span><span class="hd-name"><input type="text" class="hdName" name="hd-cust-x" placeholder="고객명" maxlength="20" autocomplete="off" data-lpignore="true" title="복사할 때 맨 위에 「✅ㅁㅁㅁ님 설계심사 부탁드립니다」로 들어가요"></span><label class="rx-toggle" style="display:none;"><input type="checkbox" class="rxOn" checked><span class="rx-sw"></span><span class="rx-lb">처방조제</span></label></div>
       <div class="textbox" id="textB"></div>
     </div>
     <div class="panel" id="p-c">
@@ -2038,8 +2038,9 @@ const stripRx = t=> String(t || "").replace(/💊 약제명\n[^\n]*\n\n/g, "");
 const TEAM_HEAD = "💎장진수SM팀";
 let HD_NAME = "";
 function guessCustName(){
-  const pw = (document.getElementById("pwCustName") || {}).value || "";
-  if(pw.trim()) return pw.trim();
+  // 비밀번호 창의 고객명 칸은 브라우저 자동완성으로 이메일 등이 들어가 있을 수 있어서, 한글 이름일 때만 쓰고 파일 이름을 먼저 본다
+  const pwRaw = ((document.getElementById("pwCustName") || {}).value || "").trim();
+  const pw = /^[가-힣]{2,5}$/.test(pwRaw) ? pwRaw : "";
   const STOP = /^(기본|세부|조제|처방|처방조제|처방이력|투약이력|심평원|진료|정보|기본진료정보|세부진료정보|처방조제정보|자동차|자동차기본|자동차세부|개인투약이력세부내역|보장분석|병력|병력정리)$/;
   for(const f of [file1, file2, file3, file4, file5, file6]){
     if(!f) continue;
@@ -2047,7 +2048,7 @@ function guessCustName(){
     const nm = parts.find(x=> /^[가-힣]{2,4}$/.test(x) && !STOP.test(x));
     if(nm) return nm;
   }
-  return "";
+  return pw;
 }
 function copyHead(kind){ return HD_NAME ? `${TEAM_HEAD}\n✅${HD_NAME}님 ${kind}종합 설계심사 부탁드립니다.\n\n` : ""; }
 function composeMed3(){
@@ -2073,7 +2074,7 @@ function composeMed3(){
   document.querySelectorAll(".hdName").forEach(x=>{ if(document.activeElement !== x) x.value = HD_NAME; });
 }
 document.querySelectorAll(".rxOn").forEach(cb=> cb.addEventListener("change", ()=>{ RX_ON = cb.checked; composeMed3(); }));
-document.querySelectorAll(".hdName").forEach(inp=> inp.addEventListener("input", ()=>{ HD_NAME = inp.value.trim(); composeMed3(); }));
+document.querySelectorAll(".hdName").forEach(inp=> inp.addEventListener("input", ()=>{ const v = inp.value.trim(); if(/@/.test(v)) return; /* 브라우저 자동완성(이메일)은 무시 */ HD_NAME = v; composeMed3(); }));
 // 관리자: 자주 쓰는 약(수면제·혈압·당뇨·항생제·소화제 등 약 150개 이름)의 진단코드를 서버에 미리 저장. 한 번에 약 2분씩 이어서 돌린다(이 창을 열어 두기).
 let warmOn = false;
 document.getElementById("warmBtn").addEventListener("click", async ()=>{
