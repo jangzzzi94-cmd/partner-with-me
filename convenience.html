@@ -47,6 +47,30 @@
   .bc img.ph.drag{cursor:grabbing;}
   .bc img.fg{z-index:3;}
   @media (max-width:640px){.bc-stage{padding:10px;}}
+  /* 연락처저장 */
+  .ct-sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px;}
+  .ct-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  .ct-head h2{margin:0;font-size:18px;color:var(--navy-950);}
+  .ct-cnt{font-size:12.5px;color:var(--muted);margin-right:auto;}
+  .ct-head .bc-btn{padding:6px 11px;font-size:12.5px;}
+  .ct-fmt{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--paper);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px;}
+  .ct-fmt b{color:var(--navy-950);}
+  .ct-fmt input[type=text]{width:96px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;}
+  .ct-fmt label{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer;}
+  .ct-ex{color:var(--muted);margin-left:auto;} .ct-ex b{color:#1b6ac0;}
+  .ct-wrap{overflow-x:auto;}
+  .ct-tbl{width:100%;border-collapse:collapse;font-size:13.5px;min-width:560px;}
+  .ct-tbl th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line);}
+  .ct-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);}
+  .ct-tbl th.ck,.ct-tbl td.ck{width:34px;text-align:center;}
+  .ct-tbl td.lbl{color:#1b6ac0;font-weight:600;}
+  .ct-tbl tr.off td{color:var(--muted);}
+  .ct-tbl .tag{font-size:11px;background:#eef1f5;color:var(--muted);border-radius:4px;padding:1px 5px;margin-left:4px;}
+  .ct-tbl input[type=text],.ct-tbl input[type=tel]{width:100%;box-sizing:border-box;padding:6px 7px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px;min-width:70px;}
+  .ct-tbl input:disabled{background:var(--paper);color:var(--muted);}
+  .ct-tbl .del{border:0;background:none;color:#c0392b;cursor:pointer;font-size:16px;}
+  .ct-empty{text-align:center;color:var(--muted);padding:18px !important;}
+  .ct-bar{position:sticky;bottom:12px;display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 6px 20px rgba(10,26,48,.12);font-size:13.5px;}
   /* 누끼 다듬기 창 */
   .me-ov{position:fixed;inset:0;z-index:50;background:rgba(10,26,48,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
   .me-ov.on{display:flex;}
@@ -94,6 +118,11 @@
       <div class="icon">🪪</div>
       <h3>명함</h3>
       <p>내 정보로 명함 이미지 만들기</p>
+    </a>
+    <a href="convenience.html?v=contacts" class="feature-card">
+      <div class="icon">📇</div>
+      <h3>연락처저장</h3>
+      <p>팀원·매니저 번호를 한 번에 저장</p>
     </a>
     <!-- 새 항목은 여기에 같은 모양의 <a class="feature-card"> 를 추가하면 됩니다 -->
   </div>
@@ -184,6 +213,45 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- 연락처저장 -->
+<div class="dash-wrap bc-wide" id="contactView" style="display:none">
+  <a class="back" href="convenience.html">← 편의</a>
+  <h1>연락처저장</h1>
+  <p class="bc-hint">체크한 번호를 VCF 파일 하나로 받아요. 휴대폰에서 받은 파일을 열면 한 번에 연락처에 저장돼요(아이폰은 「모든 연락처 추가」).</p>
+
+  <div class="ct-sec">
+    <div class="ct-head"><h2>팀원 번호</h2><span class="ct-cnt" id="tmCnt"></span>
+      <button class="bc-btn" type="button" data-all="tm">전체선택</button><button class="bc-btn" type="button" data-none="tm">전체해제</button></div>
+    <div class="ct-fmt">
+      <b>저장방식</b>
+      <input type="text" id="tmPre" maxlength="20" placeholder="앞 글자">
+      <label><input type="checkbox" id="tmName" checked> 이름</label>
+      <label><input type="checkbox" id="tmGrade" checked> 직급</label>
+      <input type="text" id="tmSuf" maxlength="20" placeholder="뒤 글자">
+      <span class="ct-ex">예) <b id="tmEx"></b></span>
+    </div>
+    <div class="ct-wrap"><table class="ct-tbl"><thead><tr><th class="ck"></th><th>이름</th><th>직급</th><th>핸드폰</th><th>저장될 이름</th></tr></thead><tbody id="tmBody"><tr><td colspan="5" class="ct-empty">불러오는 중...</td></tr></tbody></table></div>
+  </div>
+
+  <div class="ct-sec">
+    <div class="ct-head"><h2>매니저 번호</h2><span class="ct-cnt" id="mgCnt"></span>
+      <button class="bc-btn" type="button" data-all="mg">전체선택</button><button class="bc-btn" type="button" data-none="mg">전체해제</button>
+      <button class="bc-btn" type="button" id="mgAdd">+ 매니저 추가</button></div>
+    <div class="ct-fmt">
+      <b>저장방식</b>
+      <label><input type="checkbox" id="mgCo" checked> 보험사)</label>
+      <label><input type="checkbox" id="mgName" checked> 이름</label>
+      <label><input type="checkbox" id="mgTitle" checked> 직급</label>
+      <input type="text" id="mgSuf" maxlength="20" placeholder="뒤 글자">
+      <span class="ct-ex">예) <b id="mgEx"></b></span>
+    </div>
+    <div class="ct-wrap"><table class="ct-tbl"><thead><tr><th class="ck"></th><th>보험회사</th><th>이름</th><th>직급</th><th>전화번호</th><th>저장될 이름</th><th></th></tr></thead><tbody id="mgBody"><tr><td colspan="7" class="ct-empty">불러오는 중...</td></tr></tbody></table></div>
+    <p class="bc-hint" style="margin-top:8px">매니저 번호는 팀 전체가 같이 써요. 고치기·지우기는 올린 사람과 관리자만 할 수 있어요.</p>
+  </div>
+
+  <div class="ct-bar"><span id="ctSel">선택 0개</span><button class="bc-btn pri" type="button" id="ctDown">연락처 받기 (VCF)</button></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1003,12 +1071,153 @@ document.getElementById('meSave').addEventListener('click', async () => {
 document.getElementById('cutEditBtn').addEventListener('click', openCutEditor);
 window.addEventListener('resize', () => { if(document.getElementById('meOv').classList.contains('on')) fitView(); });
 
+/* ============================================================================
+   연락처저장: 팀원(team_contacts) + 매니저(contact_managers) → VCF 한 파일
+   ============================================================================ */
+const CT = { tm: [], mg: [], tmSel: new Set(), mgSel: new Set(), fmt: null };
+const CT_FMT_DEF = { tmPre: 'AFG)', tmName: true, tmGrade: true, tmSuf: '', mgCo: true, mgName: true, mgTitle: true, mgSuf: '' };
+function ctGrade(g){ return g === 'SM' || g === 'TL' ? g : 'AP'; } // 후보자는 AP
+function ctPhone(p){
+  const d = String(p || '').replace(/[^0-9]/g, '');
+  if(d.length === 11) return d.slice(0,3) + '-' + d.slice(3,7) + '-' + d.slice(7);
+  if(d.length === 10) return /^02/.test(d) ? d.slice(0,2) + '-' + d.slice(2,6) + '-' + d.slice(6) : d.slice(0,3) + '-' + d.slice(3,6) + '-' + d.slice(6);
+  return String(p || '').trim();
+}
+function tmLabel(m){ const f = CT.fmt; return (f.tmPre || '') + (f.tmName ? (m.name || '') : '') + (f.tmGrade ? ctGrade(m.grade) : '') + (f.tmSuf || ''); }
+function mgLabel(m){ const f = CT.fmt; return (f.mgCo && m.company ? m.company + ')' : '') + (f.mgName ? (m.name || '') : '') + (f.mgTitle ? (m.title || '') : '') + (f.mgSuf || ''); }
+function ctSaveFmt(){ lsSet('wp_ct_fmt_' + ME.id, CT.fmt); }
+function ctUpdateEx(){
+  document.getElementById('tmEx').textContent = tmLabel({ name: ME.name || '장진수', grade: GRADE });
+  document.getElementById('mgEx').textContent = mgLabel({ company: '삼성화재', name: '홍길동', title: '팀장' });
+}
+function ctCounts(){
+  document.getElementById('tmCnt').textContent = CT.tmSel.size + ' / ' + CT.tm.length + '명 선택';
+  document.getElementById('mgCnt').textContent = CT.mgSel.size + ' / ' + CT.mg.length + '명 선택';
+  document.getElementById('ctSel').textContent = '선택 ' + (CT.tmSel.size + CT.mgSel.size) + '개';
+}
+function renderTm(){
+  const b = document.getElementById('tmBody');
+  if(!CT.tm.length){ b.innerHTML = '<tr><td colspan="5" class="ct-empty">핸드폰 번호가 등록된 팀원이 없어요 (각자 프로필에 핸드폰을 적어야 나와요)</td></tr>'; ctCounts(); return; }
+  b.innerHTML = CT.tm.map(m => '<tr class="' + (m.disabled ? 'off' : '') + '"><td class="ck"><input type="checkbox" data-tm="' + esc(m.uid) + '"' + (CT.tmSel.has(m.uid) ? ' checked' : '') + '></td>' +
+    '<td>' + esc(m.name || '') + (m.disabled ? '<span class="tag">B코드</span>' : '') + '</td><td>' + esc(ctGrade(m.grade)) + '</td><td>' + esc(ctPhone(m.phone)) + '</td><td class="lbl">' + esc(tmLabel(m)) + '</td></tr>').join('');
+  ctCounts();
+}
+function mgCanEdit(m){ return ME.role === 'admin' || m.created_by === ME.id; }
+function renderMg(){
+  const b = document.getElementById('mgBody');
+  if(!CT.mg.length){ b.innerHTML = '<tr><td colspan="7" class="ct-empty">아직 매니저 번호가 없어요. 「+ 매니저 추가」로 넣어주세요.</td></tr>'; ctCounts(); return; }
+  b.innerHTML = CT.mg.map(m => {
+    const dis = mgCanEdit(m) ? '' : ' disabled';
+    return '<tr data-mg="' + esc(m.id) + '"><td class="ck"><input type="checkbox" data-mgck="' + esc(m.id) + '"' + (CT.mgSel.has(m.id) ? ' checked' : '') + '></td>' +
+      '<td><input type="text" data-f="company" value="' + esc(m.company) + '" placeholder="예: 삼성화재"' + dis + '></td>' +
+      '<td><input type="text" data-f="name" value="' + esc(m.name) + '" placeholder="이름"' + dis + '></td>' +
+      '<td><input type="text" data-f="title" value="' + esc(m.title) + '" placeholder="예: 팀장"' + dis + '></td>' +
+      '<td><input type="tel" data-f="phone" value="' + esc(m.phone) + '" placeholder="010-0000-0000"' + dis + '></td>' +
+      '<td class="lbl">' + esc(mgLabel(m)) + '</td><td>' + (mgCanEdit(m) ? '<button class="del" type="button" data-mgdel="' + esc(m.id) + '" title="지우기">×</button>' : '') + '</td></tr>';
+  }).join('');
+  ctCounts();
+}
+async function loadContacts(){
+  CT.fmt = Object.assign({}, CT_FMT_DEF, lsGet('wp_ct_fmt_' + ME.id, {}));
+  ['tmPre', 'tmSuf', 'mgSuf'].forEach(k => document.getElementById(k).value = CT.fmt[k]);
+  ['tmName', 'tmGrade', 'mgCo', 'mgName', 'mgTitle'].forEach(k => document.getElementById(k).checked = !!CT.fmt[k]);
+  ctUpdateEx();
+  const [t, m] = await Promise.all([supabaseClient.rpc('team_contacts'), supabaseClient.from('contact_managers').select('*').order('company').order('name')]);
+  if(t.error){ console.error(t.error); document.getElementById('tmBody').innerHTML = '<tr><td colspan="5" class="ct-empty">불러오지 못했어요: ' + esc(t.error.message) + '</td></tr>'; }
+  else {
+    CT.tm = (t.data || []).slice().sort((a, b) => {
+      const ea = a.emp_no || '', eb = b.emp_no || '';
+      if(ea && !eb) return -1; if(!ea && eb) return 1; if(ea !== eb) return ea < eb ? -1 : 1;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
+    CT.tm.forEach(x => { if(!x.disabled) CT.tmSel.add(x.uid); }); // 기본: B코드 빼고 전부 선택
+    renderTm();
+  }
+  if(m.error){ console.error(m.error); document.getElementById('mgBody').innerHTML = '<tr><td colspan="7" class="ct-empty">불러오지 못했어요: ' + esc(m.error.message) + '</td></tr>'; }
+  else { CT.mg = (m.data || []).slice(); CT.mg.forEach(x => CT.mgSel.add(x.id)); renderMg(); }
+}
+// 저장방식
+['tmPre', 'tmSuf', 'mgSuf'].forEach(k => document.getElementById(k).addEventListener('input', e => { CT.fmt[k] = e.target.value; ctSaveFmt(); ctUpdateEx(); renderTm(); renderMgLabels(); }));
+['tmName', 'tmGrade', 'mgCo', 'mgName', 'mgTitle'].forEach(k => document.getElementById(k).addEventListener('change', e => { CT.fmt[k] = e.target.checked; ctSaveFmt(); ctUpdateEx(); renderTm(); renderMgLabels(); }));
+function renderMgLabels(){
+  document.querySelectorAll('#mgBody tr[data-mg]').forEach(tr => { const m = CT.mg.find(x => x.id === tr.dataset.mg); if(m) tr.querySelector('.lbl').textContent = mgLabel(m); });
+}
+// 체크
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.dataset && t.dataset.tm){ if(t.checked) CT.tmSel.add(t.dataset.tm); else CT.tmSel.delete(t.dataset.tm); ctCounts(); }
+  if(t.dataset && t.dataset.mgck){ if(t.checked) CT.mgSel.add(t.dataset.mgck); else CT.mgSel.delete(t.dataset.mgck); ctCounts(); }
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-all],[data-none]'); if(!a) return;
+  const k = a.dataset.all || a.dataset.none, on = !!a.dataset.all;
+  if(k === 'tm'){ CT.tmSel = new Set(on ? CT.tm.map(x => x.uid) : []); renderTm(); }
+  else { CT.mgSel = new Set(on ? CT.mg.map(x => x.id) : []); renderMg(); }
+});
+// 매니저 추가/수정/삭제
+document.getElementById('mgAdd').addEventListener('click', async () => {
+  const { data, error } = await supabaseClient.from('contact_managers').insert({ company: '', name: '', title: '', phone: '' }).select('*').single();
+  if(error){ toast('추가 실패: ' + error.message); return; }
+  CT.mg.push(data); CT.mgSel.add(data.id); renderMg();
+  const tr = document.querySelector('#mgBody tr[data-mg="' + data.id + '"] input[data-f="company"]'); if(tr) tr.focus();
+});
+const mgTimers = {};
+document.addEventListener('input', e => {
+  const inp = e.target.closest && e.target.closest('#mgBody input[data-f]'); if(!inp) return;
+  const tr = inp.closest('tr'), m = CT.mg.find(x => x.id === tr.dataset.mg); if(!m) return;
+  m[inp.dataset.f] = inp.value;
+  tr.querySelector('.lbl').textContent = mgLabel(m);
+  clearTimeout(mgTimers[m.id]);
+  mgTimers[m.id] = setTimeout(async () => {
+    const { error } = await supabaseClient.from('contact_managers').update({ company: m.company, name: m.name, title: m.title, phone: m.phone, updated_at: new Date().toISOString() }).eq('id', m.id);
+    if(error) toast('저장 실패: ' + error.message);
+  }, 600);
+});
+document.addEventListener('click', async e => {
+  const d = e.target.closest && e.target.closest('[data-mgdel]'); if(!d) return;
+  const m = CT.mg.find(x => x.id === d.dataset.mgdel); if(!m) return;
+  if(!confirm((mgLabel(m) || '이 매니저') + ' 번호를 지울까요?')) return;
+  const { error } = await supabaseClient.from('contact_managers').delete().eq('id', m.id);
+  if(error){ toast('삭제 실패: ' + error.message); return; }
+  CT.mg = CT.mg.filter(x => x.id !== m.id); CT.mgSel.delete(m.id); renderMg();
+});
+// VCF 만들기
+function vEsc(s){ return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); }
+function vcard(label, phone, org){
+  const L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + vEsc(label) + ';;;;', 'FN:' + vEsc(label)];
+  if(org) L.push('ORG:' + vEsc(org));
+  L.push('TEL;TYPE=CELL:' + ctPhone(phone));
+  L.push('END:VCARD');
+  return L.join('\r\n');
+}
+document.getElementById('ctDown').addEventListener('click', () => {
+  const cards = [];
+  CT.tm.filter(m => CT.tmSel.has(m.uid)).forEach(m => cards.push(vcard(tmLabel(m), m.phone, 'AFG')));
+  let skip = 0;
+  CT.mg.filter(m => CT.mgSel.has(m.id)).forEach(m => { if(String(m.phone || '').replace(/[^0-9]/g, '').length < 8){ skip++; return; } cards.push(vcard(mgLabel(m), m.phone, m.company)); });
+  if(!cards.length){ toast('받을 연락처를 체크해 주세요'); return; }
+  const blob = new Blob([cards.join('\r\n') + '\r\n'], { type: 'text/vcard;charset=utf-8' });
+  const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = '연락처_' + stamp + '_' + cards.length + '명.vcf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(cards.length + '명 연락처 파일을 받았어요' + (skip ? ' · 번호 없는 매니저 ' + skip + '명 제외' : ''));
+});
+
 document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
 
 (async () => {
   const session = await requireLogin();
   if(!session) return;
   const v = new URLSearchParams(location.search).get('v');
+  if(v === 'contacts'){
+    document.getElementById('contactView').style.display = '';
+    ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
+    GRADE = await getMyTeamGrade(ME).catch(() => null) || 'AP';
+    loadContacts();
+    return;
+  }
   if(v !== 'card'){ document.getElementById('homeView').style.display = ''; return; }
   document.getElementById('cardView').style.display = '';
   ME = await getMyProfile() || { id: session.user.id, email: session.user.email };

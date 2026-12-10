@@ -3624,6 +3624,10 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
           var keys = k.split('+');
           if(keys.length === 1) text = map[k];
           else text = keys.map(function(x, i){ var t = map[x] || ''; return i < keys.length - 1 ? t.replace(/\s+$/, '') : t; }).join('\n\n');
+          // 병력(간편/표준체) 복사는 병력정리와 똑같이 맨 위에 심사 요청 머리말을 붙인다
+          var kind = keys.indexOf('simple') >= 0 ? '간편' : keys.indexOf('standard') >= 0 ? '표준체' : '';
+          var nm = dispName(c);
+          if(kind && nm && text) text = '💎장진수SM팀\n✅' + nm + '님 ' + kind + '종합 설계심사 부탁드립니다.\n\n' + text;
           copyText(text, btn.textContent.replace(/\s*복사$/, ''));
         });
       })(copyBtns[j]);
