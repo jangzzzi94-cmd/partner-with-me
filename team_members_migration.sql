@@ -1,0 +1,158 @@
+/* ============================================================================
+   팀원관리 (team.html) — 2026-12
+   1) profiles 에 핸드폰/통신사/영문명/MBTI/사번 칸 추가 (팩스는 이미 있음)
+   2) update_my_extra : 본인 추가정보만 저장하는 RPC (프로필 화면)
+   3) 가입할 때 적은 추가정보(auth 메타데이터)를 profiles 에 옮겨 담는 트리거
+   4) team_member_list : SM(관리자) 전용 팀원 목록
+        - 관리자(role=admin) : 모든 회원
+        - 팀벌금 직급이 SM 인 일반 회원 : 본인 + 팀벌금에서 지정한 담당 팀원(tl_members)
+          그리고 그 팀원들의 담당 팀원까지(하부 전체)
+        - 그 외 : 오류
+   5) team_sheet : SM 별 팀원정보 표 설정(항목 순서·직접 만든 항목·그 칸의 값)
+   여러 번 실행해도 안전합니다.
+   ============================================================================ */
+
+-- 1) 칸 추가
+alter table public.profiles
+  add column if not exists phone    text,
+  add column if not exists carrier  text,
+  add column if not exists eng_name text,
+  add column if not exists mbti     text,
+  add column if not exists emp_no   text,
+  add column if not exists fax      text;
+
+-- 공통 정리 함수들 (형식이 틀리면 null)
+create or replace function public._clean_eng_name(p text) returns text
+language sql immutable as $$
+  select case when x ~ '^[A-Z][A-Z \-]*$' then x else null end
+  from (select nullif(regexp_replace(upper(trim(coalesce(p,''))), '\s+', ' ', 'g'), '') as x) s
+$$;
+create or replace function public._clean_emp_no(p text) returns text
+language sql immutable as $$
+  select case when x ~ '^A[0-9]{7}$' then x else null end
+  from (select nullif(upper(regexp_replace(coalesce(p,''), '\s', '', 'g')), '') as x) s
+$$;
+create or replace function public._clean_mbti(p text) returns text
+language sql immutable as $$
+  select case when x ~ '^[EI][NS][TF][JP]$' then x else null end
+  from (select nullif(upper(trim(coalesce(p,''))), '') as x) s
+$$;
+
+-- 2) 본인 추가정보 저장
+create or replace function public.update_my_extra(
+  p_phone text, p_carrier text, p_eng_name text, p_mbti text, p_emp_no text
+) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception '로그인이 필요합니다'; end if;
+  if nullif(trim(coalesce(p_eng_name,'')),'') is not null and public._clean_eng_name(p_eng_name) is null then
+    raise exception '영문명은 영어 대문자로 입력해주세요 (예: HONG GIL DONG)';
+  end if;
+  if nullif(trim(coalesce(p_emp_no,'')),'') is not null and public._clean_emp_no(p_emp_no) is null then
+    raise exception '사번은 A1234567 형식(A + 숫자 7자리)으로 입력해주세요';
+  end if;
+  if nullif(trim(coalesce(p_mbti,'')),'') is not null and public._clean_mbti(p_mbti) is null then
+    raise exception 'MBTI 형식이 올바르지 않습니다 (예: ENFP)';
+  end if;
+  update public.profiles set
+    phone    = left(nullif(trim(coalesce(p_phone,'')),''), 20),
+    carrier  = left(nullif(trim(coalesce(p_carrier,'')),''), 20),
+    eng_name = public._clean_eng_name(p_eng_name),
+    mbti     = public._clean_mbti(p_mbti),
+    emp_no   = public._clean_emp_no(p_emp_no)
+  where id = v_uid;
+end $$;
+revoke all on function public.update_my_extra(text,text,text,text,text) from public, anon;
+grant execute on function public.update_my_extra(text,text,text,text,text) to authenticated;
+
+-- 3) 가입 때 적은 추가정보 → profiles (기존 가입 트리거 다음에 실행되도록 이름을 zz_ 로 시작)
+create or replace function public.apply_signup_extra() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare m jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+begin
+  begin
+    update public.profiles set
+      phone    = coalesce(left(nullif(trim(m->>'phone'),''),20),   phone),
+      carrier  = coalesce(left(nullif(trim(m->>'carrier'),''),20), carrier),
+      eng_name = coalesce(public._clean_eng_name(m->>'eng_name'),  eng_name),
+      mbti     = coalesce(public._clean_mbti(m->>'mbti'),          mbti),
+      emp_no   = coalesce(public._clean_emp_no(m->>'emp_no'),      emp_no),
+      fax      = coalesce(left(nullif(trim(m->>'fax'),''),20),     fax)
+    where id = new.id;
+  exception when others then
+    null; -- 추가정보 때문에 가입이 막히는 일은 없게
+  end;
+  return new;
+end $$;
+drop trigger if exists zz_on_auth_user_created_extra on auth.users;
+create trigger zz_on_auth_user_created_extra
+  after insert on auth.users
+  for each row execute function public.apply_signup_extra();
+
+-- 4) SM 전용 팀원 목록
+create or replace function public.team_member_list()
+returns table(
+  uid uuid, name text, nickname text, email text, role text, grade text,
+  emp_no text, phone text, carrier text, eng_name text, birth date,
+  fax text, mbti text, created_at timestamptz
+)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  v_uid uuid := auth.uid();
+  v_admin boolean := false;
+  v_grade text;
+begin
+  if v_uid is null then raise exception '로그인이 필요합니다'; end if;
+  select (p.role = 'admin') into v_admin from public.profiles p where p.id = v_uid;
+  select ap.grade into v_grade from public.attendance_profiles ap where ap.uid = v_uid;
+
+  if coalesce(v_admin, false) then
+    return query
+      select p.id, p.name::text, p.nickname::text, p.email::text, p.role::text,
+             case when p.role = 'admin' then 'SM' else coalesce(ap.grade, '후보자') end::text,
+             p.emp_no, p.phone, p.carrier, p.eng_name, ap.birth, p.fax, p.mbti, p.created_at
+      from public.profiles p
+      left join public.attendance_profiles ap on ap.uid = p.id;
+  elsif v_grade = 'SM' then
+    return query
+      with recursive t(id) as (
+        select v_uid
+        union
+        select x::uuid
+        from t
+        join public.attendance_profiles a on a.uid = t.id
+        cross join lateral jsonb_array_elements_text(coalesce(a.tl_members, '[]'::jsonb)) x
+        where x ~* '^[0-9a-f-]{36}$'
+      )
+      select p.id, p.name::text, p.nickname::text, p.email::text, p.role::text,
+             case when p.role = 'admin' then 'SM' else coalesce(ap.grade, '후보자') end::text,
+             p.emp_no, p.phone, p.carrier, p.eng_name, ap.birth, p.fax, p.mbti, p.created_at
+      from (select distinct id from t) tt
+      join public.profiles p on p.id = tt.id
+      left join public.attendance_profiles ap on ap.uid = p.id;
+  else
+    raise exception '팀원관리는 SM만 볼 수 있습니다';
+  end if;
+end $$;
+revoke all on function public.team_member_list() from public, anon;
+grant execute on function public.team_member_list() to authenticated;
+
+-- 5) SM 별 표 설정
+create table if not exists public.team_sheet (
+  owner      uuid primary key references public.profiles(id) on delete cascade,
+  columns    jsonb not null default '[]'::jsonb,
+  cells      jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.team_sheet enable row level security;
+drop policy if exists team_sheet_sel on public.team_sheet;
+drop policy if exists team_sheet_ins on public.team_sheet;
+drop policy if exists team_sheet_upd on public.team_sheet;
+create policy team_sheet_sel on public.team_sheet for select to authenticated using (owner = auth.uid());
+create policy team_sheet_ins on public.team_sheet for insert to authenticated with check (owner = auth.uid());
+create policy team_sheet_upd on public.team_sheet for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+grant select, insert, update on public.team_sheet to authenticated;
+
+select 'ok' as result;

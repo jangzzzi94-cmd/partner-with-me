@@ -73,6 +73,10 @@
 <div class="icon">📅</div>
 <h3>일정</h3>
 </a>
+<a href="team.html" class="feature-card" data-card-id="team" id="teamCard" style="display:none">
+<div class="icon">🧑‍💼</div>
+<h3>팀원관리</h3>
+</a>
 </div>
 <script>
 /* 관리자가 정한 카드 순서 -- 마지막으로 받은 순서를 기억해 두었다가 먼저 적용(깜빡임 방지), 서버 값은 아래에서 받아 갱신 */
@@ -145,6 +149,10 @@ try{ window.__applyDashOrder(JSON.parse(localStorage.getItem('wp_dash_order_v1')
     const profile = await getMyProfile();
     if(profile){
       document.getElementById('userEmail').textContent = ', ' + (profile.nickname || session.user.email);
+      // 팀원관리 카드는 SM(팀벌금 직급 SM 또는 관리자)에게만 보인다
+      getMyTeamGrade(profile).then(function(g){
+        if(g === 'SM') document.getElementById('teamCard').style.display = '';
+      });
       if(profile.role === 'admin'){
         document.getElementById('adminLink').style.display = 'inline';
         document.getElementById('adminLimitsLink').style.display = 'inline';

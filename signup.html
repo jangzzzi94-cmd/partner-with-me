@@ -6,6 +6,14 @@
 <title>회원가입 | With Partners</title>
 <link rel="stylesheet" href="assets/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .extra-head{margin:22px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-weight:700;font-size:14px;color:var(--navy-950);}
+  .extra-head span,.field .hint{font-weight:400;opacity:.6;font-size:12px;}
+  .extra-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;}
+  .extra-grid select{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;font-family:inherit;color:inherit;}
+  .extra-grid select:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
+  @media (max-width:420px){.extra-grid{grid-template-columns:1fr;}}
+</style>
 </head>
 <body>
 <div class="navbar">
@@ -41,6 +49,33 @@
         <label>비밀번호 확인</label>
         <input type="password" id="password2" required minlength="6" placeholder="비밀번호 재입력">
       </div>
+      <div class="extra-head">추가 정보 <span>(선택 · 비워두고 가입한 뒤 프로필에서 적어도 돼요)</span></div>
+      <div class="extra-grid">
+        <div class="field">
+          <label>핸드폰</label>
+          <input type="text" id="phone" inputmode="tel" maxlength="13" placeholder="010-1234-5678" autocomplete="tel">
+        </div>
+        <div class="field">
+          <label>통신사</label>
+          <select id="carrier"><option value="">선택 안 함</option><option>SKT</option><option>KT</option><option>LG</option><option>알뜰폰</option></select>
+        </div>
+        <div class="field">
+          <label>팩스번호</label>
+          <input type="text" id="fax" inputmode="tel" maxlength="20" placeholder="0504-123-4567">
+        </div>
+        <div class="field">
+          <label>사번</label>
+          <input type="text" id="empNo" maxlength="8" placeholder="A1234567" autocomplete="off" autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label>영문명 <span class="hint">(대문자)</span></label>
+          <input type="text" id="engName" maxlength="40" placeholder="HONG GIL DONG" autocomplete="off" autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label>MBTI</label>
+          <select id="mbti"><option value="">선택 안 함</option></select>
+        </div>
+      </div>
       <button type="submit" class="btn-primary" id="submitBtn">가입하기</button>
     </form>
     <div class="links-row">
@@ -61,6 +96,30 @@ birthInput.addEventListener('input', (e)=>{
   if(digits.length > 6) out = digits.slice(0,4) + '/' + digits.slice(4,6) + '/' + digits.slice(6);
   e.target.value = out;
 });
+
+// ── 추가 정보 입력 도우미 (팀원관리에서 쓰임) ──
+(function(){
+  const mbti = document.getElementById('mbti');
+  ['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'].forEach(function(t){
+    const o = document.createElement('option'); o.textContent = t; mbti.appendChild(o);
+  });
+  // 영문명: 영어는 자동으로 대문자, 영어/띄어쓰기 외 글자는 입력되지 않음
+  document.getElementById('engName').addEventListener('input', function(e){
+    const v = e.target.value.toUpperCase().replace(/[^A-Z \-]/g, '');
+    if(v !== e.target.value) e.target.value = v;
+  });
+  // 사번: A + 숫자 7자리
+  document.getElementById('empNo').addEventListener('input', function(e){
+    const raw = e.target.value.toUpperCase();
+    const digits = raw.replace(/[^0-9]/g, '').slice(0, 7);
+    e.target.value = (raw.replace(/[^A-Z0-9]/g, '') ? 'A' : '') + digits;
+  });
+  // 핸드폰: 숫자만 → 010-1234-5678
+  document.getElementById('phone').addEventListener('input', function(e){
+    const d = e.target.value.replace(/[^0-9]/g, '').slice(0, 11);
+    e.target.value = d.length > 7 ? d.slice(0,3)+'-'+d.slice(3, d.length-4)+'-'+d.slice(-4) : d.length > 3 ? d.slice(0,3)+'-'+d.slice(3) : d;
+  });
+})();
 
 document.getElementById('signupForm').addEventListener('submit', async (e)=>{
   e.preventDefault();
@@ -96,6 +155,24 @@ document.getElementById('signupForm').addEventListener('submit', async (e)=>{
     }
     birth = m[1] + '-' + m[2] + '-' + m[3];
   }
+  const extra = {
+    phone: document.getElementById('phone').value.trim(),
+    carrier: document.getElementById('carrier').value,
+    fax: document.getElementById('fax').value.trim(),
+    emp_no: document.getElementById('empNo').value.trim().toUpperCase(),
+    eng_name: document.getElementById('engName').value.trim().replace(/\s+/g, ' ').toUpperCase(),
+    mbti: document.getElementById('mbti').value,
+  };
+  if(extra.emp_no && !/^A\d{7}$/.test(extra.emp_no)){
+    msg.className='msg err show';
+    msg.textContent = '사번은 A1234567 형식(A + 숫자 7자리)으로 입력해주세요. 모르면 비워두셔도 돼요.';
+    return;
+  }
+  if(extra.eng_name && !/^[A-Z][A-Z \-]*$/.test(extra.eng_name)){
+    msg.className='msg err show';
+    msg.textContent = '영문명은 영어 대문자로 입력해주세요. (예: HONG GIL DONG)';
+    return;
+  }
   btn.disabled = true; btn.textContent='가입 처리 중...';
   // 가입 확인 이메일의 링크를 눌렀을 때 Supabase 기본값(Site URL)이 아니라 우리 사이트의
   // "이메일 인증 완료" 안내 페이지로 이동하도록 명시적으로 지정한다. (Supabase 대시보드의
@@ -106,7 +183,7 @@ document.getElementById('signupForm').addEventListener('submit', async (e)=>{
   // 아직 없어도) DB의 가입 트리거(handle_new_user)가 profiles 행을 만들 때 바로 채워 넣는다.
   const { data, error } = await supabaseClient.auth.signUp({
     email, password,
-    options: { emailRedirectTo, data: { name, nickname, birth: birth || null } },
+    options: { emailRedirectTo, data: Object.assign({ name, nickname, birth: birth || null }, extra) },
   });
   btn.disabled = false; btn.textContent='가입하기';
   if(error){

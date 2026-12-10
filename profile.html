@@ -6,6 +6,14 @@
 <title>프로필 | With Partners</title>
 <link rel="stylesheet" href="assets/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .extra-head{margin:22px 0 10px;padding-top:16px;border-top:1px solid var(--line);font-weight:700;font-size:14px;color:var(--navy-950);}
+  .extra-head span,.field .hint{font-weight:400;opacity:.6;font-size:12px;}
+  .extra-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;}
+  .extra-grid select{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:#fff;font-family:inherit;color:inherit;}
+  .extra-grid select:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
+  @media (max-width:420px){.extra-grid{grid-template-columns:1fr;}}
+</style>
 </head>
 <body>
 <div class="navbar">
@@ -24,7 +32,7 @@
 </div>
 
 <div class="auth-card" style="max-width:100%;">
-  <h2 style="font-size:16px;margin:0 0 16px;color:var(--navy-950);">이름 / 별명 설정</h2>
+  <h2 style="font-size:16px;margin:0 0 16px;color:var(--navy-950);">내 정보 설정</h2>
   <form id="nicknameForm">
     <div class="field">
       <label>이름</label>
@@ -41,6 +49,14 @@
     <div class="field">
       <label>팩스번호 <span style="font-weight:400;opacity:.6;font-size:12px;">(선택, 보장분석표 해지리스트의 FAX에 사용)</span></label>
       <input type="text" id="faxInput" inputmode="tel" maxlength="20" placeholder="예: 0504-123-4567">
+    </div>
+    <div class="extra-head">팀원 정보 <span>(선택 · SM의 팀원관리 표에 표시돼요)</span></div>
+    <div class="extra-grid">
+      <div class="field"><label>핸드폰</label><input type="text" id="phoneInput" inputmode="tel" maxlength="13" placeholder="010-1234-5678"></div>
+      <div class="field"><label>통신사</label><select id="carrierInput"><option value="">선택 안 함</option><option>SKT</option><option>KT</option><option>LG</option><option>알뜰폰</option></select></div>
+      <div class="field"><label>사번</label><input type="text" id="empNoInput" maxlength="8" placeholder="A1234567" autocomplete="off" autocapitalize="characters"></div>
+      <div class="field"><label>MBTI</label><select id="mbtiInput"><option value="">선택 안 함</option></select></div>
+      <div class="field" style="grid-column:1/-1"><label>영문명 <span class="hint">(대문자)</span></label><input type="text" id="engNameInput" maxlength="40" placeholder="HONG GIL DONG" autocomplete="off" autocapitalize="characters"></div>
     </div>
     <button type="submit" class="btn-primary" id="saveBtn">저장</button>
   </form>
@@ -136,6 +152,36 @@ birthInput.addEventListener('input', (e)=>{
   e.target.value = out;
 });
 
+// ── 팀원 정보 입력 도우미 ──
+const EXTRA_IDS = { phone:'phoneInput', carrier:'carrierInput', emp_no:'empNoInput', mbti:'mbtiInput', eng_name:'engNameInput' };
+let myExtraLoaded = { phone:'', carrier:'', emp_no:'', mbti:'', eng_name:'' };
+function readExtraForm(){
+  const o = {};
+  Object.keys(EXTRA_IDS).forEach(function(k){ o[k] = String(document.getElementById(EXTRA_IDS[k]).value || '').trim(); });
+  o.eng_name = o.eng_name.replace(/\s+/g, ' ').toUpperCase();
+  o.emp_no = o.emp_no.toUpperCase();
+  return o;
+}
+(function(){
+  const mbti = document.getElementById('mbtiInput');
+  ['ISTJ','ISFJ','INFJ','INTJ','ISTP','ISFP','INFP','INTP','ESTP','ESFP','ENFP','ENTP','ESTJ','ESFJ','ENFJ','ENTJ'].forEach(function(t){
+    const o = document.createElement('option'); o.textContent = t; mbti.appendChild(o);
+  });
+  document.getElementById('engNameInput').addEventListener('input', function(e){
+    const v = e.target.value.toUpperCase().replace(/[^A-Z \-]/g, '');
+    if(v !== e.target.value) e.target.value = v;
+  });
+  document.getElementById('empNoInput').addEventListener('input', function(e){
+    const raw = e.target.value.toUpperCase();
+    const digits = raw.replace(/[^0-9]/g, '').slice(0, 7);
+    e.target.value = (raw.replace(/[^A-Z0-9]/g, '') ? 'A' : '') + digits;
+  });
+  document.getElementById('phoneInput').addEventListener('input', function(e){
+    const d = e.target.value.replace(/[^0-9]/g, '').slice(0, 11);
+    e.target.value = d.length > 7 ? d.slice(0,3)+'-'+d.slice(3, d.length-4)+'-'+d.slice(-4) : d.length > 3 ? d.slice(0,3)+'-'+d.slice(3) : d;
+  });
+})();
+
 (async ()=>{
   const session = await requireLogin();
   if(!session) return;
@@ -161,6 +207,14 @@ birthInput.addEventListener('input', (e)=>{
     document.getElementById('birthInput').value = attendanceBirth ? attendanceBirth.split('-').join('/') : '';
     myFaxLoaded = String(profile.fax || '').trim();
     document.getElementById('faxInput').value = myFaxLoaded;
+    // 팀원 정보: 저장된 값이 없으면 가입할 때 적은 값(계정 정보)을 미리 채워 둔다(저장을 눌러야 반영)
+    const meta = (session.user && session.user.user_metadata) || {};
+    Object.keys(EXTRA_IDS).forEach(function(k){
+      const v = String(profile[k] || '').trim();
+      myExtraLoaded[k] = v;
+      document.getElementById(EXTRA_IDS[k]).value = v || String(meta[k] || '').trim();
+    });
+    if(!myFaxLoaded && meta.fax) document.getElementById('faxInput').value = String(meta.fax).trim();
     coverStylesCache = await getCoverStyles();
     renderStyleGallery();
   }
@@ -197,6 +251,17 @@ document.getElementById('nicknameForm').addEventListener('submit', async (e)=>{
     }
     birth = m[1] + '-' + m[2] + '-' + m[3];
   }
+  const ex = readExtraForm();
+  if(ex.emp_no && !/^A\d{7}$/.test(ex.emp_no)){
+    msg.className = 'msg err show';
+    msg.textContent = '사번은 A1234567 형식(A + 숫자 7자리)으로 입력해주세요.';
+    return;
+  }
+  if(ex.eng_name && !/^[A-Z][A-Z \-]*$/.test(ex.eng_name)){
+    msg.className = 'msg err show';
+    msg.textContent = '영문명은 영어 대문자로 입력해주세요. (예: HONG GIL DONG)';
+    return;
+  }
   btn.disabled = true; btn.textContent = '저장 중...';
   // 생년월일을 한 번도 적은 적이 없고(null) 이번에도 비워뒀다면, 굳이 근태 프로필 행을
   // 새로 만들 필요가 없으니 RPC 호출 자체를 건너뛴다(joined_at이 "지금"으로 설정되는
@@ -204,19 +269,23 @@ document.getElementById('nicknameForm').addEventListener('submit', async (e)=>{
   const birthChanged = birth !== myAttendanceBirthLoaded;
   const faxVal = document.getElementById('faxInput').value.trim();
   const faxChanged = faxVal !== myFaxLoaded;
+  const extraVal = readExtraForm();
+  const extraChanged = Object.keys(EXTRA_IDS).some(function(k){ return extraVal[k] !== myExtraLoaded[k]; });
   const tasks = [updateMyName(nameVal), updateMyNickname(nicknameVal)];
   tasks.push(birthChanged ? updateMyAttendanceBirth(birth) : Promise.resolve(null));
   tasks.push(faxChanged ? updateMyFax(faxVal) : Promise.resolve(null));
+  tasks.push(extraChanged ? updateMyExtra(extraVal) : Promise.resolve(null));
   const results = await Promise.all(tasks);
-  const [nameResult, nicknameResult, birthResult, faxResult] = results;
+  const [nameResult, nicknameResult, birthResult, faxResult, extraResult] = results;
   btn.disabled = false; btn.textContent = '저장';
-  if(!nameResult.ok || !nicknameResult.ok || (birthResult && !birthResult.ok) || (faxResult && !faxResult.ok)){
+  if(!nameResult.ok || !nicknameResult.ok || (birthResult && !birthResult.ok) || (faxResult && !faxResult.ok) || (extraResult && !extraResult.ok)){
     msg.className = 'msg err show';
-    msg.textContent = '저장 실패: ' + (nameResult.message || nicknameResult.message || (birthResult && birthResult.message) || (faxResult && faxResult.message));
+    msg.textContent = '저장 실패: ' + (nameResult.message || nicknameResult.message || (birthResult && birthResult.message) || (faxResult && faxResult.message) || (extraResult && extraResult.message));
     return;
   }
   if(birthChanged) myAttendanceBirthLoaded = birth;
   if(faxChanged) myFaxLoaded = faxVal;
+  if(extraChanged) myExtraLoaded = extraVal;
   msg.className = 'msg ok show';
   msg.textContent = '저장되었습니다.';
 });

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>팀원관리 | With Partners</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .card-grid{grid-template-columns:1fr 1fr 1fr;gap:14px;}
+  .feature-card{padding:20px 20px;cursor:pointer;}
+  .feature-card .icon{margin-bottom:8px;font-size:26px;}
+  .feature-card h3{margin:0;}
+  .feature-card p{margin-top:4px;font-size:12.5px;}
+  @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
+  @media (max-width:640px){.card-grid{gap:10px;}.feature-card{padding:16px 14px;}.feature-card h3{font-size:15px;}
+    .navbar{padding:14px 16px;}.navbar nav a{margin-left:14px;}.dash-wrap{padding:32px 16px;}}
+  .team-wide{max-width:1240px;}
+  .back{display:inline-block;font-size:13px;color:var(--muted);margin-bottom:10px;}
+  .back:hover{color:var(--navy-900);}
+  .gate{background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px 22px;color:var(--muted);}
+
+  /* ── 노션 스타일 표 ── */
+  .nt{--bg:#191919;--fg:rgba(255,255,255,.86);--fg2:rgba(255,255,255,.46);--ln:rgba(255,255,255,.094);--hov:rgba(255,255,255,.035);
+      --btn:rgba(255,255,255,.08);--btnh:rgba(255,255,255,.14);--menu:#252525;--acc:#2383e2;--sel:rgba(35,131,226,.28);
+      background:var(--bg);color:var(--fg);border-radius:12px;padding:14px 0 18px;}
+  .nt.light{--bg:#ffffff;--fg:#37352f;--fg2:rgba(55,53,47,.55);--ln:rgba(55,53,47,.13);--hov:rgba(55,53,47,.035);
+      --btn:rgba(55,53,47,.06);--btnh:rgba(55,53,47,.12);--menu:#ffffff;--sel:rgba(35,131,226,.18);border:1px solid var(--line);}
+  .nt ::selection{background:var(--sel);}
+  .nt-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 16px 12px;}
+  .nt-bar .ttl{font-weight:700;font-size:15px;margin-right:auto;}
+  .nt-bar .ttl small{font-weight:500;color:var(--fg2);margin-left:6px;font-size:12.5px;}
+  .nt-btn{border:0;background:var(--btn);color:var(--fg);font:inherit;font-size:12.5px;padding:6px 10px;border-radius:6px;cursor:pointer;}
+  .nt-btn:hover{background:var(--btnh);}
+  .nt-hint{padding:0 16px 10px;font-size:12px;color:var(--fg2);}
+  .nt-scroll{overflow-x:auto;padding:0 16px;}
+  .nt table{border-collapse:collapse;table-layout:fixed;font-size:14px;}
+  .nt th,.nt td{border:1px solid var(--ln);text-align:left;vertical-align:middle;}
+  .nt tr > :first-child{border-left:0;}
+  .nt tr > :last-child{border-right:0;}
+  .nt th{font-weight:500;color:var(--fg2);font-size:13.5px;height:34px;padding:0;position:relative;user-select:none;}
+  .nt th .hd{display:flex;align-items:center;gap:6px;padding:0 8px;height:34px;cursor:pointer;white-space:nowrap;overflow:hidden;}
+  .nt th .hd:hover{background:var(--hov);}
+  .nt th .hd svg{flex:none;opacity:.8;}
+  .nt th .hd span{overflow:hidden;text-overflow:ellipsis;}
+  .nt th.drop-l{box-shadow:inset 3px 0 0 var(--acc);}
+  .nt th.drop-r{box-shadow:inset -3px 0 0 var(--acc);}
+  .nt th.dragging{opacity:.4;}
+  .nt th .rs{position:absolute;top:0;right:-3px;width:6px;height:100%;cursor:col-resize;z-index:2;}
+  .nt th .rs:hover,.nt th .rs.on{background:var(--acc);opacity:.6;}
+  .nt th.plus{width:44px;}
+  .nt th.plus .hd{justify-content:center;font-size:18px;padding:0;}
+  .nt td{height:34px;padding:0 8px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .nt td.nm{font-weight:600;}
+  .nt td.nm .pg{display:inline-block;vertical-align:-3px;margin-right:6px;opacity:.75;}
+  .nt td.mut{color:var(--fg2);}
+  .nt td.edit{cursor:text;}
+  .nt td.edit:empty::after{content:"";}
+  .nt tbody tr:hover td{background:var(--hov);}
+  .nt tbody td.sel{background:var(--sel) !important;}
+  .nt tbody td.sel .cp{display:none !important;}
+  .nt table.blk{user-select:none;}
+  .nt-selbtn{position:fixed;z-index:55;border:0;background:var(--acc);color:#fff;font:inherit;font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:6px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);}
+  .nt td .cp{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:5px;border:0;
+      background:var(--menu);box-shadow:0 0 0 1px var(--ln);color:var(--fg2);cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;user-select:none;}
+  .nt td .cp:hover{color:var(--fg);background:var(--btnh);}
+  .nt td:hover .cp,.nt td.act .cp{display:flex;}
+  .nt td input.ed{width:100%;height:30px;border:0;outline:2px solid var(--acc);border-radius:3px;background:var(--bg);color:var(--fg);font:inherit;padding:0 6px;}
+  .nt .nt-empty{padding:26px 16px;color:var(--fg2);font-size:13.5px;}
+  .nt-menu{position:fixed;z-index:50;min-width:200px;max-width:260px;background:var(--menu);color:var(--fg);border-radius:8px;
+      box-shadow:0 0 0 1px var(--ln),0 8px 24px rgba(0,0,0,.35);padding:6px;font-size:13.5px;}
+  .nt-menu .it{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:5px;cursor:pointer;}
+  .nt-menu .it:hover{background:var(--btnh);}
+  .nt-menu .it.danger{color:#eb5757;}
+  .nt-menu .lb{padding:6px 9px 4px;font-size:11.5px;color:var(--fg2);}
+  .nt-menu input{width:100%;box-sizing:border-box;border:0;outline:1px solid var(--ln);border-radius:5px;background:var(--btn);color:var(--fg);font:inherit;padding:7px 9px;margin:2px 0 4px;}
+  .nt-menu input:focus{outline:2px solid var(--acc);}
+  .nt-menu .sep{height:1px;background:var(--ln);margin:5px 2px;}
+  .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
+      z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
+  .toast.on{opacity:1;}
+</style>
+</head>
+<body>
+<div class="navbar">
+<a href="dashboard.html" class="brand">With <span>Partners</span></a>
+<nav><a href="dashboard.html">대시보드</a><a href="profile.html">프로필</a><a href="#" id="logoutLink">로그아웃</a></nav>
+</div>
+
+<!-- 첫 화면: 대시보드처럼 항목 박스 -->
+<div class="dash-wrap" id="homeView" style="display:none">
+  <h1>팀원관리</h1>
+  <p class="sub">팀을 관리할 항목을 선택해주세요</p>
+  <div class="card-grid">
+    <a href="team.html?v=info" class="feature-card" data-view="info">
+      <div class="icon">📇</div>
+      <h3>팀원정보</h3>
+      <p>사번 · 연락처 · 영문명 한눈에</p>
+    </a>
+    <!-- 새 항목은 여기에 같은 모양의 <a class="feature-card"> 를 추가하면 됩니다 -->
+  </div>
+</div>
+
+<!-- 팀원정보 -->
+<div class="dash-wrap team-wide" id="infoView" style="display:none">
+  <a class="back" href="team.html">← 팀원관리</a>
+  <div class="nt" id="nt">
+    <div class="nt-bar">
+      <div class="ttl">팀원정보<small id="ntCount"></small></div>
+      <button class="nt-btn" id="copyAllBtn" type="button">표 전체 복사</button>
+      <button class="nt-btn" id="themeBtn" type="button">밝게</button>
+      <button class="nt-btn" id="reloadBtn" type="button">새로고침</button>
+    </div>
+    <div class="nt-hint">칸에 마우스를 올리면 복사 버튼이 나와요 · 여러 칸을 드래그해서 고르면 한 번에 복사돼요(Ctrl+C) · 머리글을 끌어서 순서를 바꾸고, 오른쪽 + 로 항목을 추가해요 · 직접 만든 항목은 칸을 두 번 눌러 입력해요</div>
+    <div class="nt-scroll"><div id="ntTable" class="nt-empty">불러오는 중...</div></div>
+  </div>
+</div>
+
+<div class="dash-wrap" id="gateView" style="display:none">
+  <h1>팀원관리</h1>
+  <div class="gate" id="gateMsg">팀원관리는 SM만 볼 수 있어요.</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="assets/supabase-client.js"></script>
+<script>
+/* ============================================================================
+   팀원관리 — SM(팀벌금 직급 SM, 관리자는 SM으로 취급)만 볼 수 있다.
+   팀원 목록은 서버 함수 team_member_list 가 권한을 판단한다
+   (관리자: 전체 / 일반 SM: 본인 + 팀벌금에서 지정한 담당 팀원과 그 하부).
+   표 설정(항목 순서·너비·직접 만든 항목과 그 값)은 SM 별로 team_sheet 에 저장된다.
+   ============================================================================ */
+const ICON = {
+  text: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="12" height="1.6" rx=".8"/><rect x="2" y="7.2" width="9" height="1.6" rx=".8"/><rect x="2" y="11.4" width="6" height="1.6" rx=".8"/></svg>',
+  title: '<svg width="15" height="14" viewBox="0 0 18 16" fill="currentColor"><text x="0" y="12.5" font-size="12.5" font-weight="600" font-family="Arial,sans-serif">Aa</text></svg>',
+  page: '<svg class="pg" width="14" height="16" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 1.5h6l3 3v10h-9z"/><path d="M8.5 1.5v3h3"/></svg>',
+  copy: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.2" y="5.2" width="8.3" height="8.3" rx="1.6"/><path d="M10.8 3.2V3.1c0-.9-.7-1.6-1.6-1.6H3.1c-.9 0-1.6.7-1.6 1.6v6.1c0 .9.7 1.6 1.6 1.6h.1"/></svg>'
+};
+
+/* 기본 항목. 값은 서버에서 받은 팀원(m)에서 꺼낸다. */
+function yymmdd(d){ return d ? String(d).replace(/-/g, '').slice(2, 8) : ''; }
+function phoneFmt(p){
+  const d = String(p || '').replace(/[^0-9]/g, '');
+  if(d.length === 11) return d.slice(0,3) + '-' + d.slice(3,7) + '-' + d.slice(7);
+  if(d.length === 10) return d.slice(0,3) + '-' + d.slice(3,6) + '-' + d.slice(6);
+  return String(p || '');
+}
+const BUILTIN = {
+  name:     { label: '이름',     w: 110, get: m => m.name || m.nickname || String(m.email || '').split('@')[0] },
+  grade:    { label: '직급',     w: 72,  get: m => m.grade || '' },
+  emp_no:   { label: '사번',     w: 104, get: m => m.emp_no || '' },
+  phone:    { label: '핸드폰',   w: 140, get: m => phoneFmt(m.phone) },
+  carrier:  { label: '통신사',   w: 80,  get: m => m.carrier || '' },
+  eng_name: { label: '영문명',   w: 180, get: m => m.eng_name || '' },
+  birth:    { label: '생년월일', w: 92,  get: m => yymmdd(m.birth) },
+  email:    { label: '이메일',   w: 230, get: m => m.email || '' },
+  fax:      { label: '팩스번호', w: 132, get: m => m.fax || '' },
+  mbti:     { label: 'MBTI',     w: 80,  get: m => m.mbti || '' },
+  nickname: { label: '별명',     w: 120, get: m => m.nickname || '' },
+};
+const DEFAULT_COLS = ['name','grade','emp_no','phone','carrier','eng_name','birth','email'].map(k => ({ key: k }));
+
+let ME = null;           // 내 프로필
+let MEMBERS = [];        // 정렬된 팀원
+let SHEET = { columns: DEFAULT_COLS.slice(), cells: {} };
+let sheetStore = 'db';   // team_sheet 테이블이 없으면 'local'
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+function colLabel(c){ return c.label || (BUILTIN[c.key] ? BUILTIN[c.key].label : '항목'); }
+function colWidth(c){ return c.w || (BUILTIN[c.key] ? BUILTIN[c.key].w : 140); }
+function isCustom(c){ return !BUILTIN[c.key]; }
+function cellValue(m, c){
+  if(BUILTIN[c.key]) return BUILTIN[c.key].get(m);
+  const row = SHEET.cells[m.uid] || {};
+  return row[c.key] || '';
+}
+
+let toastTimer = null;
+function toast(t){
+  const el = document.getElementById('toast');
+  el.textContent = t; el.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1300);
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(_){} ta.remove();
+  }
+}
+
+/* ── 저장 ── */
+let saveTimer = null;
+function saveSheet(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = { owner: ME.id, columns: SHEET.columns, cells: SHEET.cells, updated_at: new Date().toISOString() };
+    if(sheetStore === 'db'){
+      const { error } = await supabaseClient.from('team_sheet').upsert(payload);
+      if(!error) return;
+      console.error(error); sheetStore = 'local';
+    }
+    try{ localStorage.setItem('wp_team_sheet_' + ME.id, JSON.stringify(payload)); }catch(_){}
+  }, 500);
+}
+async function loadSheet(){
+  const { data, error } = await supabaseClient.from('team_sheet').select('columns, cells').eq('owner', ME.id).maybeSingle();
+  let src = data;
+  if(error){
+    console.error(error); sheetStore = 'local';
+    try{ src = JSON.parse(localStorage.getItem('wp_team_sheet_' + ME.id) || 'null'); }catch(_){ src = null; }
+  }
+  if(src && Array.isArray(src.columns) && src.columns.length){
+    SHEET.columns = src.columns.filter(c => c && c.key);
+    if(!SHEET.columns.some(c => c.key === 'name')) SHEET.columns.unshift({ key: 'name' });
+  }
+  if(src && src.cells && typeof src.cells === 'object') SHEET.cells = src.cells;
+}
+
+/* ── 팀원 목록: 사번 낮은 순 → 사번 없는 사람은 맨 아래 ── */
+async function loadMembers(){
+  const { data, error } = await supabaseClient.rpc('team_member_list');
+  if(error){ throw error; }
+  const list = (data || []).slice();
+  list.sort((a, b) => {
+    const ea = a.emp_no || '', eb = b.emp_no || '';
+    if(ea && !eb) return -1;
+    if(!ea && eb) return 1;
+    if(ea !== eb) return ea < eb ? -1 : 1;
+    return BUILTIN.name.get(a).localeCompare(BUILTIN.name.get(b), 'ko');
+  });
+  MEMBERS = list;
+}
+
+/* ── 그리기 ── */
+function render(){
+  const box = document.getElementById('ntTable');
+  document.getElementById('ntCount').textContent = MEMBERS.length + '명';
+  const cols = SHEET.columns;
+  const total = cols.reduce((s, c) => s + colWidth(c), 0) + 44;
+  let h = '<table style="width:' + total + 'px"><colgroup>';
+  cols.forEach(c => { h += '<col style="width:' + colWidth(c) + 'px">'; });
+  h += '<col style="width:44px"></colgroup><thead><tr>';
+  cols.forEach((c, i) => {
+    h += '<th draggable="true" data-i="' + i + '"><div class="hd" title="' + esc(colLabel(c)) + '">' +
+         (c.key === 'name' ? ICON.title : ICON.text) + '<span>' + esc(colLabel(c)) + '</span></div><div class="rs" data-i="' + i + '"></div></th>';
+  });
+  h += '<th class="plus"><div class="hd" id="plusBtn" title="항목 추가">+</div></th></tr></thead><tbody>';
+  if(!MEMBERS.length){
+    h += '<tr><td colspan="' + (cols.length + 1) + '" class="mut">표시할 팀원이 없어요.</td></tr>';
+  }
+  MEMBERS.forEach(m => {
+    h += '<tr data-uid="' + esc(m.uid) + '">';
+    cols.forEach(c => {
+      const v = cellValue(m, c);
+      const cls = (c.key === 'name' ? 'nm' : '') + (isCustom(c) ? ' edit' : '');
+      h += '<td class="' + cls.trim() + '" data-k="' + esc(c.key) + '"' + (v ? ' title="' + esc(v) + '"' : '') + '>' +
+           (c.key === 'name' ? ICON.page : '') + esc(v) +
+           (v ? '<button type="button" class="cp" title="복사" tabindex="-1">' + ICON.copy + '</button>' : '') + '</td>';
+    });
+    h += '<td></td></tr>';
+  });
+  h += '</tbody></table>';
+  box.className = '';
+  box.innerHTML = h;
+  if(typeof clearBlk === 'function') clearBlk();
+}
+
+/* 칸 복사 버튼 / 터치 기기에서는 칸을 누르면 복사 버튼이 보인다 */
+document.addEventListener('click', e => {
+  const cp = e.target.closest('.nt td .cp');
+  if(cp){
+    e.preventDefault(); e.stopPropagation();
+    const td = cp.closest('td'), tr = td.closest('tr');
+    const m = MEMBERS.find(x => x.uid === tr.dataset.uid);
+    const c = SHEET.columns.find(x => x.key === td.dataset.k);
+    if(m && c){ copyText(cellValue(m, c)); toast('복사했어요: ' + cellValue(m, c)); }
+    return;
+  }
+  const td = e.target.closest('.nt tbody td');
+  document.querySelectorAll('.nt td.act').forEach(x => { if(x !== td) x.classList.remove('act'); });
+  if(td) td.classList.add('act');
+});
+
+/* ── 드래그로 여러 칸 고르기 (엑셀처럼 네모 범위) ──
+   한 칸 안에서 끌면 글자 일부 선택(브라우저 기본), 다른 칸으로 넘어가면 네모 범위 선택으로 바뀐다.
+   고른 범위는 Ctrl+C(⌘C) 또는 나타나는 「복사」 버튼으로 복사 — 칸은 탭, 줄은 줄바꿈이라 엑셀/노션에 그대로 붙는다. */
+let blk = null;  // { r0, c0, r1, c1 }
+let blkDrag = null;
+function tdPos(td){
+  const tr = td.parentElement;
+  return { r: [...tr.parentElement.children].indexOf(tr), c: SHEET.columns.findIndex(c => c.key === td.dataset.k) };
+}
+function paintBlk(){
+  document.querySelectorAll('.nt td.sel').forEach(x => x.classList.remove('sel'));
+  if(!blk) return;
+  const rows = document.querySelectorAll('#ntTable tbody tr');
+  const ra = Math.min(blk.r0, blk.r1), rb = Math.max(blk.r0, blk.r1), ca = Math.min(blk.c0, blk.c1), cb = Math.max(blk.c0, blk.c1);
+  for(let r = ra; r <= rb; r++){
+    const tds = rows[r] ? rows[r].querySelectorAll('td[data-k]') : [];
+    for(let c = ca; c <= cb; c++) if(tds[c]) tds[c].classList.add('sel');
+  }
+}
+function blkText(){
+  const ra = Math.min(blk.r0, blk.r1), rb = Math.max(blk.r0, blk.r1), ca = Math.min(blk.c0, blk.c1), cb = Math.max(blk.c0, blk.c1);
+  const out = [];
+  for(let r = ra; r <= rb; r++){
+    const m = MEMBERS[r]; if(!m) continue;
+    const line = [];
+    for(let c = ca; c <= cb; c++) line.push(cellValue(m, SHEET.columns[c]));
+    out.push(line.join('\t'));
+  }
+  return { text: out.join('\n'), n: (rb - ra + 1) * (cb - ca + 1) };
+}
+let selBtn = null;
+function clearBlk(){
+  blk = null; paintBlk();
+  if(selBtn){ selBtn.remove(); selBtn = null; }
+}
+document.addEventListener('mousedown', e => {
+  if(e.button !== 0) return;
+  if(selBtn && e.target === selBtn) return;
+  const td = e.target.closest && e.target.closest('#ntTable tbody td[data-k]');
+  if(!td || e.target.closest('.cp') || e.target.closest('input')){ if(!e.target.closest('.nt-selbtn')) clearBlk(); return; }
+  clearBlk();
+  const p = tdPos(td);
+  blkDrag = { r0: p.r, c0: p.c, td: td };
+});
+document.addEventListener('mousemove', e => {
+  if(!blkDrag) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const td = el && el.closest && el.closest('#ntTable tbody td[data-k]');
+  if(!td) return;
+  if(td === blkDrag.td && !blk) return; // 아직 한 칸 안 → 글자 선택
+  const p = tdPos(td);
+  if(!blk){
+    window.getSelection().removeAllRanges();
+    document.querySelector('#ntTable table').classList.add('blk');
+  }
+  blk = { r0: blkDrag.r0, c0: blkDrag.c0, r1: p.r, c1: p.c };
+  paintBlk();
+});
+document.addEventListener('mouseup', e => {
+  if(!blkDrag) return;
+  blkDrag = null;
+  const t = document.querySelector('#ntTable table'); if(t) t.classList.remove('blk');
+  if(!blk) return;
+  const { n } = blkText();
+  selBtn = document.createElement('button');
+  selBtn.type = 'button'; selBtn.className = 'nt-selbtn';
+  selBtn.textContent = '선택한 ' + n + '칸 복사';
+  document.getElementById('nt').appendChild(selBtn);
+  selBtn.style.left = Math.min(e.clientX + 10, window.innerWidth - selBtn.offsetWidth - 8) + 'px';
+  selBtn.style.top = Math.min(e.clientY + 12, window.innerHeight - 40) + 'px';
+  selBtn.onclick = () => { const r = blkText(); copyText(r.text); toast(r.n + '칸 복사했어요'); clearBlk(); };
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape') clearBlk(); });
+window.addEventListener('scroll', () => { if(selBtn){ selBtn.remove(); selBtn = null; } }, true);
+
+/* 복사(Ctrl+C): 네모 범위가 있으면 그 범위를, 여러 칸에 걸친 글자 선택이면 칸 단위로 */
+document.addEventListener('copy', e => {
+  if(blk && !(document.activeElement && document.activeElement.tagName === 'INPUT')){
+    const r = blkText();
+    e.clipboardData.setData('text/plain', r.text);
+    e.preventDefault();
+    toast(r.n + '칸 복사했어요');
+    return;
+  }
+  const sel = window.getSelection();
+  if(!sel || sel.isCollapsed) return;
+  const table = document.querySelector('#ntTable table');
+  if(!table) return;
+  const range = sel.getRangeAt(0);
+  if(!table.contains(range.commonAncestorContainer) && range.commonAncestorContainer !== table) return;
+  const tds = [...table.querySelectorAll('tbody td[data-k]')].filter(td => sel.containsNode(td, true));
+  if(tds.length < 2) return; // 한 칸 안의 일부 글자만 고른 경우는 브라우저 기본 복사
+  const rows = new Map();
+  tds.forEach(td => {
+    const tr = td.parentElement;
+    if(!rows.has(tr)) rows.set(tr, []);
+    rows.get(tr).push(td.textContent.trim());
+  });
+  const text = [...rows.values()].map(r => r.join('\t')).join('\n');
+  e.clipboardData.setData('text/plain', text);
+  e.preventDefault();
+  toast(tds.length + '칸 복사했어요');
+});
+
+document.getElementById('copyAllBtn').addEventListener('click', () => {
+  const cols = SHEET.columns;
+  const lines = [cols.map(colLabel).join('\t')].concat(MEMBERS.map(m => cols.map(c => cellValue(m, c)).join('\t')));
+  copyText(lines.join('\n'));
+  toast('표 전체(' + MEMBERS.length + '명)를 복사했어요 — 엑셀/노션에 붙여넣기');
+});
+
+/* ── 머리글 끌어서 순서 바꾸기 ── */
+let dragFrom = -1;
+document.addEventListener('dragstart', e => {
+  const th = e.target.closest && e.target.closest('.nt th[draggable]');
+  if(!th) return;
+  dragFrom = +th.dataset.i;
+  th.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try{ e.dataTransfer.setData('text/plain', colLabel(SHEET.columns[dragFrom])); }catch(_){}
+});
+function clearDrop(){ document.querySelectorAll('.nt th.drop-l,.nt th.drop-r').forEach(x => x.classList.remove('drop-l', 'drop-r')); }
+document.addEventListener('dragover', e => {
+  if(dragFrom < 0) return;
+  const th = e.target.closest && e.target.closest('.nt th');
+  if(!th) return;
+  e.preventDefault();
+  clearDrop();
+  if(th.classList.contains('plus')){ th.classList.add('drop-l'); return; }
+  const r = th.getBoundingClientRect();
+  th.classList.add(e.clientX < r.left + r.width / 2 ? 'drop-l' : 'drop-r');
+});
+document.addEventListener('drop', e => {
+  if(dragFrom < 0) return;
+  const th = e.target.closest && e.target.closest('.nt th');
+  if(!th) return;
+  e.preventDefault();
+  let to;
+  if(th.classList.contains('plus')) to = SHEET.columns.length;
+  else {
+    const r = th.getBoundingClientRect();
+    to = +th.dataset.i + (e.clientX < r.left + r.width / 2 ? 0 : 1);
+  }
+  const col = SHEET.columns.splice(dragFrom, 1)[0];
+  if(to > dragFrom) to--;
+  SHEET.columns.splice(to, 0, col);
+  dragFrom = -1; clearDrop(); render(); saveSheet();
+});
+document.addEventListener('dragend', () => {
+  dragFrom = -1; clearDrop();
+  document.querySelectorAll('.nt th.dragging').forEach(x => x.classList.remove('dragging'));
+});
+
+/* ── 항목 너비 조절 (머리글 오른쪽 끝을 끌기) ── */
+document.addEventListener('mousedown', e => {
+  const rs = e.target.closest && e.target.closest('.nt th .rs');
+  if(!rs) return;
+  e.preventDefault(); e.stopPropagation();
+  const th = rs.parentElement; th.draggable = false; rs.classList.add('on');
+  const i = +rs.dataset.i, c = SHEET.columns[i], x0 = e.clientX, w0 = colWidth(c);
+  const colEl = document.querySelectorAll('#ntTable col')[i], table = document.querySelector('#ntTable table');
+  const t0 = parseFloat(table.style.width);
+  function mv(ev){
+    const w = Math.max(56, Math.min(600, w0 + ev.clientX - x0));
+    c.w = w; colEl.style.width = w + 'px'; table.style.width = (t0 + w - w0) + 'px';
+  }
+  function up(){
+    document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
+    th.draggable = true; rs.classList.remove('on'); saveSheet();
+  }
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+});
+
+/* ── 메뉴 (머리글 누르기 / + 버튼) ── */
+let menuEl = null;
+function closeMenu(){ if(menuEl){ menuEl.remove(); menuEl = null; } }
+function openMenu(anchor, html, bind){
+  closeMenu();
+  menuEl = document.createElement('div');
+  menuEl.className = 'nt-menu';
+  menuEl.innerHTML = html;
+  document.getElementById('nt').appendChild(menuEl);
+  const r = anchor.getBoundingClientRect(), mw = menuEl.offsetWidth;
+  menuEl.style.top = Math.min(r.bottom + 4, window.innerHeight - menuEl.offsetHeight - 8) + 'px';
+  menuEl.style.left = Math.max(8, Math.min(r.left, window.innerWidth - mw - 8)) + 'px';
+  bind(menuEl);
+  const inp = menuEl.querySelector('input'); if(inp){ inp.focus(); inp.select(); }
+}
+document.addEventListener('mousedown', e => { if(menuEl && !menuEl.contains(e.target) && !e.target.closest('.nt th .hd')) closeMenu(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeMenu(); });
+window.addEventListener('scroll', closeMenu, true);
+
+document.addEventListener('click', e => {
+  const hd = e.target.closest && e.target.closest('.nt th .hd');
+  if(!hd) return;
+  if(hd.id === 'plusBtn') return openPlusMenu(hd);
+  const i = +hd.parentElement.dataset.i, c = SHEET.columns[i];
+  openMenu(hd,
+    '<div class="lb">항목 이름</div><input id="mnName" maxlength="30" value="' + esc(colLabel(c)) + '">' +
+    '<div class="it" id="mnL">← 왼쪽으로</div><div class="it" id="mnR">오른쪽으로 →</div>' +
+    (c.key === 'name' ? '' : '<div class="sep"></div><div class="it danger" id="mnDel">' + (isCustom(c) ? '항목 삭제 (입력한 값도 삭제)' : '표에서 숨기기 (+ 에서 다시 추가)') + '</div>'),
+    m => {
+      const inp = m.querySelector('#mnName');
+      function rename(){
+        const v = inp.value.trim();
+        if(isCustom(c)) c.label = v || c.label;
+        else if(!v || v === BUILTIN[c.key].label) delete c.label; else c.label = v;
+        render(); saveSheet();
+      }
+      inp.addEventListener('keydown', ev => { if(ev.key === 'Enter'){ rename(); closeMenu(); } });
+      inp.addEventListener('change', rename);
+      m.querySelector('#mnL').onclick = () => { if(i > 0){ SHEET.columns.splice(i - 1, 0, SHEET.columns.splice(i, 1)[0]); render(); saveSheet(); } closeMenu(); };
+      m.querySelector('#mnR').onclick = () => { if(i < SHEET.columns.length - 1){ SHEET.columns.splice(i + 1, 0, SHEET.columns.splice(i, 1)[0]); render(); saveSheet(); } closeMenu(); };
+      const del = m.querySelector('#mnDel');
+      if(del) del.onclick = () => {
+        if(isCustom(c)){
+          if(!confirm('「' + colLabel(c) + '」 항목과 입력한 값을 모두 지울까요?')) return;
+          Object.keys(SHEET.cells).forEach(u => { if(SHEET.cells[u]) delete SHEET.cells[u][c.key]; });
+        }
+        SHEET.columns.splice(i, 1); closeMenu(); render(); saveSheet();
+      };
+    });
+});
+
+function openPlusMenu(anchor){
+  const shown = new Set(SHEET.columns.map(c => c.key));
+  const hidden = Object.keys(BUILTIN).filter(k => !shown.has(k));
+  openMenu(anchor,
+    '<div class="lb">새 항목 만들기</div><input id="mnNew" maxlength="30" placeholder="예: 구글드라이브아이디">' +
+    '<div class="it" id="mnAdd">+ 만들기</div>' +
+    (hidden.length ? '<div class="sep"></div><div class="lb">기본 항목 다시 보이기</div>' +
+      hidden.map(k => '<div class="it" data-add="' + k + '">' + ICON.text + ' ' + esc(BUILTIN[k].label) + '</div>').join('') : ''),
+    m => {
+      const inp = m.querySelector('#mnNew');
+      function add(){
+        const v = inp.value.trim();
+        if(!v){ inp.focus(); return; }
+        SHEET.columns.push({ key: 'c_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label: v });
+        closeMenu(); render(); saveSheet();
+        const sc = document.querySelector('.nt-scroll'); sc.scrollLeft = sc.scrollWidth;
+      }
+      inp.addEventListener('keydown', ev => { if(ev.key === 'Enter') add(); });
+      m.querySelector('#mnAdd').onclick = add;
+      m.querySelectorAll('[data-add]').forEach(el => el.onclick = () => {
+        SHEET.columns.push({ key: el.dataset.add }); closeMenu(); render(); saveSheet();
+      });
+    });
+}
+
+/* ── 직접 만든 항목: 칸을 두 번 눌러 입력 ── */
+document.addEventListener('dblclick', e => {
+  const td = e.target.closest && e.target.closest('.nt td.edit');
+  if(!td || td.querySelector('input')) return;
+  const uid = td.parentElement.dataset.uid, key = td.dataset.k;
+  const cur = (SHEET.cells[uid] || {})[key] || '';
+  window.getSelection().removeAllRanges();
+  td.innerHTML = '<input class="ed" maxlength="200">';
+  const inp = td.firstChild; inp.value = cur; inp.focus();
+  let done = false;
+  function finish(save){
+    if(done) return; done = true;
+    if(save){
+      const v = inp.value.trim();
+      SHEET.cells[uid] = SHEET.cells[uid] || {};
+      if(v) SHEET.cells[uid][key] = v; else delete SHEET.cells[uid][key];
+      saveSheet();
+    }
+    render();
+  }
+  inp.addEventListener('keydown', ev => {
+    if(ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
+    else if(ev.key === 'Escape'){ finish(false); }
+  });
+  inp.addEventListener('blur', () => finish(true));
+});
+
+/* ── 밝게/어둡게 ── */
+function applyTheme(t){
+  document.getElementById('nt').classList.toggle('light', t === 'light');
+  document.getElementById('themeBtn').textContent = t === 'light' ? '어둡게' : '밝게';
+}
+let theme = 'dark';
+try{ theme = localStorage.getItem('wp_team_theme') || 'dark'; }catch(_){}
+applyTheme(theme);
+document.getElementById('themeBtn').addEventListener('click', () => {
+  theme = theme === 'light' ? 'dark' : 'light'; applyTheme(theme);
+  try{ localStorage.setItem('wp_team_theme', theme); }catch(_){}
+});
+
+async function showInfo(){
+  const box = document.getElementById('ntTable');
+  box.className = 'nt-empty'; box.textContent = '불러오는 중...';
+  try{
+    await Promise.all([loadMembers(), loadSheet()]);
+    render();
+  }catch(err){
+    console.error(err);
+    box.className = 'nt-empty';
+    box.textContent = /team_member_list/.test(err.message || '') ? '팀원 목록 기능이 아직 준비되지 않았어요(DB 설정 필요).' : ('불러오지 못했어요: ' + (err.message || err));
+  }
+}
+document.getElementById('reloadBtn').addEventListener('click', showInfo);
+
+document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
+
+(async () => {
+  const session = await requireLogin();
+  if(!session) return;
+  ME = await getMyProfile();
+  const grade = ME ? await getMyTeamGrade(ME) : null;
+  if(grade !== 'SM'){
+    document.getElementById('gateView').style.display = '';
+    document.getElementById('gateMsg').innerHTML = '팀원관리는 SM만 볼 수 있어요. <a href="dashboard.html">대시보드로 돌아가기</a>';
+    return;
+  }
+  const v = new URLSearchParams(location.search).get('v');
+  if(v === 'info'){
+    document.getElementById('infoView').style.display = '';
+    showInfo();
+  } else {
+    document.getElementById('homeView').style.display = '';
+  }
+})();
+</script>
+</body>
+</html>
