@@ -115,7 +115,14 @@ td.surg-hit{background:var(--pink);}
 .legend span{display:inline-flex; align-items:center; gap:6px;}
 .swatch{width:12px;height:12px;border-radius:3px; display:inline-block;}
 .textbox{white-space:pre-wrap; background:#fff; border:1px solid var(--line); border-radius:10px;padding:18px; font-size:13px; max-height:520px; overflow:auto; font-family:var(--mono); line-height:1.6;}
-.copy-row{display:flex; align-items:center; gap:10px; margin-bottom:10px;}
+.copy-row{display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;}
+.hd-name input{width:96px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit;}
+.rx-toggle{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:12.5px;color:var(--ink-soft);cursor:pointer;user-select:none;}
+.rx-toggle input{display:none;}
+.rx-sw{width:34px;height:19px;border-radius:999px;background:#c9ced6;position:relative;transition:.15s;flex:0 0 auto;}
+.rx-sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.25);}
+.rx-toggle input:checked + .rx-sw{background:#22a35a;}
+.rx-toggle input:checked + .rx-sw::after{left:17px;}
 button.copybtn.copied{background:#dff0d8; border-color:#b9dcae; color:#2f7d4d;}
 .copied-msg{font-size:12.5px; color:#2f7d4d; font-weight:600; opacity:0; transition:opacity .15s;}
 .copied-msg.show{opacity:1;}
@@ -211,11 +218,11 @@ button.secondary:hover{background:#e2eee2;}
       <div class="meta" id="rowMeta"></div>
     </div>
     <div class="panel" id="p-a">
-      <div class="copy-row"><button class="secondary copybtn" id="copyBtnA" type="button">📋 간편 고지사항 복사</button><span class="copied-msg" id="copyMsgA"></span></div>
+      <div class="copy-row"><button class="secondary copybtn" id="copyBtnA" type="button">📋 간편 고지사항 복사</button><span class="copied-msg" id="copyMsgA"></span><span class="hd-name"><input type="text" class="hdName" placeholder="고객명" maxlength="20" autocomplete="off" title="복사할 때 맨 위에 「✅ㅁㅁㅁ님 설계심사 부탁드립니다」로 들어가요"></span><label class="rx-toggle" style="display:none;"><input type="checkbox" class="rxOn" checked><span class="rx-sw"></span><span class="rx-lb">처방조제</span></label></div>
       <div class="textbox" id="textA"></div>
     </div>
     <div class="panel" id="p-b">
-      <div class="copy-row"><button class="secondary copybtn" id="copyBtnB" type="button">📋 표준체 고지사항 복사</button><span class="copied-msg" id="copyMsgB"></span></div>
+      <div class="copy-row"><button class="secondary copybtn" id="copyBtnB" type="button">📋 표준체 고지사항 복사</button><span class="copied-msg" id="copyMsgB"></span><span class="hd-name"><input type="text" class="hdName" placeholder="고객명" maxlength="20" autocomplete="off" title="복사할 때 맨 위에 「✅ㅁㅁㅁ님 설계심사 부탁드립니다」로 들어가요"></span><label class="rx-toggle" style="display:none;"><input type="checkbox" class="rxOn" checked><span class="rx-sw"></span><span class="rx-lb">처방조제</span></label></div>
       <div class="textbox" id="textB"></div>
     </div>
     <div class="panel" id="p-c">
@@ -323,7 +330,7 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
 <script>
 const EXCLUDE_LIST = ["수술팩","구강내소염수술","발치,치근, 치조골성형술 등","결막결석제거술","결막이물제거술","안저 광응고술",
 "치관확장술[1치당](치은 절제술)","치주소파술","악관절탈구비관혈적정복","후두소작술","치석제거","치주소파술 후","치은신부착술",
-"교합조정술","치은절제술","세포질내","첩모발거술","자궁경부(질)약물소작술","비인강소작","발치술[1치당]-","치근활택술",
+"교합조정술","치은절제술","세포질내","첩모발거술","자궁경부(질)약물소작술","비인강소작","치근활택술", // 발치술은 수술로 잡는다(제외 목록에서 뺌)
 "수술후처치[1일당]-단순 처치","화술 실시","간단한검사또는 관절액이동술포함"];
 // ===== 치아보험 고지 설정 (직접 고치는 곳) =====
 // 1) codes에 적은 진단코드로 시작하는 진단을 years년 이내에 받은 적이 있으면 '치아보험' 탭에 표시 (쉼표로 여러 개)
@@ -343,7 +350,7 @@ const DENTAL_TREAT_GROUPS = [
 ];
 function treatGroupsOf(name){ const s=String(name||""); return DENTAL_TREAT_GROUPS.filter(g=>g.re.test(s) && !(g.not && g.not.test(s))); }
 // 3) 간편/표준체 고지사항에는 치과 진료를 싣지 않고, 수술내역에 아래 단어가 있는 경우만 싣는다
-const DENTAL_MAJOR_RE = /임플란트|implant|고정체|지대주|치조골\s*이식|골이식/i;
+const DENTAL_MAJOR_RE = /임플란트|implant|고정체|지대주|치조골\s*이식|골이식|발치술/i; // 발치술도 간편/표준체에 수술로 싣는다
 
 const HEADERS_FIXED = ["순번","진료시작일","병·의원&약국","진단과","입원/외래","주상병코드","주상병명","내원일수","내가 낸 의료비(진료비)","내복약일수","수술내역"];
 let file1=null, file2=null, file3=null, file4=null, file5=null, file6=null; // 5 = 처방조제, 6 = 투약이력(3개월)
@@ -1876,8 +1883,9 @@ function classifyText(tx){
   const b = String(tx.body||"").replace(/\s+/g,""), t = String(tx.title||"").replace(/\s+/g,"");
   if(b.includes("조제일자") && b.includes("제품명")) return "med"; // 개인투약이력(3개월)
   if(b.includes("성분명") && b.includes("약품명")) return "rx";
-  if(b.includes("주상병명")) return b.includes("자동차보험") ? "autoBase" : "base";
-  if(b.includes("코드명")) return (t.includes("자동차") || b.includes("자동차보험")) ? "autoDetail" : "detail";
+  // 자동차 서식은 머리글(표 제목·열 이름)로만 판단한다 -- 진단명 등 내용에 「자동차」 글자가 있어도 일반 서식으로 보게
+  if(b.includes("주상병명")) return (/자동차보험총진료비|청구진료비총금액/.test(b) || t.includes("자동차")) ? "autoBase" : "base";
+  if(b.includes("코드명")) return t.includes("자동차") ? "autoDetail" : "detail";
   if((t + b).includes("처방조제")) return "rx";
   return null;
 }
@@ -1886,6 +1894,8 @@ async function addFiles(list){
   if(!files.length){ setSlotMsg("PDF·엑셀 파일만 올릴 수 있어요."); return; }
   const unknown = [], dup = [];
   let detailSeen = 0;
+  // 여러 파일을 한꺼번에 올리면 새 고객으로 보고 칸을 비운 뒤 다시 채운다(이전 고객의 자동차 파일 등이 남아 섞이지 않게)
+  if(files.length >= 2){ [1,2,3,4,5,6].forEach(n=> SLOT_FILES[n] = null); syncSlotVars(); renderSlotLights(); }
   setSlotMsg("파일 " + files.length + "개 서식 확인 중…");
   for(const f of files){
     let kind = null;
@@ -1979,9 +1989,9 @@ function wireCopyButton(btnId, msgId, getText){
     }
   });
 }
-wireCopyButton("copyBtnA", "copyMsgA", ()=> lastResult ? (lastResult.textA || "") : document.getElementById("textA").textContent);
-wireCopyButton("copyBtnB", "copyMsgB", ()=> lastResult ? (lastResult.textB || "") : document.getElementById("textB").textContent);
-wireCopyButton("copyBtnC", "copyMsgC", ()=> document.getElementById("textC").textContent);
+wireCopyButton("copyBtnA", "copyMsgA", ()=> lastResult ? (copyHead("간편") + (lastResult.textA || "")) : document.getElementById("textA").textContent);
+wireCopyButton("copyBtnB", "copyMsgB", ()=> lastResult ? (copyHead("표준체") + (lastResult.textB || "")) : document.getElementById("textB").textContent);
+wireCopyButton("copyBtnC", "copyMsgC", ()=> lastResult ? (lastResult.textC || "") : document.getElementById("textC").textContent);
 wireCopyButton("copyBtnD", "copyMsgD", ()=> document.getElementById("textD").textContent);
 /* ===== 3개월 이내(투약이력) -- 간편/표준체 맨 위 + 「진단명」 버튼(약품 → 그 약을 쓰는 진단코드 후보) ===== */
 const escH = s=> String(s==null?"":s).replace(/[&<>"]/g, c=> ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" })[c]);
@@ -2021,11 +2031,32 @@ function fetchDx(codes){
   });
   return dxRun;
 }
+// 처방조제 끄기: [병력 N]의 💊 약제명 칸만 뺀다(3개월 이내는 그대로)
+let RX_ON = true;
+const stripRx = t=> String(t || "").replace(/💊 약제명\n[^\n]*\n\n/g, "");
+// 복사할 때 맨 위 머리말: 고객 이름을 알면 「💎장진수SM팀 / ✅ㅁㅁㅁ님 간편종합 설계심사 부탁드립니다.」
+const TEAM_HEAD = "💎장진수SM팀";
+let HD_NAME = "";
+function guessCustName(){
+  const pw = (document.getElementById("pwCustName") || {}).value || "";
+  if(pw.trim()) return pw.trim();
+  const STOP = /^(기본|세부|조제|처방|처방조제|처방이력|투약이력|심평원|진료|정보|기본진료정보|세부진료정보|처방조제정보|자동차|자동차기본|자동차세부|개인투약이력세부내역|보장분석|병력|병력정리)$/;
+  for(const f of [file1, file2, file3, file4, file5, file6]){
+    if(!f) continue;
+    const parts = f.name.replace(/\.[a-z0-9]+$/i, "").split(/[_\s\-()]+/).map(x=> x.replace(/님$/, "")).filter(Boolean);
+    const nm = parts.find(x=> /^[가-힣]{2,4}$/.test(x) && !STOP.test(x));
+    if(nm) return nm;
+  }
+  return "";
+}
+function copyHead(kind){ return HD_NAME ? `${TEAM_HEAD}\n✅${HD_NAME}님 ${kind}종합 설계심사 부탁드립니다.\n\n` : ""; }
 function composeMed3(){
   const r = lastResult; if(!r) return;
   const top = med3Text(r.med3);
-  r.textA = top + (r.baseTextA || "");
-  r.textB = top + (r.baseTextB || "");
+  const bA = RX_ON ? (r.baseTextA || "") : stripRx(r.baseTextA), bB = RX_ON ? (r.baseTextB || "") : stripRx(r.baseTextB);
+  r.textA = top + bA;
+  r.textB = top + bB;
+  if(r.baseTextC != null){ r.textC = RX_ON ? r.baseTextC : stripRx(r.baseTextC); document.getElementById("textC").textContent = r.textC || "(5년 이내 중대질환 진단 코드에 해당하는 건이 없습니다)"; }
   const draw = (id, base, empty)=>{
     const el = document.getElementById(id);
     let html = "";
@@ -2034,11 +2065,15 @@ function composeMed3(){
       const at = one.indexOf("-진단명 : ") + "-진단명 : ".length, end = one.indexOf("\n", at);
       html += escH(one.slice(0, at)) + `<button type="button" class="dx-btn${gr.sel ? " set" : ""}" data-g="${gi}">${escH(gr.sel || "진단명 선택 ▾")}</button>` + escH(one.slice(end));
     });
-    el.innerHTML = html + escH(base || (html ? "" : empty));
+    el.innerHTML = escH(copyHead(id === "textA" ? "간편" : "표준체")) + html + escH(base || (html ? "" : empty));
   };
-  draw("textA", r.baseTextA, "(조건에 해당하는 입원/수술 건이 없습니다)");
-  draw("textB", r.baseTextB, "(조건에 해당하는 코드가 없습니다)");
+  draw("textA", bA, "(조건에 해당하는 입원/수술 건이 없습니다)");
+  draw("textB", bB, "(조건에 해당하는 코드가 없습니다)");
+  document.querySelectorAll(".rxOn").forEach(x=> x.checked = RX_ON);
+  document.querySelectorAll(".hdName").forEach(x=>{ if(document.activeElement !== x) x.value = HD_NAME; });
 }
+document.querySelectorAll(".rxOn").forEach(cb=> cb.addEventListener("change", ()=>{ RX_ON = cb.checked; composeMed3(); }));
+document.querySelectorAll(".hdName").forEach(inp=> inp.addEventListener("input", ()=>{ HD_NAME = inp.value.trim(); composeMed3(); }));
 // 관리자: 자주 쓰는 약(수면제·혈압·당뇨·항생제·소화제 등 약 150개 이름)의 진단코드를 서버에 미리 저장. 한 번에 약 2분씩 이어서 돌린다(이 창을 열어 두기).
 let warmOn = false;
 document.getElementById("warmBtn").addEventListener("click", async ()=>{
@@ -2208,10 +2243,13 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                   }
 
                   lastResult = { matrix, textA, textB, textC, textD, rawBase: regBase, rawDetail: regDetail, rawAutoBase: autoBase, rawAutoDetail: autoDetail, baseName: (file1||file3).name.replace(/\.(xlsx|xlsm|xls|pdf)$/i,""),
-                                 baseTextA: textA, baseTextB: textB, med3: med ? med3Groups(med.rows) : [],
+                                 baseTextA: textA, baseTextB: textB, baseTextC: textC, med3: med ? med3Groups(med.rows) : [],
                                  rawRx: rxList ? rxList.matrix : null, rawMed: med ? med.matrix : null,
                                  inputs: { 1:file1, 2:file2, 3:file3, 4:file4, 5:file5, 6:file6 } }; // 고객리스트 저장 때 올렸던 원본 파일(PDF·엑셀)도 같이 저장
                   renderTable(matrix);
+                  RX_ON = true; HD_NAME = guessCustName();
+                  // 처방조제 파일이 매칭됐을 때만 「처방조제」 끄기 스위치를 보인다
+                  document.querySelectorAll(".rx-toggle").forEach(x=> x.style.display = (rxList && /💊 약제명/.test(textA + textB + textC)) ? "" : "none");
                   composeMed3(); // 간편/표준체 맨 위에 「3개월 이내」 붙여서 그리기
                   if(lastResult.med3.length) loadDxCandidates(lastResult.med3);
                   document.getElementById("textC").textContent = textC || "(5년 이내 중대질환 진단 코드에 해당하는 건이 없습니다)";
