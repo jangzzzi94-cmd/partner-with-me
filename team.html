@@ -61,6 +61,9 @@
   .nt tbody tr.drop-t td{box-shadow:inset 0 2px 0 var(--acc);}
   .nt tbody tr.drop-b td{box-shadow:inset 0 -2px 0 var(--acc);}
   body.row-dragging,body.row-dragging *{cursor:grabbing !important;user-select:none;}
+  .nt-sec{display:flex;align-items:baseline;gap:6px;margin:34px 0 10px;font-weight:800;font-size:18px;color:var(--navy-950);}
+  .nt-sec small{font-weight:500;font-size:12.5px;color:var(--fg2);}
+  .nt-sec .sub2{font-weight:400;font-size:12px;color:var(--fg2);margin-left:6px;}
   .nt tfoot td.addrow{color:var(--fg2);cursor:pointer;font-size:13.5px;border-left:0;border-right:0;}
   .nt tfoot td.addrow:hover{background:var(--hov);color:var(--fg);}
   .nt td.mut{color:var(--fg2);}
@@ -140,7 +143,8 @@
    팀원 목록은 서버 함수 team_member_list 가 권한을 판단한다
    (관리자: 전체 / 일반 SM: 본인 + 팀벌금에서 지정한 담당 팀원과 그 하부).
    표 설정(항목 순서·너비·직접 만든 항목과 그 값)은 SM 별로 team_sheet 에 저장된다.
-   직접 추가한 줄과 줄 순서는 team_sheet.cells.__meta = { rows:[줄id...], order:[uid/줄id...] } 에 저장된다.
+   직접 추가한 줄과 줄 순서는 team_sheet.cells.__meta = { rows:[줄id...], order:[uid/줄id...], b:[B코드로 보낸 직접 추가 줄id...] } 에 저장된다.
+   팀벌금에서 「비활성」인 팀원은 아래 「B코드」 표에 따로 모인다.
    ============================================================================ */
 const ICON = {
   text: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="3" width="12" height="1.6" rx=".8"/><rect x="2" y="7.2" width="9" height="1.6" rx=".8"/><rect x="2" y="11.4" width="6" height="1.6" rx=".8"/></svg>',
@@ -249,6 +253,7 @@ function META(){
   if(!SHEET.cells.__meta || typeof SHEET.cells.__meta !== 'object') SHEET.cells.__meta = {};
   const m = SHEET.cells.__meta;
   if(!Array.isArray(m.rows)) m.rows = [];
+  if(!Array.isArray(m.b)) m.b = [];
   return m;
 }
 function buildRows(){
@@ -272,22 +277,21 @@ function buildRows(){
 }
 
 /* ── 그리기 ── */
-function render(){
-  buildRows();
-  document.getElementById('sortBtn').style.display = (META().order && META().order.length) ? '' : 'none';
-  const box = document.getElementById('ntTable');
-  document.getElementById('ntCount').textContent = ' ' + ROWS.length + '명';
+// B코드: 팀벌금에서 비활성인 팀원 + 직접 추가한 줄 중 B코드로 보낸 줄
+function isB(m){ return m.manual ? META().b.indexOf(m.uid) >= 0 : !!m.disabled; }
+function groupOf(m){ return isB(m) ? 'b' : 'a'; }
+function tableHtml(rows, group){
   const cols = SHEET.columns;
   const total = cols.reduce((s, c) => s + colWidth(c), 0) + 44;
-  let h = '<table style="width:' + total + 'px"><colgroup>';
+  let h = '<table data-group="' + group + '" style="width:' + total + 'px"><colgroup>';
   cols.forEach(c => { h += '<col style="width:' + colWidth(c) + 'px">'; });
   h += '<col style="width:44px"></colgroup><thead><tr>';
   cols.forEach((c, i) => {
     h += '<th draggable="true" data-i="' + i + '"><div class="hd" title="' + esc(colLabel(c)) + '">' +
          (c.key === 'name' ? ICON.title : ICON.text) + '<span>' + esc(colLabel(c)) + '</span></div><div class="rs" data-i="' + i + '"></div></th>';
   });
-  h += '<th class="plus"><div class="hd" id="plusBtn" title="항목 추가">+</div></th></tr></thead><tbody>';
-  ROWS.forEach(m => {
+  h += '<th class="plus"><div class="hd plusBtn" title="항목 추가">+</div></th></tr></thead><tbody>';
+  rows.forEach(m => {
     h += '<tr data-uid="' + esc(m.uid) + '"' + (m.manual ? ' data-manual="1"' : '') + '>';
     cols.forEach(c => {
       const v = cellValue(m, c);
@@ -298,9 +302,19 @@ function render(){
     });
     h += '<td></td></tr>';
   });
-  h += '</tbody><tfoot><tr><td class="addrow" id="addRowBtn" colspan="' + (cols.length + 1) + '">+ 새로 만들기</td></tr></tfoot></table>';
+  h += '</tbody><tfoot><tr><td class="addrow" data-group="' + group + '" colspan="' + (cols.length + 1) + '">+ 새로 만들기</td></tr></tfoot></table>';
+  return h;
+}
+function render(){
+  buildRows();
+  document.getElementById('sortBtn').style.display = (META().order && META().order.length) ? '' : 'none';
+  const box = document.getElementById('ntTable');
+  const A = ROWS.filter(m => !isB(m)), B = ROWS.filter(isB);
+  document.getElementById('ntCount').textContent = ' ' + A.length + '명';
   box.className = '';
-  box.innerHTML = h;
+  box.innerHTML = tableHtml(A, 'a') +
+    '<div class="nt-sec">B코드<small>' + B.length + '명</small><span class="sub2">팀벌금에서 비활성인 인원</span></div>' +
+    tableHtml(B, 'b');
   if(typeof clearBlk === 'function') clearBlk();
 }
 
@@ -323,7 +337,7 @@ document.addEventListener('click', e => {
 /* ── 드래그로 여러 칸 고르기 (엑셀처럼 네모 범위) ──
    한 칸 안에서 끌면 글자 일부 선택(브라우저 기본), 다른 칸으로 넘어가면 네모 범위 선택으로 바뀐다.
    고른 범위는 Ctrl+C(⌘C) 또는 나타나는 「복사」 버튼으로 복사 — 칸은 탭, 줄은 줄바꿈이라 엑셀/노션에 그대로 붙는다. */
-let blk = null;  // { r0, c0, r1, c1 }
+let blk = null;  // { tb, r0, c0, r1, c1 } — tb: 고른 표의 tbody
 let blkDrag = null;
 function tdPos(td){
   const tr = td.parentElement;
@@ -332,7 +346,7 @@ function tdPos(td){
 function paintBlk(){
   document.querySelectorAll('.nt td.sel').forEach(x => x.classList.remove('sel'));
   if(!blk) return;
-  const rows = document.querySelectorAll('#ntTable tbody tr');
+  const rows = blk.tb.children;
   const ra = Math.min(blk.r0, blk.r1), rb = Math.max(blk.r0, blk.r1), ca = Math.min(blk.c0, blk.c1), cb = Math.max(blk.c0, blk.c1);
   for(let r = ra; r <= rb; r++){
     const tds = rows[r] ? rows[r].querySelectorAll('td[data-k]') : [];
@@ -343,7 +357,8 @@ function blkText(){
   const ra = Math.min(blk.r0, blk.r1), rb = Math.max(blk.r0, blk.r1), ca = Math.min(blk.c0, blk.c1), cb = Math.max(blk.c0, blk.c1);
   const out = [];
   for(let r = ra; r <= rb; r++){
-    const m = ROWS[r]; if(!m) continue;
+    const tr = blk.tb.children[r];
+    const m = tr && ROWS.find(x => x.uid === tr.dataset.uid); if(!m) continue;
     const line = [];
     for(let c = ca; c <= cb; c++) line.push(cellValue(m, SHEET.columns[c]));
     out.push(line.join('\t'));
@@ -362,26 +377,26 @@ document.addEventListener('mousedown', e => {
   if(!td || e.target.closest('.cp') || e.target.closest('input') || e.target.closest('.dot')){ if(!e.target.closest('.nt-selbtn')) clearBlk(); return; }
   clearBlk();
   const p = tdPos(td);
-  blkDrag = { r0: p.r, c0: p.c, td: td };
+  blkDrag = { r0: p.r, c0: p.c, td: td, tb: td.parentElement.parentElement };
 });
 document.addEventListener('mousemove', e => {
   if(!blkDrag) return;
   const el = document.elementFromPoint(e.clientX, e.clientY);
   const td = el && el.closest && el.closest('#ntTable tbody td[data-k]');
-  if(!td) return;
+  if(!td || td.parentElement.parentElement !== blkDrag.tb) return; // 같은 표 안에서만
   if(td === blkDrag.td && !blk) return; // 아직 한 칸 안 → 글자 선택
   const p = tdPos(td);
   if(!blk){
     window.getSelection().removeAllRanges();
-    document.querySelector('#ntTable table').classList.add('blk');
+    blkDrag.tb.parentElement.classList.add('blk');
   }
-  blk = { r0: blkDrag.r0, c0: blkDrag.c0, r1: p.r, c1: p.c };
+  blk = { tb: blkDrag.tb, r0: blkDrag.r0, c0: blkDrag.c0, r1: p.r, c1: p.c };
   paintBlk();
 });
 document.addEventListener('mouseup', e => {
   if(!blkDrag) return;
   blkDrag = null;
-  const t = document.querySelector('#ntTable table'); if(t) t.classList.remove('blk');
+  document.querySelectorAll('#ntTable table.blk').forEach(t => t.classList.remove('blk'));
   if(!blk) return;
   const { n } = blkText();
   selBtn = document.createElement('button');
@@ -406,7 +421,7 @@ document.addEventListener('copy', e => {
   }
   const sel = window.getSelection();
   if(!sel || sel.isCollapsed) return;
-  const table = document.querySelector('#ntTable table');
+  const table = document.getElementById('ntTable');
   if(!table) return;
   const range = sel.getRangeAt(0);
   if(!table.contains(range.commonAncestorContainer) && range.commonAncestorContainer !== table) return;
@@ -426,7 +441,9 @@ document.addEventListener('copy', e => {
 
 document.getElementById('copyAllBtn').addEventListener('click', () => {
   const cols = SHEET.columns;
-  const lines = [cols.map(colLabel).join('\t')].concat(ROWS.map(m => cols.map(c => cellValue(m, c)).join('\t')));
+  const line = m => cols.map(c => cellValue(m, c)).join('\t');
+  const A = ROWS.filter(m => !isB(m)), B = ROWS.filter(isB);
+  const lines = [cols.map(colLabel).join('\t')].concat(A.map(line), B.length ? ['', 'B코드'].concat(B.map(line)) : []);
   copyText(lines.join('\n'));
   toast('표 전체(' + ROWS.length + '명)를 복사했어요 — 엑셀/노션에 붙여넣기');
 });
@@ -480,11 +497,12 @@ document.addEventListener('mousedown', e => {
   e.preventDefault(); e.stopPropagation();
   const th = rs.parentElement; th.draggable = false; rs.classList.add('on');
   const i = +rs.dataset.i, c = SHEET.columns[i], x0 = e.clientX, w0 = colWidth(c);
-  const colEl = document.querySelectorAll('#ntTable col')[i], table = document.querySelector('#ntTable table');
-  const t0 = parseFloat(table.style.width);
+  const tables = [...document.querySelectorAll('#ntTable table')]; // 위 표와 B코드 표를 같이 맞춘다
+  const t0 = tables.map(t => parseFloat(t.style.width));
   function mv(ev){
     const w = Math.max(56, Math.min(600, w0 + ev.clientX - x0));
-    c.w = w; colEl.style.width = w + 'px'; table.style.width = (t0 + w - w0) + 'px';
+    c.w = w;
+    tables.forEach((t, k) => { t.querySelectorAll('col')[i].style.width = w + 'px'; t.style.width = (t0[k] + w - w0) + 'px'; });
   }
   function up(){
     document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
@@ -515,7 +533,7 @@ window.addEventListener('scroll', closeMenu, true);
 document.addEventListener('click', e => {
   const hd = e.target.closest && e.target.closest('.nt th .hd');
   if(!hd) return;
-  if(hd.id === 'plusBtn') return openPlusMenu(hd);
+  if(hd.classList.contains('plusBtn')) return openPlusMenu(hd);
   const i = +hd.parentElement.dataset.i, c = SHEET.columns[i];
   openMenu(hd,
     '<div class="lb">항목 이름</div><input id="mnName" maxlength="30" value="' + esc(colLabel(c)) + '">' +
@@ -598,10 +616,12 @@ document.addEventListener('dblclick', e => {
 
 /* ── 맨 아래 「+ 새로 만들기」: 사람을 직접 추가 (모든 칸을 두 번 눌러 입력) ── */
 document.addEventListener('click', e => {
-  if(!(e.target.closest && e.target.closest('#addRowBtn'))) return;
+  const btn = e.target.closest && e.target.closest('.nt td.addrow');
+  if(!btn) return;
   const meta = META();
   const id = 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   meta.rows.push(id);
+  if(btn.dataset.group === 'b') meta.b.push(id);
   if(Array.isArray(meta.order) && meta.order.length) meta.order.push(id);
   render(); saveSheet();
   const td = document.querySelector('#ntTable tr[data-uid="' + id + '"] td[data-k="name"]');
@@ -624,7 +644,7 @@ document.addEventListener('pointerdown', e => {
   if(!dot || e.button !== 0) return;
   e.preventDefault();
   const tr = dot.closest('tr');
-  rowDrag = { id: tr.dataset.uid, tr: tr, dot: dot, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
+  rowDrag = { id: tr.dataset.uid, tr: tr, tb: tr.parentElement, dot: dot, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
   try{ dot.setPointerCapture(e.pointerId); }catch(_){}
 });
 document.addEventListener('pointermove', e => {
@@ -636,7 +656,8 @@ document.addEventListener('pointermove', e => {
   }
   const el = document.elementFromPoint(e.clientX, e.clientY);
   let tr = el && el.closest && el.closest('#ntTable tbody tr[data-uid]');
-  const rows = [...document.querySelectorAll('#ntTable tbody tr[data-uid]')];
+  if(tr && tr.parentElement !== rowDrag.tb) tr = null; // 같은 표 안에서만 옮긴다
+  const rows = [...rowDrag.tb.querySelectorAll('tr[data-uid]')];
   if(!tr && rows.length){ // 표 위/아래로 벗어나면 맨 처음/맨 끝
     const first = rows[0].getBoundingClientRect(), last = rows[rows.length - 1].getBoundingClientRect();
     if(e.clientY < first.top) tr = rows[0]; else if(e.clientY > last.bottom) tr = rows[rows.length - 1];
@@ -654,41 +675,48 @@ document.addEventListener('pointerup', e => {
   const d = rowDrag; rowDrag = null;
   clearRowDrop(); d.tr.classList.remove('row-drag'); document.body.classList.remove('row-dragging');
   if(!d.moved){ openRowMenu(d.dot, d.id); return; }
-  if(!d.target || d.target === d.id) return;
-  const ids = ROWS.map(r => r.uid).filter(id => id !== d.id);
-  let at = ids.indexOf(d.target); if(at < 0) return;
-  if(d.after) at++;
-  ids.splice(at, 0, d.id);
-  META().order = ids;
-  render(); saveSheet();
+  moveRowTo(d.id, d.target, d.after);
 });
 document.addEventListener('pointercancel', () => {
   if(!rowDrag) return;
   clearRowDrop(); rowDrag.tr.classList.remove('row-drag'); document.body.classList.remove('row-dragging'); rowDrag = null;
 });
-function moveRow(id, to){
+/* id 줄을 targetId 줄 앞(after=false) 또는 뒤(after=true)로 */
+function moveRowTo(id, targetId, after){
+  if(!targetId || targetId === id) return;
   const ids = ROWS.map(r => r.uid).filter(x => x !== id);
-  ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id);
+  let at = ids.indexOf(targetId); if(at < 0) return;
+  ids.splice(after ? at + 1 : at, 0, id);
   META().order = ids; render(); saveSheet();
 }
 function openRowMenu(anchor, id){
   const row = ROWS.find(r => r.uid === id); if(!row) return;
-  const i = ROWS.indexOf(row);
+  const G = ROWS.filter(r => groupOf(r) === groupOf(row)); // 같은 표 안의 줄들
+  const i = G.indexOf(row);
+  const inB = isB(row);
   openMenu(anchor,
     '<div class="it" id="rmUp">↑ 위로 한 칸</div><div class="it" id="rmDown">↓ 아래로 한 칸</div>' +
     '<div class="it" id="rmTop">맨 위로</div><div class="it" id="rmBottom">맨 아래로</div>' +
-    (row.manual ? '<div class="sep"></div><div class="it danger" id="rmDel">이 줄 삭제</div>' : ''),
+    (row.manual ? '<div class="sep"></div><div class="it" id="rmB">' + (inB ? '↑ 위 표로 보내기' : '↓ B코드로 보내기') + '</div>' +
+      '<div class="it danger" id="rmDel">이 줄 삭제</div>' : ''),
     m => {
-      m.querySelector('#rmUp').onclick = () => { closeMenu(); if(i > 0) moveRow(id, i - 1); };
-      m.querySelector('#rmDown').onclick = () => { closeMenu(); if(i < ROWS.length - 1) moveRow(id, i + 1); };
-      m.querySelector('#rmTop').onclick = () => { closeMenu(); moveRow(id, 0); };
-      m.querySelector('#rmBottom').onclick = () => { closeMenu(); moveRow(id, ROWS.length); };
+      m.querySelector('#rmUp').onclick = () => { closeMenu(); if(i > 0) moveRowTo(id, G[i - 1].uid, false); };
+      m.querySelector('#rmDown').onclick = () => { closeMenu(); if(i < G.length - 1) moveRowTo(id, G[i + 1].uid, true); };
+      m.querySelector('#rmTop').onclick = () => { closeMenu(); if(i > 0) moveRowTo(id, G[0].uid, false); };
+      m.querySelector('#rmBottom').onclick = () => { closeMenu(); if(i < G.length - 1) moveRowTo(id, G[G.length - 1].uid, true); };
+      const tb = m.querySelector('#rmB');
+      if(tb) tb.onclick = () => {
+        const meta = META();
+        meta.b = inB ? meta.b.filter(x => x !== id) : meta.b.concat([id]);
+        closeMenu(); render(); saveSheet();
+      };
       const del = m.querySelector('#rmDel');
       if(del) del.onclick = () => {
         const nm = (SHEET.cells[id] || {}).name;
         if(!confirm((nm ? '「' + nm + '」 ' : '') + '이 줄을 삭제할까요?')) return;
         const meta = META();
         meta.rows = meta.rows.filter(x => x !== id);
+        meta.b = meta.b.filter(x => x !== id);
         if(Array.isArray(meta.order)) meta.order = meta.order.filter(x => x !== id);
         delete SHEET.cells[id];
         closeMenu(); render(); saveSheet();

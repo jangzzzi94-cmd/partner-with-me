@@ -90,12 +90,13 @@ create trigger zz_on_auth_user_created_extra
   after insert on auth.users
   for each row execute function public.apply_signup_extra();
 
--- 4) SM 전용 팀원 목록
+-- 4) SM 전용 팀원 목록 (disabled = 팀벌금에서 비활성 → 팀원관리의 「B코드」 표로)
+drop function if exists public.team_member_list();
 create or replace function public.team_member_list()
 returns table(
   uid uuid, name text, nickname text, email text, role text, grade text,
   emp_no text, phone text, carrier text, eng_name text, birth date,
-  fax text, mbti text, created_at timestamptz
+  fax text, mbti text, created_at timestamptz, disabled boolean
 )
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
@@ -112,7 +113,8 @@ begin
     return query
       select p.id, p.name::text, p.nickname::text, p.email::text, p.role::text,
              case when p.role = 'admin' then 'SM' else coalesce(ap.grade, '후보자') end::text,
-             p.emp_no, p.phone, p.carrier, p.eng_name, ap.birth, p.fax, p.mbti, p.created_at
+             p.emp_no, p.phone, p.carrier, p.eng_name, ap.birth, p.fax, p.mbti, p.created_at,
+             coalesce(ap.disabled, false)
       from public.profiles p
       left join public.attendance_profiles ap on ap.uid = p.id;
   elsif v_grade = 'SM' then
@@ -128,7 +130,8 @@ begin
       )
       select p.id, p.name::text, p.nickname::text, p.email::text, p.role::text,
              case when p.role = 'admin' then 'SM' else coalesce(ap.grade, '후보자') end::text,
-             p.emp_no, p.phone, p.carrier, p.eng_name, ap.birth, p.fax, p.mbti, p.created_at
+             p.emp_no, p.phone, p.carrier, p.eng_name, ap.birth, p.fax, p.mbti, p.created_at,
+             coalesce(ap.disabled, false)
       from (select distinct id from t) tt
       join public.profiles p on p.id = tt.id
       left join public.attendance_profiles ap on ap.uid = p.id;
