@@ -20,11 +20,15 @@ async function getMyProfile(){
     const { data:{ session } } = await supabaseClient.auth.getSession();
     if(!session) return null;
     const BASE_COLS = "id, email, role, approval_status, points, nickname, name, created_at, cover_style_id";
+    // 팀원관리용 추가정보(핸드폰/통신사/영문명/MBTI/사번) 칸이 있으면 함께 읽고, 아직 없으면 예전 칸만 읽는다
     let { data, error } = await supabaseClient
         .from("profiles")
-        .select(BASE_COLS + ", fax")
+        .select(BASE_COLS + ", fax, phone, carrier, eng_name, mbti, emp_no")
         .eq("id", session.user.id)
         .single();
+    if(error){
+        ({ data, error } = await supabaseClient.from("profiles").select(BASE_COLS + ", fax").eq("id", session.user.id).single());
+    }
     if(error){
         // profiles에 fax 칸이 아직 없는 경우에도 로그인/프로필이 멈추지 않게 한 번 더 읽는다
         ({ data, error } = await supabaseClient.from("profiles").select(BASE_COLS).eq("id", session.user.id).single());
@@ -44,6 +48,33 @@ async function updateMyFax(fax){
         return { ok:false, message: /update_my_fax/.test(error.message || "") ? "팩스번호 저장 기능이 아직 준비되지 않았어요(관리자에게 문의)" : error.message };
     }
     return { ok:true };
+}
+
+// 내 추가정보(핸드폰/통신사/영문명/MBTI/사번)만 저장한다. 비워두면 지워진다.
+async function updateMyExtra(extra){
+    const e = extra || {};
+    const { error } = await supabaseClient.rpc("update_my_extra", {
+        p_phone: String(e.phone || "").trim(),
+        p_carrier: String(e.carrier || "").trim(),
+        p_eng_name: String(e.eng_name || "").trim(),
+        p_mbti: String(e.mbti || "").trim(),
+        p_emp_no: String(e.emp_no || "").trim(),
+    });
+    if(error){
+        console.error(error);
+        return { ok:false, message: /update_my_extra/.test(error.message || "") ? "추가정보 저장 기능이 아직 준비되지 않았어요(관리자에게 문의)" : error.message };
+    }
+    return { ok:true };
+}
+
+// 팀벌금(근태)에 설정된 내 직급. 관리자(admin)는 팀벌금과 똑같이 SM으로 본다.
+async function getMyTeamGrade(profile){
+    const p = profile || await getMyProfile();
+    if(!p) return null;
+    if(p.role === "admin") return "SM";
+    const { data, error } = await supabaseClient.from("attendance_profiles").select("grade").eq("uid", p.id).maybeSingle();
+    if(error){ console.error(error); return null; }
+    return data ? data.grade : null;
 }
 
 async function requireAdmin(){
