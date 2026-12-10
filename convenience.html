@@ -124,10 +124,14 @@
    ============================================================================ */
 const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 const BUCKET = 'team-files';
-const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
-// 누끼 모델: BiRefNet(lite, MIT) — 사진 편집 앱 수준으로 가장자리가 깔끔. 처음 한 번 받아 두면 브라우저에 저장된다.
-const TF_MODEL = 'onnx-community/BiRefNet_lite-ONNX';
-const CUT_VER = 'birefnet1'; // 누끼 방식이 바뀌면 올려서 예전 누끼를 다시 만든다
+const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2';
+// 누끼 모델
+//  big  : BiRefNet lite(MIT) — 사진 편집 앱 수준으로 깔끔. 그래픽카드(WebGPU)가 있는 PC에서만(처음 한 번 115~220MB 받음)
+//  small: MODNet(Apache-2.0) — 가볍지만 어두운 양복/다리가 덜 잡힘. 그래픽카드가 없을 때만 대신 씀
+const MODELS = {
+  big:   { id: 'onnx-community/BiRefNet_lite-ONNX', ver: 'big1' },
+  small: { id: 'Xenova/modnet', ver: 'small1' },
+};
 
 function lab(k, label, x, y){ return { k, label, x, y, w: 160, h: 30.3, s: 25, wt: 500 }; }
 const CARDS = {
@@ -338,52 +342,48 @@ function status(t, err){ const el = document.getElementById('photoStatus'); el.t
 function hashKey(s){ let h = 5381; for(let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function selfDir(){ return ME.id + '/self'; }
 
-let TF = null, MODEL = null, PROC = null;
-async function loadTF(){
-  if(MODEL) return;
-  TF = await import(TF_URL);
-  // 받는 중 진행률 표시
+let TF = null; const LOADED = {};
+let GPU = undefined; // undefined=아직 확인 전, null=없음
+async function gpuAdapter(){
+  if(GPU !== undefined) return GPU;
+  try{ GPU = navigator.gpu ? await navigator.gpu.requestAdapter() : null; }catch(_){ GPU = null; }
+  return GPU;
+}
+async function getModel(kind){
+  if(LOADED[kind]) return LOADED[kind];
+  if(!TF) TF = await import(TF_URL);
   const prog = {};
   const progress_callback = p => {
     if(p && p.status === 'progress' && p.total){
       prog[p.file] = [p.loaded || 0, p.total];
       let a = 0, b = 0; Object.values(prog).forEach(v => { a += v[0]; b += v[1]; });
-      status('배경 지우는 프로그램 받는 중... ' + Math.floor(a / b * 100) + '% (처음 한 번만, 약 220MB)');
+      status('배경 지우는 프로그램 받는 중... ' + Math.floor(a / b * 100) + '%' + (kind === 'big' ? ' (처음 한 번만, 약 ' + Math.round(b / 1e6) + 'MB)' : ''));
     }
   };
-  // 그래픽카드(WebGPU)가 되면 그걸로(빠름), 안 되면 CPU(wasm). 같은 fp32 파일이라 한 번만 받는다
-  let gpu = null;
-  try{ gpu = navigator.gpu ? await navigator.gpu.requestAdapter() : null; }catch(_){ gpu = null; }
-  if(gpu && !NO_GPU){
-    try{ MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { device: 'webgpu', dtype: 'fp32', progress_callback }); MODEL_DEV = 'webgpu'; }
-    catch(err){ console.warn('webgpu 실패, wasm 으로', err); MODEL = null; }
-  }
-  if(!MODEL){ MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { dtype: 'fp32', progress_callback }); MODEL_DEV = 'wasm'; }
-  if(!PROC) PROC = await TF.AutoProcessor.from_pretrained(TF_MODEL);
+  const id = MODELS[kind].id;
+  let opts;
+  if(kind === 'big'){
+    const g = await gpuAdapter();
+    opts = { device: 'webgpu', dtype: g && g.features && g.features.has('shader-f16') ? 'fp16' : 'fp32' };
+  } else opts = { dtype: 'q8' };
+  const model = await TF.AutoModel.from_pretrained(id, Object.assign(opts, { progress_callback }));
+  const proc = await TF.AutoProcessor.from_pretrained(id);
+  return LOADED[kind] = { model, proc };
 }
-let MODEL_DEV = '', NO_GPU = false;
-async function runModel(pixel_values){
-  const go = async () => {
-    const sess = MODEL.sessions && MODEL.sessions.model;
-    const inName = (sess && sess.inputNames && sess.inputNames[0]) || 'input_image';
-    const out = await MODEL({ [inName]: pixel_values });
-    const outName = (sess && sess.outputNames && sess.outputNames[sess.outputNames.length - 1]) || Object.keys(out)[0];
-    const t = out[outName][0];
-    // 그래픽카드 계산이 깨지면 NaN/전부 같은 값이 나온다 → 실패로 본다
-    const d = t.data; let mn = Infinity, mx = -Infinity;
-    for(let i = 0; i < d.length; i += 97){ const v = d[i]; if(!(v === v)) throw new Error('NaN'); if(v < mn) mn = v; if(v > mx) mx = v; }
-    if(mx - mn < 1e-3) throw new Error('빈 결과');
-    return t;
-  };
-  try{ return await go(); }
-  catch(err){
-    if(MODEL_DEV !== 'webgpu') throw err;
-    console.warn('webgpu 계산 실패 → CPU로 다시', err);
-    status('그래픽카드로 안 돼서 CPU로 다시 하는 중... (30초~1분)');
-    NO_GPU = true; MODEL = null;
-    await loadTF();
-    return await go();
-  }
+// 모델을 돌려 0~1 확률 텐서를 돌려준다(그래픽카드 계산이 깨진 결과는 실패로 본다)
+async function infer(kind, image){
+  const { model, proc } = await getModel(kind);
+  const { pixel_values } = await proc(image);
+  const sess = model.sessions && model.sessions.model;
+  const inName = (sess && sess.inputNames && sess.inputNames[0]) || 'input_image';
+  const out = await model({ [inName]: pixel_values });
+  const outName = (sess && sess.outputNames && sess.outputNames[sess.outputNames.length - 1]) || Object.keys(out)[0];
+  let t = out[outName][0];
+  const d = t.data; let mn = Infinity, mx = -Infinity;
+  for(let i = 0; i < d.length; i += 97){ const v = d[i]; if(!(v === v)) throw new Error('NaN'); if(v < mn) mn = v; if(v > mx) mx = v; }
+  if(mx - mn < 1e-3) throw new Error('빈 결과');
+  if(mn < -1e-5 || mx > 1 + 1e-5) t = t.sigmoid_();
+  return t;
 }
 function blobToImage(blob){ return loadImg(URL.createObjectURL(blob)); }
 // 사진을 최대 1600px(긴 변)로 줄여 canvas 로
@@ -420,23 +420,27 @@ function fillHoles(a, w, h){
 async function removeBg(blob){
   const cv = toCanvas(await blobToImage(blob));
   if(hasTransparency(cv)) return await new Promise(r => cv.toBlob(r, 'image/png')); // 이미 누끼 딴 PNG
-  await loadTF();
-  status('배경 지우는 중... (사진 1장에 10~40초)');
+  if(!TF) TF = await import(TF_URL);
   const image = await TF.RawImage.fromURL(cv.toDataURL('image/jpeg', 0.95));
-  const { pixel_values } = await PROC(image);
-  let t = await runModel(pixel_values);
-  if(t.data.some(x => x < -1e-5 || x > 1 + 1e-5)) t = t.sigmoid_(); // 확률이 아니면 sigmoid
+  let t = null, used = 'small';
+  if(await gpuAdapter()){
+    try{ status('배경 지우는 준비 중...'); await getModel('big'); status('배경 지우는 중... (10~30초)'); t = await infer('big', image); used = 'big'; }
+    catch(err){ console.warn('BiRefNet(그래픽카드) 실패 → 가벼운 방식으로', err); t = null; }
+  }
+  if(!t){ status('배경 지우는 중... (가벼운 방식)'); t = await infer('small', image); }
   const mask = await TF.RawImage.fromTensor(t.mul_(255).to('uint8')).resize(cv.width, cv.height);
   const a = new Uint8ClampedArray(cv.width * cv.height);
   const md = mask.data, ch = mask.channels || 1;
   for(let i = 0; i < a.length; i++) a[i] = md[i * ch];
-  fillHoles(a, cv.width, cv.height);
+  if(used === 'small') fillHoles(a, cv.width, cv.height);
   const ctx = cv.getContext('2d');
   const id = ctx.getImageData(0, 0, cv.width, cv.height);
   for(let i = 0; i < a.length; i++) id.data[i * 4 + 3] = a[i];
   ctx.putImageData(id, 0, 0);
+  REMOVED_WITH = used;
   return await new Promise(r => cv.toBlob(r, 'image/png'));
 }
+let REMOVED_WITH = 'big';
 // 누끼 이미지에서 사람이 있는 범위(투명하지 않은 곳)
 function alphaBBox(img){
   const k = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
@@ -485,9 +489,12 @@ async function loadBlackPhoto(){
       if(tp){ srcPath = tp; srcKey = tp; }
     }
     if(!srcPath){ clearPhoto(); status('프로필사진(흑)이 아직 없어요. 「프로필사진 넣기」로 사진을 넣어주세요.'); return; }
-    const cutName = 'cut-' + hashKey(srcKey + '|' + CUT_VER) + '.png';
-    if(files.some(f => f.name === cutName)){
-      const { data, error } = await sb.download(dir + '/' + cutName);
+    const nameFor = kind => 'cut-' + hashKey(srcKey + '|' + MODELS[kind].ver) + '.png';
+    const has = n => files.some(f => f.name === n);
+    // 깔끔한(big) 누끼가 있으면 그것, 그래픽카드가 없는 기기면 가벼운(small) 누끼라도 있으면 그것
+    let ready = has(nameFor('big')) ? nameFor('big') : (!(await gpuAdapter()) && has(nameFor('small')) ? nameFor('small') : null);
+    if(ready){
+      const { data, error } = await sb.download(dir + '/' + ready);
       if(!error && data){ await setPhoto(data); status(''); return; }
     }
     const { data: src, error: e1 } = await sb.download(srcPath);
@@ -502,9 +509,10 @@ async function loadBlackPhoto(){
       return;
     }
     await setPhoto(cut);
-    status('');
+    status(REMOVED_WITH === 'big' ? '' : '이 기기는 그래픽카드 가속이 안 돼서 가벼운 방식으로 지웠어요. 그래픽카드 있는 PC(크롬)에서 한 번 열면 깔끔하게 다시 만들어져요.');
+    const cutName = nameFor(REMOVED_WITH);
     // 다음에 바로 쓰도록 저장, 예전 누끼는 정리
-    const old = files.filter(f => /^cut-.*\.png$/.test(f.name) && f.name !== cutName).map(f => dir + '/' + f.name);
+    const old = files.filter(f => /^cut-.*\.png$/.test(f.name) && f.name !== cutName && f.name !== nameFor('big')).map(f => dir + '/' + f.name);
     await sb.upload(dir + '/' + cutName, cut, { contentType: 'image/png', upsert: true });
     if(old.length) sb.remove(old);
   }catch(err){
