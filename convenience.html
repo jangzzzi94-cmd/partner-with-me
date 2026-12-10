@@ -6,6 +6,8 @@
 <title>편의 | With Partners</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@100..900&family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=Gowun+Dodum&family=Nanum+Gothic:wght@400;700;800&family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Gaegu:wght@300;400;700&family=Song+Myung&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   .card-grid{grid-template-columns:1fr 1fr 1fr;gap:14px;}
@@ -71,6 +73,28 @@
   .ct-tbl .del{border:0;background:none;color:#c0392b;cursor:pointer;font-size:16px;}
   .ct-empty{text-align:center;color:var(--muted);padding:18px !important;}
   .ct-bar{position:sticky;top:12px;z-index:5;margin-bottom:18px;display:flex;align-items:center;justify-content:flex-end;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 6px 20px rgba(10,26,48,.12);font-size:13.5px;}
+  /* 카톡방이미지 */
+  .kk-main{display:flex;gap:18px;align-items:flex-start;}
+  .kk-stage{flex:1;min-width:0;background:#e9edf3;border-radius:14px;padding:14px;}
+  .kk-stage canvas{display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 8px 28px rgba(10,26,48,.18);touch-action:none;cursor:default;}
+  .kk-side{width:300px;flex:none;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:13px;}
+  .kk-grp{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line);}
+  .kk-lb{font-weight:700;color:var(--navy-950);margin-bottom:8px;}
+  .kk-lb2{margin:10px 0 4px;color:var(--muted);} .kk-lb2 span{color:#1b6ac0;font-weight:600;}
+  .kk-hint{font-weight:400;font-size:11.5px;color:var(--muted);}
+  .kk-sw{display:flex;gap:6px;flex-wrap:wrap;}
+  .kk-sw button{width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;}
+  .kk-sw button.on{box-shadow:0 0 0 2px var(--navy-900);}
+  .kk-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .kk-row .bc-btn{padding:6px 10px;font-size:12.5px;}
+  .kk-row .bc-btn.del{color:#c0392b;}
+  .kk-row input[type=color]{width:38px;height:30px;border:1px solid var(--line);border-radius:6px;padding:2px;background:#fff;}
+  .kk-ck{display:flex;align-items:center;gap:6px;margin-top:10px;cursor:pointer;}
+  .kk-side textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:15px;resize:vertical;}
+  .kk-side select{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;}
+  .kk-side input[type=range]{width:100%;accent-color:var(--navy-900);}
+  .kk-end{justify-content:flex-end;}
+  @media (max-width:820px){.kk-main{flex-direction:column;}.kk-side{width:auto;align-self:stretch;}}
   /* 누끼 다듬기 창 */
   .me-ov{position:fixed;inset:0;z-index:50;background:rgba(10,26,48,.55);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
   .me-ov.on{display:flex;}
@@ -123,6 +147,11 @@
       <div class="icon">📇</div>
       <h3>연락처저장</h3>
       <p>팀원·매니저 번호를 한 번에 저장</p>
+    </a>
+    <a href="convenience.html?v=kakao" class="feature-card">
+      <div class="icon">💬</div>
+      <h3>카톡방이미지</h3>
+      <p>AFG 배경에 글씨 넣어 방 사진 만들기</p>
     </a>
     <!-- 새 항목은 여기에 같은 모양의 <a class="feature-card"> 를 추가하면 됩니다 -->
   </div>
@@ -252,6 +281,54 @@
     <p class="bc-hint" style="margin-top:8px">매니저 번호는 팀 전체가 같이 써요. 고치기·지우기는 올린 사람과 관리자만 할 수 있어요.</p>
   </div>
 
+</div>
+
+<!-- 카톡방이미지 -->
+<div class="dash-wrap bc-wide" id="kakaoView" style="display:none">
+  <a class="back" href="convenience.html">← 편의</a>
+  <h1>카톡방이미지</h1>
+  <p class="bc-hint">배경색과 글씨를 정하고 「이미지 저장」을 누르세요. 글씨·사진은 눌러서 고른 뒤 끌어서 옮기고, 모서리 ■ 로 크기, 위쪽 ● 로 회전해요.</p>
+  <div class="kk-main">
+    <div class="kk-stage"><canvas id="kkCv" width="2160" height="2160"></canvas></div>
+    <div class="kk-side">
+      <div class="kk-grp">
+        <div class="kk-lb">배경색</div>
+        <div class="kk-sw" id="kkSw"></div>
+        <div class="kk-row"><input type="color" id="kkBg" value="#1b1f1e"> <span>직접 고르기</span></div>
+        <div class="kk-lb2">무늬 진하기 <span id="vPat">27</span>%</div>
+        <input type="range" id="kkPat" min="0" max="60" value="27">
+        <label class="kk-ck"><input type="checkbox" id="kkLogo" checked> AFG 로고 넣기</label>
+      </div>
+      <div class="kk-grp">
+        <div class="kk-lb">글씨 <span class="kk-hint" id="kkSelInfo"></span></div>
+        <textarea id="kkText" rows="3" placeholder="예) 수원&#10;출금방"></textarea>
+        <div class="kk-lb2">글씨체</div>
+        <select id="kkFont"></select>
+        <div class="kk-lb2">글씨 크기 <span id="vSize">600</span></div>
+        <input type="range" id="kkSize" min="80" max="1200" value="600">
+        <div class="kk-lb2">글씨 굵기 <span id="vWeight">700</span></div>
+        <input type="range" id="kkWeight" min="100" max="900" step="100" value="700">
+        <div class="kk-lb2">줄 간격 <span id="vLh">1.05</span></div>
+        <input type="range" id="kkLh" min="0.8" max="1.8" step="0.05" value="1.05">
+        <div class="kk-row"><span>글씨색</span><input type="color" id="kkColor" value="#ffffff"><button class="bc-btn" type="button" id="kkAddText">+ 글씨 추가</button></div>
+      </div>
+      <div class="kk-grp">
+        <div class="kk-lb">사진·이모티콘 넣기</div>
+        <div class="kk-row"><button class="bc-btn" type="button" id="kkAddImg">🖼 사진 넣기</button><span class="kk-hint">PNG(투명 배경)도 돼요</span></div>
+        <div class="kk-row">
+          <button class="bc-btn" type="button" id="kkFront">맨 앞으로</button>
+          <button class="bc-btn" type="button" id="kkBack">맨 뒤로</button>
+          <button class="bc-btn" type="button" id="kkRot0">회전 0°</button>
+          <button class="bc-btn del" type="button" id="kkDel">선택한 것 지우기</button>
+        </div>
+      </div>
+      <div class="kk-row kk-end">
+        <button class="bc-btn" type="button" id="kkReset">처음대로</button>
+        <button class="bc-btn pri" type="button" id="kkSave">이미지 저장</button>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="kkFile" accept="image/*" style="display:none">
 </div>
 
 <div class="toast" id="toast"></div>
@@ -1206,12 +1283,210 @@ document.getElementById('ctDown').addEventListener('click', () => {
   toast(cards.length + '명 연락처 파일을 받았어요' + (skip ? ' · 번호 없는 매니저 ' + skip + '명 제외' : ''));
 });
 
+/* ============================================================================
+   카톡방이미지 — 2160×2160. 배경색 + AFG 무늬(흰색, 진하기 조절) + 아래 AFG 로고
+   글씨/사진은 「물체」로 다룸: 누르면 선택 → 끌어서 이동, ■ 크기, ● 회전
+   ============================================================================ */
+function cleanName(s){ return String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+const KK = { S: 2160, bg: '#1b1f1e', pat: 0.27, logo: true, objs: [], sel: null, imgs: {} };
+const KK_SW = ['#1b1f1e', '#4383a3', '#ad8bb7', '#fec1c1', '#fecb9a', '#7fb08a', '#e0a95a', '#2b4a7a', '#c4c8cc'];
+const KK_FONTS = [
+  ['Pretendard Variable', '프리텐다드 (기본·양식 글씨체)'], ['Noto Sans KR', '본고딕 (Noto Sans)'], ['Black Han Sans', '검은고딕'],
+  ['Do Hyeon', '도현'], ['Jua', '주아'], ['Gowun Dodum', '고운돋움'], ['Nanum Gothic', '나눔고딕'], ['Nanum Myeongjo', '나눔명조'],
+  ['Song Myung', '송명'], ['Nanum Pen Script', '나눔손글씨 펜'], ['Gaegu', '개구'],
+];
+const KK_TEXT_DEF = () => ({ type: 'text', text: '우리팀\n단톡방', font: 'Pretendard Variable', size: 600, weight: 700, lh: 1.05, color: '#ffffff', x: 1080, y: 1066, rot: 0, k: 1 });
+function kkLoadAsset(src){ return KK.imgs[src] || (KK.imgs[src] = loadImg(src)); }
+function kkFontStr(o){ return o.weight + ' ' + o.size + 'px "' + o.font + '", "Pretendard Variable", sans-serif'; }
+function kkTextBox(ctx, o){
+  ctx.font = kkFontStr(o);
+  const lines = String(o.text || '').split('\n');
+  const w = Math.max(1, ...lines.map(l => ctx.measureText(l).width));
+  const lh = o.size * o.lh;
+  return { lines, w, h: lh * lines.length, lh };
+}
+// 물체의 크기(회전 전, 확대 반영)
+function kkSize(ctx, o){
+  if(o.type === 'text'){ const b = kkTextBox(ctx, o); return { w: b.w * o.k, h: b.h * o.k }; }
+  return { w: o.w * o.k, h: o.h * o.k };
+}
+async function kkDraw(forExport){
+  const cv = forExport || document.getElementById('kkCv'), ctx = cv.getContext('2d'), S = KK.S;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = KK.bg; ctx.fillRect(0, 0, S, S);
+  const sym = await kkLoadAsset('assets/afg-kakao-symbol.png');
+  ctx.globalAlpha = KK.pat; ctx.drawImage(sym, 95, 203, 1899, 1805); ctx.globalAlpha = 1;
+  if(KK.logo){ const lg = await kkLoadAsset('assets/afg-kakao-logo.png'); ctx.drawImage(lg, 726, 1890, 771, 154); }
+  for(const o of KK.objs){
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot); ctx.scale(o.k, o.k);
+    if(o.type === 'text'){
+      const b = kkTextBox(ctx, o);
+      ctx.fillStyle = o.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      b.lines.forEach((l, i) => ctx.fillText(l, 0, -b.h / 2 + b.lh * (i + .5)));
+    } else if(o.el){
+      ctx.drawImage(o.el, -o.w / 2, -o.h / 2, o.w, o.h);
+    }
+    ctx.restore();
+  }
+  // 선택 표시(저장할 때는 안 그림)
+  if(!forExport && KK.sel){
+    const o = KK.sel, sz = kkSize(ctx, o);
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot);
+    ctx.strokeStyle = '#2383e2'; ctx.lineWidth = 6; ctx.setLineDash([24, 14]);
+    ctx.strokeRect(-sz.w / 2 - 12, -sz.h / 2 - 12, sz.w + 24, sz.h + 24);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2383e2'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(0, -sz.h / 2 - 12); ctx.lineTo(0, -sz.h / 2 - 110); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -sz.h / 2 - 130, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(sz.w / 2 + 12 - 30, sz.h / 2 + 12 - 30, 60, 60); ctx.strokeRect(sz.w / 2 + 12 - 30, sz.h / 2 + 12 - 30, 60, 60);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+let kkRaf = 0;
+function kkRender(){ cancelAnimationFrame(kkRaf); kkRaf = requestAnimationFrame(() => kkDraw()); }
+// 화면 좌표 → 캔버스 좌표
+function kkPt(e){ const r = document.getElementById('kkCv').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * KK.S, y: (e.clientY - r.top) / r.height * KK.S, k: KK.S / r.width }; }
+function kkLocal(o, p){ const dx = p.x - o.x, dy = p.y - o.y, c = Math.cos(-o.rot), s = Math.sin(-o.rot); return { x: dx * c - dy * s, y: dx * s + dy * c }; }
+function kkHit(p){
+  const ctx = document.getElementById('kkCv').getContext('2d');
+  if(KK.sel){
+    const o = KK.sel, sz = kkSize(ctx, o), l = kkLocal(o, p), pad = 60 * p.k / 2;
+    if(Math.hypot(l.x, l.y + sz.h / 2 + 130) < 60 + pad) return { o, mode: 'rot' };
+    if(Math.abs(l.x - (sz.w / 2 + 12)) < 50 + pad && Math.abs(l.y - (sz.h / 2 + 12)) < 50 + pad) return { o, mode: 'scale' };
+  }
+  for(let i = KK.objs.length - 1; i >= 0; i--){
+    const o = KK.objs[i], sz = kkSize(ctx, o), l = kkLocal(o, p);
+    if(Math.abs(l.x) <= sz.w / 2 + 20 && Math.abs(l.y) <= sz.h / 2 + 20) return { o, mode: 'move' };
+  }
+  return null;
+}
+function kkSyncPanel(){
+  const o = KK.sel && KK.sel.type === 'text' ? KK.sel : KK.objs.find(x => x.type === 'text');
+  const dis = !o;
+  ['kkText', 'kkFont', 'kkSize', 'kkWeight', 'kkLh', 'kkColor'].forEach(id => document.getElementById(id).disabled = dis);
+  document.getElementById('kkSelInfo').textContent = KK.sel ? (KK.sel.type === 'text' ? '(선택한 글씨)' : '(사진 선택됨)') : '';
+  if(!o) return;
+  document.getElementById('kkText').value = o.text;
+  document.getElementById('kkFont').value = o.font;
+  document.getElementById('kkSize').value = Math.round(o.size * o.k); document.getElementById('vSize').textContent = Math.round(o.size * o.k);
+  document.getElementById('kkWeight').value = o.weight; document.getElementById('vWeight').textContent = o.weight;
+  document.getElementById('kkLh').value = o.lh; document.getElementById('vLh').textContent = o.lh.toFixed(2);
+  document.getElementById('kkColor').value = o.color;
+}
+function kkCurText(){ return KK.sel && KK.sel.type === 'text' ? KK.sel : KK.objs.find(x => x.type === 'text'); }
+async function kkFontReady(o){ try{ await document.fonts.load(kkFontStr(o), o.text || '가A'); }catch(_){} }
+function kkInit(){
+  const sw = document.getElementById('kkSw');
+  sw.innerHTML = KK_SW.map(c => '<button type="button" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>').join('');
+  document.getElementById('kkFont').innerHTML = KK_FONTS.map(f => '<option value="' + f[0] + '">' + f[1] + '</option>').join('');
+  const saved = lsGet('wp_kk_' + ME.id, null);
+  if(saved){ KK.bg = saved.bg || KK.bg; KK.pat = saved.pat != null ? saved.pat : KK.pat; KK.logo = saved.logo !== false; }
+  KK.objs = [Object.assign(KK_TEXT_DEF(), saved && saved.text ? saved.text : {})];
+  document.getElementById('kkBg').value = KK.bg; document.getElementById('kkPat').value = Math.round(KK.pat * 100); document.getElementById('vPat').textContent = Math.round(KK.pat * 100);
+  document.getElementById('kkLogo').checked = KK.logo;
+  kkMarkSw(); kkSyncPanel();
+  kkFontReady(KK.objs[0]).then(kkRender);
+  if(document.fonts) document.fonts.ready.then(kkRender);
+}
+function kkSavePrefs(){
+  const t = KK.objs.find(x => x.type === 'text');
+  lsSet('wp_kk_' + ME.id, { bg: KK.bg, pat: KK.pat, logo: KK.logo, text: t ? { font: t.font, weight: t.weight, lh: t.lh, color: t.color } : null });
+}
+function kkMarkSw(){ document.querySelectorAll('#kkSw button').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === KK.bg.toLowerCase())); }
+document.getElementById('kkSw').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if(!b) return; KK.bg = b.dataset.c; document.getElementById('kkBg').value = KK.bg; kkMarkSw(); kkSavePrefs(); kkRender(); });
+document.getElementById('kkBg').addEventListener('input', e => { KK.bg = e.target.value; kkMarkSw(); kkSavePrefs(); kkRender(); });
+document.getElementById('kkPat').addEventListener('input', e => { KK.pat = Number(e.target.value) / 100; document.getElementById('vPat').textContent = e.target.value; kkSavePrefs(); kkRender(); });
+document.getElementById('kkLogo').addEventListener('change', e => { KK.logo = e.target.checked; kkSavePrefs(); kkRender(); });
+document.getElementById('kkText').addEventListener('input', e => { const o = kkCurText(); if(!o) return; o.text = e.target.value; kkFontReady(o).then(kkRender); kkRender(); });
+document.getElementById('kkFont').addEventListener('change', e => { const o = kkCurText(); if(!o) return; o.font = e.target.value; kkSavePrefs(); kkFontReady(o).then(kkRender); });
+document.getElementById('kkSize').addEventListener('input', e => { const o = kkCurText(); if(!o) return; o.size = Number(e.target.value); o.k = 1; document.getElementById('vSize').textContent = e.target.value; kkRender(); });
+document.getElementById('kkWeight').addEventListener('input', e => { const o = kkCurText(); if(!o) return; o.weight = Number(e.target.value); document.getElementById('vWeight').textContent = e.target.value; kkSavePrefs(); kkFontReady(o).then(kkRender); kkRender(); });
+document.getElementById('kkLh').addEventListener('input', e => { const o = kkCurText(); if(!o) return; o.lh = Number(e.target.value); document.getElementById('vLh').textContent = o.lh.toFixed(2); kkSavePrefs(); kkRender(); });
+document.getElementById('kkColor').addEventListener('input', e => { const o = kkCurText(); if(!o) return; o.color = e.target.value; kkSavePrefs(); kkRender(); });
+document.getElementById('kkAddText').addEventListener('click', () => {
+  const base = kkCurText() || KK_TEXT_DEF();
+  const o = Object.assign(KK_TEXT_DEF(), { text: '글씨', font: base.font, weight: base.weight, color: base.color, size: 260, y: 1080 + 300 });
+  KK.objs.push(o); KK.sel = o; kkSyncPanel(); kkRender();
+  document.getElementById('kkText').focus(); document.getElementById('kkText').select();
+});
+document.getElementById('kkAddImg').addEventListener('click', () => document.getElementById('kkFile').click());
+document.getElementById('kkFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
+  const el = await loadImg(URL.createObjectURL(f));
+  const k = Math.min(700 / el.naturalWidth, 700 / el.naturalHeight, 1.5);
+  const o = { type: 'img', el, w: el.naturalWidth * k, h: el.naturalHeight * k, x: 1080, y: 1080, rot: 0, k: 1 };
+  KK.objs.push(o); KK.sel = o; kkSyncPanel(); kkRender();
+});
+document.getElementById('kkFront').addEventListener('click', () => { const o = KK.sel; if(!o) return; KK.objs = KK.objs.filter(x => x !== o).concat([o]); kkRender(); });
+document.getElementById('kkBack').addEventListener('click', () => { const o = KK.sel; if(!o) return; KK.objs = [o].concat(KK.objs.filter(x => x !== o)); kkRender(); });
+document.getElementById('kkRot0').addEventListener('click', () => { if(KK.sel){ KK.sel.rot = 0; kkRender(); } });
+document.getElementById('kkDel').addEventListener('click', () => {
+  const o = KK.sel; if(!o){ toast('지울 것을 먼저 눌러서 골라주세요'); return; }
+  KK.objs = KK.objs.filter(x => x !== o); KK.sel = null; kkSyncPanel(); kkRender();
+});
+document.getElementById('kkReset').addEventListener('click', () => {
+  if(!confirm('글씨·사진·배경을 처음 상태로 돌릴까요?')) return;
+  KK.bg = '#1b1f1e'; KK.pat = 0.27; KK.logo = true; KK.objs = [KK_TEXT_DEF()]; KK.sel = null;
+  lsDel('wp_kk_' + ME.id); kkInit();
+});
+// 끌기: 이동 / 크기 / 회전
+let kkDrag = null;
+const kkCv = document.getElementById('kkCv');
+kkCv.addEventListener('pointerdown', e => {
+  const p = kkPt(e), h = kkHit(p);
+  if(!h){ KK.sel = null; kkSyncPanel(); kkRender(); return; }
+  e.preventDefault(); kkCv.setPointerCapture(e.pointerId);
+  if(KK.sel !== h.o){ KK.sel = h.o; kkSyncPanel(); }
+  const o = h.o, ctx = kkCv.getContext('2d'), sz = kkSize(ctx, o);
+  kkDrag = { mode: h.mode, o, p0: p, x0: o.x, y0: o.y, k0: o.k, rot0: o.rot,
+    d0: Math.hypot(p.x - o.x, p.y - o.y), a0: Math.atan2(p.y - o.y, p.x - o.x), diag0: Math.hypot(sz.w, sz.h) };
+  kkRender();
+});
+kkCv.addEventListener('pointermove', e => {
+  const p = kkPt(e);
+  if(!kkDrag){ const h = kkHit(p); kkCv.style.cursor = !h ? 'default' : h.mode === 'move' ? 'move' : h.mode === 'scale' ? 'nwse-resize' : 'grab'; return; }
+  const d = kkDrag, o = d.o;
+  if(d.mode === 'move'){ o.x = d.x0 + p.x - d.p0.x; o.y = d.y0 + p.y - d.p0.y; }
+  else if(d.mode === 'scale'){ o.k = Math.max(0.05, d.k0 * Math.hypot(p.x - o.x, p.y - o.y) / Math.max(1, d.d0)); if(o.type === 'text') document.getElementById('vSize').textContent = Math.round(o.size * o.k); }
+  else { let r = d.rot0 + Math.atan2(p.y - o.y, p.x - o.x) - d.a0; const deg = r * 180 / Math.PI, snap = Math.round(deg / 90) * 90; if(Math.abs(deg - snap) < 4) r = snap * Math.PI / 180; o.rot = r; }
+  kkRender();
+});
+const kkUp = () => { if(kkDrag && kkDrag.o.type === 'text'){ const o = kkDrag.o; o.size = Math.round(o.size * o.k); o.k = 1; kkSyncPanel(); } kkDrag = null; };
+kkCv.addEventListener('pointerup', kkUp); kkCv.addEventListener('pointercancel', kkUp);
+document.addEventListener('keydown', e => {
+  if(document.getElementById('kakaoView').style.display === 'none' || !KK.sel) return;
+  if(/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+  if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); document.getElementById('kkDel').click(); }
+});
+document.getElementById('kkSave').addEventListener('click', async () => {
+  const btn = document.getElementById('kkSave'); btn.disabled = true; btn.textContent = '만드는 중...';
+  try{
+    for(const o of KK.objs) if(o.type === 'text') await kkFontReady(o);
+    const cv = document.createElement('canvas'); cv.width = cv.height = KK.S;
+    await kkDraw(cv);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const t = KK.objs.filter(x => x.type === 'text').map(x => x.text).join(' ');
+    const nm = cleanName(t.replace(/\s+/g, '')) || '카톡방이미지';
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(nm + '.png 저장했어요');
+  }catch(err){ console.error(err); toast('저장 실패: ' + (err.message || err)); }
+  btn.disabled = false; btn.textContent = '이미지 저장';
+});
+
 document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
 
 (async () => {
   const session = await requireLogin();
   if(!session) return;
   const v = new URLSearchParams(location.search).get('v');
+  if(v === 'kakao'){
+    document.getElementById('kakaoView').style.display = '';
+    ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
+    kkInit();
+    return;
+  }
   if(v === 'contacts'){
     document.getElementById('contactView').style.display = '';
     ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
