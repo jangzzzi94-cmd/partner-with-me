@@ -27,7 +27,17 @@
       background:transparent;color:var(--fg);padding:4px 0 18px;}
   .nt ::selection{background:var(--sel);}
   .nt-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 0 12px;}
-  .nt-bar .ttl{font-weight:800;font-size:22px;color:var(--navy-950);margin-right:auto;}
+  .nt-bar .ttl{font-weight:800;font-size:22px;color:var(--navy-950);}
+  .dlbox{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-right:auto;margin-left:10px;font-size:12.5px;}
+  .dlbox .dl-lb{color:var(--fg2);}
+  .dlbox label{display:inline-flex;align-items:center;gap:4px;background:var(--btn);border-radius:6px;padding:5px 9px;cursor:pointer;user-select:none;}
+  .dlbox label:hover{background:var(--btnh);}
+  .dlbox label.on{background:rgba(35,131,226,.14);color:#1b6ac0;}
+  .dlbox input{margin:0;accent-color:#2383e2;}
+  .dlbox .nt-btn.go{background:var(--navy-900);color:#fff;font-weight:600;}
+  .dlbox .nt-btn.go:hover{background:var(--navy-700);}
+  .dlbox .selinfo{color:#1e9e55;font-weight:600;}
+  .dlbox .selinfo a{color:var(--fg2);font-weight:400;margin-left:4px;cursor:pointer;text-decoration:underline;}
   .nt-bar .ttl small{font-weight:500;color:var(--fg2);margin-left:6px;font-size:12.5px;}
   .nt-btn{border:0;background:var(--btn);color:var(--fg);font:inherit;font-size:12.5px;padding:6px 10px;border-radius:6px;cursor:pointer;}
   .nt-btn:hover{background:var(--btnh);}
@@ -57,6 +67,49 @@
   .nt td .dot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--fg2);}
   .nt td .dot:hover{background:var(--btnh);}
   .nt td .dot:hover::before{background:var(--fg);}
+  .nt td .dot.on::before{width:9px;height:9px;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.22),0 0 8px rgba(34,197,94,.8);}
+  .nt tbody tr.picked td{background:rgba(34,197,94,.06);}
+  .nt td .nmtx{cursor:pointer;}
+  .nt td .nmtx:hover{text-decoration:underline;text-underline-offset:3px;}
+  /* 사람 상세(이름 누르면) */
+  .pp-ov{position:fixed;inset:0;z-index:40;background:rgba(10,26,48,.35);display:none;}
+  .pp-ov.on{display:block;}
+  .pp{position:absolute;top:0;right:0;width:min(540px,100%);height:100%;background:#fff;box-shadow:-10px 0 30px rgba(10,26,48,.18);
+      display:flex;flex-direction:column;color:var(--ink);}
+  .pp-hd{display:flex;align-items:flex-start;gap:10px;padding:20px 22px 14px;border-bottom:1px solid var(--line);}
+  .pp-nm{font-size:21px;font-weight:800;color:var(--navy-950);}
+  .pp-sub{font-size:13px;color:var(--muted);margin-top:2px;}
+  .pp-x{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;color:var(--muted);cursor:pointer;padding:2px 6px;border-radius:6px;}
+  .pp-x:hover{background:var(--paper);}
+  .pp-body{overflow-y:auto;padding:6px 22px 30px;flex:1;}
+  .pp-sec{font-size:13px;font-weight:700;color:var(--navy-950);margin:20px 0 8px;display:flex;align-items:center;gap:8px;}
+  .pp-sec small{font-weight:400;color:var(--muted);font-size:11.5px;}
+  .fs{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;}
+  .fs.drag{border-color:#2383e2;background:#f2f8fe;}
+  .fs-top{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;}
+  .fs-top .fs-m{margin-left:auto;border:0;background:none;cursor:pointer;color:var(--muted);font-size:16px;padding:0 6px;border-radius:5px;}
+  .fs-top .fs-m:hover{background:var(--paper);}
+  .fs-save{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 0;flex-wrap:wrap;}
+  .fs-save input{width:120px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:12.5px;color:var(--ink);}
+  .fs-save .fn{color:var(--navy-700);font-weight:600;word-break:break-all;}
+  .fs-box{display:flex;align-items:center;gap:12px;border:1px dashed var(--line);border-radius:8px;padding:10px;min-height:64px;cursor:pointer;}
+  .fs-box:hover{background:var(--paper);}
+  .fs-box img{width:72px;height:72px;object-fit:cover;border-radius:6px;background:var(--paper);flex:none;}
+  .fs-box .ph{width:72px;height:72px;border-radius:6px;background:var(--paper);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);flex:none;}
+  .fs-box .meta{font-size:12.5px;color:var(--muted);min-width:0;word-break:break-all;}
+  .fs-box .meta b{display:block;color:var(--ink);font-weight:600;}
+  .fs-act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+  .fs-act button,.pp-btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 11px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--ink);}
+  .fs-act button:hover,.pp-btn:hover{background:var(--paper);}
+  .fs-act button.pri{background:var(--navy-900);border-color:var(--navy-900);color:#fff;}
+  .fs-act button.del,.pp-btn.del{color:#c0392b;}
+  .pp-add{width:100%;border:1px dashed var(--line);background:none;border-radius:10px;padding:10px;font:inherit;font-size:13px;color:var(--muted);cursor:pointer;}
+  .pp-add:hover{background:var(--paper);color:var(--ink);}
+  .pp-info{display:grid;grid-template-columns:110px 1fr;font-size:13.5px;border-top:1px solid var(--line);}
+  .pp-info > div{padding:7px 2px;border-bottom:1px solid var(--line);}
+  .pp-info .k{color:var(--muted);}
+  .pp-info .v{word-break:break-all;}
+  .pp-memo{width:100%;box-sizing:border-box;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:13.5px;resize:vertical;}
   .nt tbody tr.row-drag td{opacity:.4;}
   .nt tbody tr.drop-t td{box-shadow:inset 0 2px 0 var(--acc);}
   .nt tbody tr.drop-b td{box-shadow:inset 0 -2px 0 var(--acc);}
@@ -120,11 +173,12 @@
   <div class="nt" id="nt">
     <div class="nt-bar">
       <div class="ttl">팀원정보<small id="ntCount"></small></div>
+      <div class="dlbox" id="dlBox"></div>
       <button class="nt-btn" id="copyAllBtn" type="button">표 전체 복사</button>
       <button class="nt-btn" id="sortBtn" type="button" style="display:none">사번순으로 다시 정렬</button>
       <button class="nt-btn" id="reloadBtn" type="button">새로고침</button>
     </div>
-    <div class="nt-hint">칸에 마우스를 올리면 복사 버튼이 나와요 · 여러 칸을 드래그해서 고르면 한 번에 복사돼요(Ctrl+C) · 머리글을 끌어서 순서를 바꾸고, 오른쪽 + 로 항목을 추가해요 · 직접 만든 항목은 칸을 두 번 눌러 입력해요 · 이름 앞 점을 끌면 줄 순서가 바뀌어요 · 맨 아래 「+ 새로 만들기」로 사람을 직접 추가할 수 있어요</div>
+    <div class="nt-hint">칸에 마우스를 올리면 복사 버튼이 나와요 · 여러 칸을 드래그해서 고르면 한 번에 복사돼요(Ctrl+C) · 머리글을 끌어서 순서를 바꾸고, 오른쪽 + 로 항목을 추가해요 · 직접 만든 항목은 칸을 두 번 눌러 입력해요 · 이름 앞 점을 누르면 초록불(선택), 끌면 줄 순서가 바뀌어요 · 이름을 누르면 사진·파일을 넣는 창이 열려요 · 맨 아래 「+ 새로 만들기」로 사람을 직접 추가할 수 있어요</div>
     <div class="nt-scroll"><div id="ntTable" class="nt-empty">불러오는 중...</div></div>
   </div>
 </div>
@@ -134,6 +188,8 @@
   <div class="gate" id="gateMsg">팀원관리는 SM만 볼 수 있어요.</div>
 </div>
 
+<div class="pp-ov" id="ppOv"><div class="pp" id="pp"></div></div>
+<input type="file" id="ppFile" accept="image/*,application/pdf" style="display:none">
 <div class="toast" id="toast"></div>
 
 <script src="assets/supabase-client.js"></script>
@@ -171,13 +227,18 @@ const BUILTIN = {
   email:    { label: '이메일',   w: 230, get: m => m.email || '' },
   fax:      { label: '팩스번호', w: 132, get: m => m.fax || '' },
   mbti:     { label: 'MBTI',     w: 80,  get: m => m.mbti || '' },
+  passport_no:  { label: '여권번호',   w: 112, get: m => m.passport_no || '' },
+  passport_exp: { label: '여권만료일', w: 104, get: m => m.passport_exp || '' },
   nickname: { label: '별명',     w: 120, get: m => m.nickname || '' },
 };
-const DEFAULT_COLS = ['name','grade','emp_no','phone','carrier','eng_name','birth','email'].map(k => ({ key: k }));
+const DEFAULT_COLS = ['name','grade','emp_no','phone','carrier','eng_name','birth','email','fax','mbti','passport_no','passport_exp'].map(k => ({ key: k }));
+// 이미 표 설정을 저장해 둔 SM에게도 새로 생긴 기본 항목을 한 번 붙여 준다
+const ADD_COLS_V2 = ['fax','mbti','passport_no','passport_exp'];
 
 let ME = null;           // 내 프로필
 let MEMBERS = [];        // 서버에서 받은 팀원(사번순 정렬)
-let ROWS = [];           // 화면에 보이는 줄(팀원 + 직접 추가한 줄, 저장된 순서 반영)
+let ROWS = [];
+const PICKED = new Set(); // 점을 눌러 초록불 켠 사람(다운로드 대상)           // 화면에 보이는 줄(팀원 + 직접 추가한 줄, 저장된 순서 반영)
 let SHEET = { columns: DEFAULT_COLS.slice(), cells: {} };
 let sheetStore = 'db';   // team_sheet 테이블이 없으면 'local'
 
@@ -231,6 +292,12 @@ async function loadSheet(){
     if(!SHEET.columns.some(c => c.key === 'name')) SHEET.columns.unshift({ key: 'name' });
   }
   if(src && src.cells && typeof src.cells === 'object') SHEET.cells = src.cells;
+  const meta = META();
+  if((meta.colv || 0) < 2){
+    ADD_COLS_V2.forEach(k => { if(!SHEET.columns.some(c => c.key === k)) SHEET.columns.push({ key: k }); });
+    meta.colv = 2;
+    if(src) saveSheet();
+  }
 }
 
 /* ── 팀원 목록: 사번 낮은 순 → 사번 없는 사람은 맨 아래 ── */
@@ -292,12 +359,12 @@ function tableHtml(rows, group){
   });
   h += '<th class="plus"><div class="hd plusBtn" title="항목 추가">+</div></th></tr></thead><tbody>';
   rows.forEach(m => {
-    h += '<tr data-uid="' + esc(m.uid) + '"' + (m.manual ? ' data-manual="1"' : '') + '>';
+    h += '<tr data-uid="' + esc(m.uid) + '"' + (m.manual ? ' data-manual="1"' : '') + (PICKED.has(m.uid) ? ' class="picked"' : '') + '>';
     cols.forEach(c => {
       const v = cellValue(m, c);
       const cls = (c.key === 'name' ? 'nm' : '') + ((isCustom(c) || m.manual) ? ' edit' : '');
       h += '<td class="' + cls.trim() + '" data-k="' + esc(c.key) + '"' + (v ? ' title="' + esc(v) + '"' : '') + '>' +
-           (c.key === 'name' ? '<span class="dot" title="끌어서 줄 옮기기 · 누르면 메뉴"></span>' : '') + esc(v) +
+           (c.key === 'name' ? '<span class="dot' + (PICKED.has(m.uid) ? ' on' : '') + '" title="누르면 선택(초록불) · 끌면 줄 옮기기"></span><span class="nmtx" title="눌러서 사진·파일 넣기">' + esc(v) + '</span>' : esc(v)) +
            (v ? '<button type="button" class="cp" title="복사" tabindex="-1">' + ICON.copy + '</button>' : '') + '</td>';
     });
     h += '<td></td></tr>';
@@ -316,6 +383,7 @@ function render(){
     '<div class="nt-sec">B코드<small>' + B.length + '명</small><span class="sub2">팀벌금에서 비활성인 인원</span></div>' +
     tableHtml(B, 'b');
   if(typeof clearBlk === 'function') clearBlk();
+  renderDl();
 }
 
 /* 칸 복사 버튼 / 터치 기기에서는 칸을 누르면 복사 버튼이 보인다 */
@@ -674,7 +742,7 @@ document.addEventListener('pointerup', e => {
   if(!rowDrag) return;
   const d = rowDrag; rowDrag = null;
   clearRowDrop(); d.tr.classList.remove('row-drag'); document.body.classList.remove('row-dragging');
-  if(!d.moved){ openRowMenu(d.dot, d.id); return; }
+  if(!d.moved){ togglePick(d.id); return; }
   moveRowTo(d.id, d.target, d.after);
 });
 document.addEventListener('pointercancel', () => {
@@ -722,6 +790,304 @@ function openRowMenu(anchor, id){
         closeMenu(); render(); saveSheet();
       };
     });
+}
+
+/* ============================================================================
+   초록불 선택 · 첨부파일(프로필사진 흑/백·여권사진 …) · 사람 상세 창 · 다운로드
+   - 첨부 항목 목록은 META().files = [{ key, label, save }] — 모든 사람에게 똑같이 보인다(+ 로 추가)
+   - save(저장명): 받을 때 파일 이름이 「이름 저장명.확장자」가 된다. 비우면 항목 이름 사용
+   - 사람별 파일 정보: SHEET.cells[uid].__files[key] = { path, name, type, size, at }
+   - 파일은 비공개 저장소 team-files/{내 uid}/{사람 id}/{항목}/... 에 저장(올린 SM만 열람)
+   ============================================================================ */
+const BUCKET = 'team-files';
+function FILES(){
+  const m = META();
+  if(!Array.isArray(m.files)) m.files = [
+    { key: 'f_black', label: '프로필사진 흑' },
+    { key: 'f_white', label: '프로필사진 백' },
+    { key: 'f_passport', label: '여권사진' },
+  ];
+  return m.files;
+}
+function personName(m){ return (m.manual ? (SHEET.cells[m.uid] || {}).name : BUILTIN.name.get(m)) || '이름없음'; }
+function fileOf(uid, key){ const c = SHEET.cells[uid]; return c && c.__files ? c.__files[key] : null; }
+function extOf(f){
+  const m = /\.([A-Za-z0-9]{1,5})$/.exec(f.name || '');
+  if(m) return '.' + m[1].toLowerCase();
+  const t = (f.type || '').split('/')[1] || '';
+  return t ? '.' + t.replace('jpeg', 'jpg') : '';
+}
+function cleanName(s){ return String(s).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+function saveNameOf(field){ return (field.save || '').trim() || field.label; }
+function downloadName(m, field, f){ return cleanName(personName(m) + ' ' + saveNameOf(field)) + extOf(f); }
+
+function togglePick(id){
+  if(PICKED.has(id)) PICKED.delete(id); else PICKED.add(id);
+  document.querySelectorAll('#ntTable tr[data-uid="' + CSS.escape(id) + '"]').forEach(tr => {
+    tr.classList.toggle('picked', PICKED.has(id));
+    const d = tr.querySelector('.dot'); if(d) d.classList.toggle('on', PICKED.has(id));
+  });
+  renderDl();
+}
+
+/* 팀원정보 옆 다운로드 상자: 받을 항목 체크 + 받기 */
+const DL_CHECK = new Set();
+function renderDl(){
+  const box = document.getElementById('dlBox'); if(!box) return;
+  const fields = FILES();
+  [...DL_CHECK].forEach(k => { if(!fields.some(f => f.key === k)) DL_CHECK.delete(k); });
+  box.innerHTML = '<span class="dl-lb">다운로드</span>' +
+    fields.map(f => '<label class="' + (DL_CHECK.has(f.key) ? 'on' : '') + '"><input type="checkbox" data-dl="' + esc(f.key) + '"' + (DL_CHECK.has(f.key) ? ' checked' : '') + '>' + esc(f.label) + '</label>').join('') +
+    '<button class="nt-btn go" id="dlGo" type="button">받기</button>' +
+    (PICKED.size ? '<span class="selinfo">● ' + PICKED.size + '명 선택<a id="dlClear">해제</a></span>' : '<span class="dl-lb">(점을 눌러 사람 선택)</span>');
+}
+document.addEventListener('change', e => {
+  const cb = e.target.closest && e.target.closest('#dlBox input[data-dl]');
+  if(!cb) return;
+  if(cb.checked) DL_CHECK.add(cb.dataset.dl); else DL_CHECK.delete(cb.dataset.dl);
+  renderDl();
+});
+document.addEventListener('click', async e => {
+  if(e.target.id === 'dlClear'){ PICKED.clear(); render(); return; }
+  if(e.target.id !== 'dlGo') return;
+  const fields = FILES().filter(f => DL_CHECK.has(f.key));
+  if(!fields.length){ toast('받을 항목(프로필사진·여권사진 등)을 먼저 체크해 주세요'); return; }
+  let people = ROWS.filter(m => PICKED.has(m.uid));
+  if(!people.length){
+    if(!confirm('점을 눌러 선택한 사람이 없어요. 전체 ' + ROWS.length + '명 것을 받을까요?')) return;
+    people = ROWS.slice();
+  }
+  const jobs = [];
+  people.forEach(m => fields.forEach(f => { const fi = fileOf(m.uid, f.key); if(fi) jobs.push({ m, f, fi }); }));
+  const missing = people.length * fields.length - jobs.length;
+  if(!jobs.length){ toast('받을 파일이 없어요 (아직 첨부 안 됨)'); return; }
+  const btn = e.target; btn.disabled = true;
+  let ok = 0;
+  for(const j of jobs){
+    btn.textContent = '받는 중 ' + (ok + 1) + '/' + jobs.length;
+    if(await downloadFile(j.fi, downloadName(j.m, j.f, j.fi))) ok++;
+    await new Promise(r => setTimeout(r, 350));
+  }
+  btn.disabled = false; btn.textContent = '받기';
+  toast(ok + '개 받았어요' + (missing ? ' · 첨부 안 된 ' + missing + '개는 건너뜀' : ''));
+});
+
+async function downloadFile(fi, fname){
+  const { data, error } = await supabaseClient.storage.from(BUCKET).download(fi.path);
+  if(error || !data){ console.error(error); toast('받기 실패: ' + fname); return false; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(data); a.download = fname;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+
+/* ── 사람 상세 창 ── */
+let ppId = null;
+const thumbCache = new Map(); // path → 미리보기 주소
+async function thumbUrl(path){
+  if(thumbCache.has(path)) return thumbCache.get(path);
+  const { data } = await supabaseClient.storage.from(BUCKET).createSignedUrl(path, 3600);
+  const u = data && data.signedUrl; if(u) thumbCache.set(path, u);
+  return u || '';
+}
+function openPerson(id){
+  ppId = id;
+  document.getElementById('ppOv').classList.add('on');
+  document.body.style.overflow = 'hidden';
+  renderPerson();
+}
+function closePerson(){
+  ppId = null;
+  document.getElementById('ppOv').classList.remove('on');
+  document.body.style.overflow = '';
+  closeMenu();
+}
+function fmtSize(n){ return n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'; }
+function renderPerson(){
+  const m = ROWS.find(r => r.uid === ppId); if(!m){ closePerson(); return; }
+  const pp = document.getElementById('pp');
+  const sub = [cellValue(m, { key: 'grade' }), cellValue(m, { key: 'emp_no' })].filter(Boolean).join(' · ');
+  let h = '<div class="pp-hd"><div><div class="pp-nm">' + esc(personName(m)) + '</div><div class="pp-sub">' + esc(sub || (m.manual ? '직접 추가한 사람' : '')) +
+          (isB(m) ? ' · B코드' : '') + '</div></div><button class="pp-x" id="ppX" title="닫기">×</button></div><div class="pp-body">';
+  h += '<div class="pp-sec">첨부 파일<small>항목은 모든 팀원에게 똑같이 보여요 · 받을 때 이름은 「이름 저장명」</small></div>';
+  FILES().forEach(f => {
+    const fi = fileOf(m.uid, f.key);
+    h += '<div class="fs" data-f="' + esc(f.key) + '"><div class="fs-top">' + esc(f.label) + '<button class="fs-m" data-fm="' + esc(f.key) + '" title="항목 이름 바꾸기·삭제">⋯</button></div>' +
+         '<div class="fs-save">저장명 <input data-save="' + esc(f.key) + '" maxlength="30" value="' + esc(f.save || '') + '" placeholder="' + esc(f.label) + '"> → <span class="fn" data-fn="' + esc(f.key) + '">' +
+         esc(cleanName(personName(m) + ' ' + saveNameOf(f)) + (fi ? extOf(fi) : '')) + '</span></div>' +
+         '<div class="fs-box" data-up="' + esc(f.key) + '">' +
+         (fi ? (/^image\//.test(fi.type || '') ? '<img data-th="' + esc(fi.path) + '" alt="">' : '<div class="ph">' + esc((extOf(fi) || 'FILE').replace('.', '').toUpperCase()) + '</div>') +
+               '<div class="meta"><b>' + esc(fi.name || '') + '</b>' + fmtSize(fi.size || 0) + ' · ' + esc(String(fi.at || '').slice(0, 10)) + '<br>눌러서 바꾸기 · 파일을 끌어다 놓아도 돼요</div>'
+             : '<div class="ph">없음</div><div class="meta">눌러서 파일 첨부 · 파일을 끌어다 놓아도 돼요</div>') +
+         '</div>' +
+         (fi ? '<div class="fs-act"><button class="pri" data-dlone="' + esc(f.key) + '">다운로드</button><button class="del" data-rm="' + esc(f.key) + '">삭제</button></div>' : '') +
+         '</div>';
+  });
+  h += '<button class="pp-add" id="ppAddField">+ 항목 추가 (모든 팀원에게 생겨요)</button>';
+  h += '<div class="pp-sec">기본 정보</div><div class="pp-info">';
+  SHEET.columns.filter(c => c.key !== 'name').forEach(c => {
+    h += '<div class="k">' + esc(colLabel(c)) + '</div><div class="v">' + esc(cellValue(m, c)) + '</div>';
+  });
+  h += '</div>';
+  h += '<div class="pp-sec">메모</div><textarea class="pp-memo" id="ppMemo" maxlength="3000" placeholder="이 사람에 대해 적어 두기">' + esc((SHEET.cells[m.uid] || {}).__memo || '') + '</textarea>';
+  if(m.manual){
+    h += '<div class="pp-sec">이 줄</div><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+         '<button class="pp-btn" id="ppMoveB">' + (isB(m) ? '↑ 위 표로 보내기' : '↓ B코드로 보내기') + '</button>' +
+         '<button class="pp-btn del" id="ppDelRow">이 줄 삭제</button></div>';
+  }
+  h += '</div>';
+  pp.innerHTML = h;
+  pp.querySelectorAll('img[data-th]').forEach(async img => { img.src = await thumbUrl(img.dataset.th); });
+}
+
+document.addEventListener('click', e => {
+  const nm = e.target.closest && e.target.closest('.nt td .nmtx');
+  if(nm && !blk){ openPerson(nm.closest('tr').dataset.uid); return; }
+  if(e.target.id === 'ppOv' || e.target.id === 'ppX'){ closePerson(); return; }
+  if(!ppId) return;
+  const t = e.target;
+  const up = t.closest('[data-up]');
+  if(up){ pendingUp = up.dataset.up; document.getElementById('ppFile').click(); return; }
+  const one = t.closest('[data-dlone]');
+  if(one){
+    const m = ROWS.find(r => r.uid === ppId), f = FILES().find(x => x.key === one.dataset.dlone), fi = fileOf(ppId, f.key);
+    if(fi) downloadFile(fi, downloadName(m, f, fi));
+    return;
+  }
+  const rm = t.closest('[data-rm]');
+  if(rm){
+    const f = FILES().find(x => x.key === rm.dataset.rm);
+    if(!confirm('「' + f.label + '」 파일을 삭제할까요?')) return;
+    removeFile(ppId, f.key).then(renderPerson);
+    return;
+  }
+  const fm = t.closest('[data-fm]');
+  if(fm){ openFieldMenu(fm, fm.dataset.fm); return; }
+  if(t.id === 'ppAddField'){
+    openMenu(t, '<div class="lb">새 첨부 항목 이름</div><input id="mnFile" maxlength="20" placeholder="예: 신분증사본"><div class="it" id="mnFileAdd">+ 만들기</div>', mm => {
+      const inp = mm.querySelector('#mnFile');
+      function add(){
+        const v = inp.value.trim(); if(!v){ inp.focus(); return; }
+        FILES().push({ key: 'f_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label: v });
+        closeMenu(); saveSheet(); renderPerson(); renderDl();
+      }
+      inp.addEventListener('keydown', ev => { if(ev.key === 'Enter') add(); });
+      mm.querySelector('#mnFileAdd').onclick = add;
+    });
+    return;
+  }
+  if(t.id === 'ppMoveB'){
+    const meta = META(), id = ppId, inB = meta.b.indexOf(id) >= 0;
+    meta.b = inB ? meta.b.filter(x => x !== id) : meta.b.concat([id]);
+    saveSheet(); render(); renderPerson();
+    return;
+  }
+  if(t.id === 'ppDelRow'){
+    const id = ppId, nm2 = (SHEET.cells[id] || {}).name;
+    if(!confirm((nm2 ? '「' + nm2 + '」 ' : '') + '이 줄을 삭제할까요? 첨부한 파일도 함께 지워져요.')) return;
+    const files = Object.values((SHEET.cells[id] || {}).__files || {}).map(x => x.path);
+    if(files.length) supabaseClient.storage.from(BUCKET).remove(files);
+    const meta = META();
+    meta.rows = meta.rows.filter(x => x !== id);
+    meta.b = meta.b.filter(x => x !== id);
+    if(Array.isArray(meta.order)) meta.order = meta.order.filter(x => x !== id);
+    delete SHEET.cells[id]; PICKED.delete(id);
+    closePerson(); render(); saveSheet();
+  }
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && ppId && !menuEl) closePerson(); });
+
+/* 저장명 / 메모 입력 */
+document.addEventListener('input', e => {
+  const sv = e.target.closest && e.target.closest('#pp input[data-save]');
+  if(sv){
+    const f = FILES().find(x => x.key === sv.dataset.save); if(!f) return;
+    const v = sv.value.trim(); if(v) f.save = v; else delete f.save;
+    const m = ROWS.find(r => r.uid === ppId), fi = fileOf(ppId, f.key);
+    const fn = document.querySelector('#pp [data-fn="' + CSS.escape(f.key) + '"]');
+    if(fn && m) fn.textContent = cleanName(personName(m) + ' ' + saveNameOf(f)) + (fi ? extOf(fi) : '');
+    saveSheet();
+    return;
+  }
+  if(e.target.id === 'ppMemo' && ppId){
+    SHEET.cells[ppId] = SHEET.cells[ppId] || {};
+    const v = e.target.value; if(v.trim()) SHEET.cells[ppId].__memo = v; else delete SHEET.cells[ppId].__memo;
+    saveSheet();
+  }
+});
+
+/* 첨부 항목 메뉴: 이름 바꾸기 / 항목 삭제(모든 사람의 그 파일도 삭제) */
+function openFieldMenu(anchor, key){
+  const f = FILES().find(x => x.key === key); if(!f) return;
+  openMenu(anchor, '<div class="lb">항목 이름</div><input id="mnFName" maxlength="20" value="' + esc(f.label) + '">' +
+    '<div class="sep"></div><div class="it danger" id="mnFDel">항목 삭제 (모든 팀원의 이 파일도 삭제)</div>', mm => {
+    const inp = mm.querySelector('#mnFName');
+    function rename(){ const v = inp.value.trim(); if(v && v !== f.label){ f.label = v; saveSheet(); renderPerson(); renderDl(); } }
+    inp.addEventListener('keydown', ev => { if(ev.key === 'Enter'){ rename(); closeMenu(); } });
+    inp.addEventListener('change', rename);
+    mm.querySelector('#mnFDel').onclick = () => {
+      if(!confirm('「' + f.label + '」 항목을 지울까요? 모든 팀원의 이 파일도 함께 지워져요.')) return;
+      const paths = [];
+      Object.keys(SHEET.cells).forEach(u => {
+        const fl = SHEET.cells[u] && SHEET.cells[u].__files;
+        if(fl && fl[key]){ paths.push(fl[key].path); delete fl[key]; }
+      });
+      if(paths.length) supabaseClient.storage.from(BUCKET).remove(paths);
+      const meta = META(); meta.files = FILES().filter(x => x.key !== key);
+      closeMenu(); saveSheet(); renderPerson(); renderDl();
+    };
+  });
+}
+
+/* 파일 올리기 (눌러서 고르기 / 끌어다 놓기) */
+let pendingUp = null;
+document.getElementById('ppFile').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = '';
+  if(file && pendingUp && ppId) await uploadFile(ppId, pendingUp, file);
+  pendingUp = null;
+});
+document.addEventListener('dragover', e => {
+  const fs = e.target.closest && e.target.closest('#pp .fs');
+  if(!fs || dragFrom >= 0) return;
+  e.preventDefault(); fs.classList.add('drag');
+});
+document.addEventListener('dragleave', e => {
+  const fs = e.target.closest && e.target.closest('#pp .fs'); if(fs) fs.classList.remove('drag');
+});
+document.addEventListener('drop', e => {
+  const fs = e.target.closest && e.target.closest('#pp .fs');
+  if(!fs || dragFrom >= 0) return;
+  e.preventDefault(); fs.classList.remove('drag');
+  const file = e.dataTransfer.files && e.dataTransfer.files[0];
+  if(file && ppId) uploadFile(ppId, fs.dataset.f, file);
+});
+async function uploadFile(uid, key, file){
+  if(file.size > 20 * 1024 * 1024){ toast('20MB 이하 파일만 올릴 수 있어요'); return; }
+  const box = document.querySelector('#pp [data-up="' + CSS.escape(key) + '"] .meta');
+  if(box) box.textContent = '올리는 중...';
+  const ext = extOf({ name: file.name, type: file.type });
+  const path = ME.id + '/' + uid + '/' + key + '/' + Date.now() + ext;
+  const { error } = await supabaseClient.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false });
+  if(error){
+    console.error(error);
+    toast('올리기 실패: ' + (error.message || error));
+    renderPerson(); return;
+  }
+  const old = fileOf(uid, key);
+  SHEET.cells[uid] = SHEET.cells[uid] || {};
+  SHEET.cells[uid].__files = SHEET.cells[uid].__files || {};
+  SHEET.cells[uid].__files[key] = { path, name: file.name, type: file.type, size: file.size, at: new Date().toISOString() };
+  saveSheet();
+  if(old && old.path !== path) supabaseClient.storage.from(BUCKET).remove([old.path]);
+  toast('첨부했어요');
+  if(ppId === uid) renderPerson();
+}
+async function removeFile(uid, key){
+  const fi = fileOf(uid, key); if(!fi) return;
+  await supabaseClient.storage.from(BUCKET).remove([fi.path]);
+  delete SHEET.cells[uid].__files[key];
+  saveSheet();
 }
 
 async function showInfo(){
