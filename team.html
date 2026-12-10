@@ -142,6 +142,16 @@
   .nt-menu input{width:100%;box-sizing:border-box;border:0;outline:1px solid var(--ln);border-radius:5px;background:var(--btn);color:var(--fg);font:inherit;padding:7px 9px;margin:2px 0 4px;}
   .nt-menu input:focus{outline:2px solid var(--acc);}
   .nt-menu .sep{height:1px;background:var(--ln);margin:5px 2px;}
+  .tx-head{display:flex;align-items:center;gap:10px;margin-bottom:4px;}
+  .tx-head h1{margin:0 auto 0 0;}
+  .tx-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:9px 14px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink);}
+  .tx-btn:hover{background:var(--paper);}
+  .tx-btn.pri{background:var(--navy-900);border-color:var(--navy-900);color:#fff;font-weight:600;}
+  .tx-btn.pri:hover{background:var(--navy-700);}
+  #txArea{width:100%;box-sizing:border-box;min-height:380px;border:1px solid var(--line);border-radius:12px;padding:16px;font:inherit;font-size:15px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);}
+  #txArea:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
+  .tx-foot{display:flex;justify-content:flex-end;margin-top:10px;}
+  #txSaved{color:#1e7e50;margin-left:6px;}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
       z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
   .toast.on{opacity:1;}
@@ -163,8 +173,41 @@
       <h3>팀원정보</h3>
       <p>사번 · 연락처 · 영문명 한눈에</p>
     </a>
+    <a href="team.html?v=cand" class="feature-card">
+      <div class="icon">🌱</div>
+      <h3>후보자</h3>
+      <p>후보자 양식 · 위촉/시험 링크</p>
+    </a>
     <!-- 새 항목은 여기에 같은 모양의 <a class="feature-card"> 를 추가하면 됩니다 -->
   </div>
+</div>
+
+<!-- 후보자 / 위촉·시험 링크 (항목 박스) -->
+<div class="dash-wrap" id="candView" style="display:none">
+  <a class="back" href="team.html">← 팀원관리</a>
+  <h1>후보자</h1>
+  <p class="sub">항목을 선택해주세요</p>
+  <div class="card-grid">
+    <a href="team.html?v=cand-form" class="feature-card"><div class="icon">📝</div><h3>후보자 양식</h3><p>복사해서 후보자에게 보내기</p></a>
+    <a href="team.html?v=cand-links" class="feature-card"><div class="icon">🔗</div><h3>위촉/시험 링크</h3><p>시험 신청 · 위촉 링크 모음</p></a>
+  </div>
+</div>
+<div class="dash-wrap" id="linksView" style="display:none">
+  <a class="back" href="team.html?v=cand">← 후보자</a>
+  <h1>위촉/시험 링크</h1>
+  <p class="sub">항목을 선택해주세요</p>
+  <div class="card-grid">
+    <a href="team.html?v=cand-exam" class="feature-card"><div class="icon">📝</div><h3>시험 링크</h3><p>메트라이프 시험신청</p></a>
+    <a href="team.html?v=cand-appt" class="feature-card"><div class="icon">✍️</div><h3>위촉 링크</h3><p>생명보험사 위촉 링크</p></a>
+  </div>
+</div>
+<!-- 복사용 글 (후보자 양식 / 시험 링크 / 위촉 링크) -->
+<div class="dash-wrap" id="textView" style="display:none;max-width:760px">
+  <a class="back" id="txBack" href="team.html?v=cand">← 후보자</a>
+  <div class="tx-head"><h1 id="txTitle"></h1><button class="tx-btn pri" type="button" id="txCopy">📋 복사하기</button></div>
+  <p class="sub" style="margin-bottom:12px">글을 직접 고치면 자동으로 저장돼서 다음에도 그대로 나와요.<span id="txSaved"></span></p>
+  <textarea id="txArea" spellcheck="false"></textarea>
+  <div class="tx-foot"><button class="tx-btn" type="button" id="txReset">기본 양식으로 되돌리기</button></div>
 </div>
 
 <!-- 팀원정보 -->
@@ -1096,6 +1139,89 @@ async function removeFile(uid, key){
   saveSheet();
 }
 
+/* ============================================================================
+   후보자 > 복사용 글 (후보자 양식 / 시험 링크 / 위촉 링크)
+   고친 글은 team-files/{내 uid}/cand/{종류}.txt 에 저장 → 다른 기기에서도 그대로
+   ============================================================================ */
+const TX_DEF = {
+  'cand-form': { title: '후보자 양식', back: ['team.html?v=cand', '← 후보자'], text:
+`💎후보자 양식💎
+이름 : 
+영문이름(대문자) : 
+주민등록번호 : 
+이메일(gmail) : 
+휴대폰번호 : 
+주소(도로명,상세주소) : 
+
+은행 : 
+계좌번호 : 
+예금주 : ` },
+  'cand-exam': { title: '시험 링크', back: ['team.html?v=cand-links', '← 위촉/시험 링크'], text:
+`💎메트라이프 시험신청💎 전부 진행
+
+✅PC버전
+https://metplus.metlife.co.kr 
+-해당 사이트 접속
+-오른쪽상단 ‘Site Link’
+-응시신청서류 제출 접속
+✅Mobile버전: https://brand.metlife.co.kr/ga/appt/qualifyExamDoc.do
+-해당 주소 바로 접속
+-본인인증 후 소속 대리점 선택하여 제출` },
+  'cand-appt': { title: '위촉 링크', back: ['team.html?v=cand-links', '← 위촉/시험 링크'], text:
+`💎생명 위촉링크💎 전부 진행
+
+✅메트라이프 위촉
+https://brand.metlife.co.kr/ga/appt/selectMoblieCert.do
+
+✅메트라이프 협회인증
+https://brand.metlife.co.kr/ga/appt/rgstAssoDoc.do
+
+✅KB생명 위촉
+ http://id.kblife.co.kr/gafp/81700
+
+✅하나생명 위촉
+https://sales.hanalife.co.kr/ga/mo/MCM00007005M.do
+
+✅신한라이프 위촉
+https://ga.shinhanlife.co.kr:11043/mw/srhdjgp020m.mdv` },
+};
+let TX_KEY = null, txTimer = 0;
+function txPath(k){ return ME.id + '/cand/' + k + '.txt'; }
+async function openTextView(k){
+  TX_KEY = k; const d = TX_DEF[k];
+  document.getElementById('textView').style.display = '';
+  document.getElementById('txTitle').textContent = d.title;
+  document.title = d.title + ' | With Partners';
+  const back = document.getElementById('txBack'); back.href = d.back[0]; back.textContent = d.back[1];
+  const ta = document.getElementById('txArea');
+  ta.value = d.text; ta.disabled = true;
+  try{
+    const { data, error } = await supabaseClient.storage.from(BUCKET).download(txPath(k));
+    if(!error && data) ta.value = await data.text();
+  }catch(_){}
+  ta.disabled = false;
+}
+document.getElementById('txArea').addEventListener('input', () => {
+  clearTimeout(txTimer);
+  document.getElementById('txSaved').textContent = '';
+  txTimer = setTimeout(async () => {
+    const v = document.getElementById('txArea').value;
+    const { error } = await supabaseClient.storage.from(BUCKET).upload(txPath(TX_KEY), new Blob([v], { type: 'text/plain;charset=utf-8' }), { contentType: 'text/plain;charset=utf-8', upsert: true });
+    document.getElementById('txSaved').textContent = error ? '' : '✓ 저장됨';
+    if(error) toast('저장 실패: ' + error.message);
+  }, 700);
+});
+document.getElementById('txCopy').addEventListener('click', async () => {
+  await copyText(document.getElementById('txArea').value);
+  toast('복사했어요 — 카톡에 붙여넣기 하세요');
+});
+document.getElementById('txReset').addEventListener('click', async () => {
+  if(!confirm('고친 글을 지우고 기본 양식으로 되돌릴까요?')) return;
+  document.getElementById('txArea').value = TX_DEF[TX_KEY].text;
+  await supabaseClient.storage.from(BUCKET).remove([txPath(TX_KEY)]);
+  document.getElementById('txSaved').textContent = '✓ 기본 양식';
+});
+
 async function showInfo(){
   const box = document.getElementById('ntTable');
   box.className = 'nt-empty'; box.textContent = '불러오는 중...';
@@ -1123,6 +1249,9 @@ document.getElementById('logoutLink').addEventListener('click', async e => { e.p
     return;
   }
   const v = new URLSearchParams(location.search).get('v');
+  if(v === 'cand'){ document.getElementById('candView').style.display = ''; return; }
+  if(v === 'cand-links'){ document.getElementById('linksView').style.display = ''; return; }
+  if(TX_DEF[v]){ openTextView(v); return; }
   if(v === 'info'){
     document.getElementById('infoView').style.display = '';
     showInfo();
