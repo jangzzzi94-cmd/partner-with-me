@@ -172,8 +172,8 @@ const CARDS = {
     fixed: { addr: '경기도 수원시 권광로 271', addr2: 'AFG 4층' },
     bgImgs: [{ src: 'assets/afg-symbol-bg.png', x: 39.2, y: 0, w: 798.4, h: 768 }],
     imgs: [{ src: 'assets/afg-logo-white.png', x: 73.8, y: 583.6, w: 103.6, h: 120.3 }],
-    // 인물사진 자리(양식 사진 기준): 머리 위 y=81, 아래는 명함 끝, 가운데 x=757, 최대 폭 440
-    photoArea: { top: 81, bottom: 768, cx: 757, maxW: 440 },
+    // 인물사진 자리(양식 사진 기준): 머리 위 y=81, 아래는 명함 끝, 가운데 x=757, 사람 폭 약 360
+    photoArea: { top: 81, bottom: 768, cx: 757, w: 360 },
   },
 };
 const COMMON = {
@@ -235,7 +235,9 @@ function photoRect(id){
   const s = ST[id], p = s.photo, A = CARDS[id].photoArea;
   if(!p || !A) return null;
   const bb = p.bbox;
-  const k = Math.min((A.bottom - A.top) / bb.h, A.maxW / bb.w) * s.adj.k;
+  // 양식처럼 어깨·팔 폭이 약 360pt 가 되게 맞추고(전신 사진이면 허벅지쯤에서 잘림), 짧은 사진이면 아래 끝까지 닿게 키운다
+  let k = Math.min(A.w / bb.w, 1.6 * (A.bottom - A.top) / bb.h);
+  k = Math.max(k, (A.bottom - A.top) / bb.h) * s.adj.k;
   return { x: A.cx - (bb.x + bb.w / 2) * k + s.adj.dx, y: A.top - bb.y * k + s.adj.dy, w: p.w * k, h: p.h * k };
 }
 function imgTag(im, cls){ return '<img class="' + (cls || '') + '" src="' + im.src + '" style="left:' + im.x + 'px;top:' + im.y + 'px;width:' + im.w + 'px;height:' + im.h + 'px" alt="">'; }
