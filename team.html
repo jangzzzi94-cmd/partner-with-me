@@ -152,6 +152,8 @@
   #txArea{width:100%;box-sizing:border-box;min-height:200px;overflow:hidden;border:1px solid var(--line);border-radius:12px;padding:16px;font:inherit;font-size:15px;line-height:1.7;resize:vertical;background:#fff;color:var(--ink);}
   #txArea:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);}
   .tx-foot{display:flex;justify-content:flex-end;margin-top:10px;}
+  .tx-img{margin-bottom:18px;}
+  .tx-img img{display:block;width:100%;border-radius:12px;border:1px solid var(--line);}
   #txSaved{color:#1e7e50;margin-left:6px;}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
       z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
@@ -192,6 +194,7 @@
     <a href="team.html?v=cand-form" class="feature-card"><div class="icon">📝</div><h3>후보자 양식</h3><p>복사해서 후보자에게 보내기</p></a>
     <a href="team.html?v=cand-links" class="feature-card"><div class="icon">🔗</div><h3>위촉/시험 링크</h3><p>시험 신청 · 위촉 링크 모음</p></a>
     <a href="team.html?v=cand-edu" class="feature-card"><div class="icon">🎓</div><h3>보험연수원</h3><p>40시간 교육 신청 안내</p></a>
+    <a href="team.html?v=cand-apps" class="feature-card"><div class="icon">📱</div><h3>어플 설치</h3><p>설치할 어플 · 주의사항</p></a>
   </div>
 </div>
 <div class="dash-wrap" id="linksView" style="display:none">
@@ -208,6 +211,10 @@
   <a class="back" id="txBack" href="team.html?v=cand">← 뒤로가기</a>
   <div class="tx-head"><h1 id="txTitle"></h1><button class="tx-btn pri" type="button" id="txCopy">📋 복사하기</button></div>
   <p class="sub" style="margin-bottom:12px">글을 직접 고치면 자동으로 저장돼서 다음에도 그대로 나와요.<span id="txSaved"></span></p>
+  <div class="tx-img" id="txImgBox" style="display:none">
+    <img id="txImg" alt="">
+    <div class="tx-foot"><button class="tx-btn" type="button" id="txImgSave">🖼 이미지 저장</button></div>
+  </div>
   <textarea id="txArea" spellcheck="false"></textarea>
   <div class="tx-foot"><button class="tx-btn" type="button" id="txReset">기본 양식으로 되돌리기</button></div>
 </div>
@@ -1183,6 +1190,26 @@ https://www.in.or.kr/main/index.asp
 →모바일로 시청 시작후 바로 3페이지에서 문제풀기
 →홈버튼후 홀드해도 시청 진행중
 →30분후 들어가서 다음페이지 누르고 완료` },
+  'cand-apps': { title: '어플 설치', back: ['team.html?v=cand', '← 후보자'], img: 'assets/app-install.jpg', imgName: '설치할 어플.jpg', text:
+`✅어플 설치 주의사항
+
+👉메리츠화재 영업지원
+▶아이폰 설치시
+http://msea.meritzfire.com/store.html
+→아이폰 영업지원 다운로드
+→[설정] → 일반 → 기기관리 → Meritz.. → Meritz.. → 
+신뢰' 설정해주세요!
+
+👉KB스마트비서
+▶아이폰 설치시
+http://apps.kbinsure.co.kr/kbsmart.html
+→(APP) KB스마트비서
+→GA희망똑똑
+→일반→VPN 기기관리 → 허용 및 재시작
+
+👉페이워치
+→추천인코드 PWBVNYHQ
+→기입후 회원가입` },
   'cand-exam': { title: '시험 링크', back: ['team.html?v=cand-links', '← 위촉/시험 링크'], text:
 `💎메트라이프 시험신청💎 전부 진행
 
@@ -1220,6 +1247,8 @@ async function openTextView(k){
   document.getElementById('txTitle').textContent = d.title;
   document.title = d.title + ' | With Partners';
   const back = document.getElementById('txBack'); back.href = d.back[0];
+  document.getElementById('txImgBox').style.display = d.img ? '' : 'none';
+  if(d.img) document.getElementById('txImg').src = d.img;
   const ta = document.getElementById('txArea');
   ta.value = d.text; ta.disabled = true;
   try{
@@ -1242,6 +1271,13 @@ document.getElementById('txArea').addEventListener('input', () => {
     document.getElementById('txSaved').textContent = error ? '' : '✓ 저장됨';
     if(error) toast('저장 실패: ' + error.message);
   }, 700);
+});
+document.getElementById('txImgSave').addEventListener('click', async () => {
+  const d = TX_DEF[TX_KEY]; if(!d || !d.img) return;
+  const blob = await (await fetch(d.img)).blob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = d.imgName || 'image.jpg';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast('이미지를 저장했어요');
 });
 document.getElementById('txCopy').addEventListener('click', async () => {
   await copyText(document.getElementById('txArea').value);
