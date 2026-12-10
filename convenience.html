@@ -1130,11 +1130,11 @@ async function loadContacts(){
       if(ea && !eb) return -1; if(!ea && eb) return 1; if(ea !== eb) return ea < eb ? -1 : 1;
       return String(a.name || '').localeCompare(String(b.name || ''), 'ko');
     });
-    CT.tm.forEach(x => { if(!x.disabled) CT.tmSel.add(x.uid); }); // 기본: B코드 빼고 전부 선택
+    // 기본: 아무도 선택 안 됨(필요한 사람만 체크하거나 「전체선택」)
     renderTm();
   }
   if(m.error){ console.error(m.error); document.getElementById('mgBody').innerHTML = '<tr><td colspan="7" class="ct-empty">불러오지 못했어요: ' + esc(m.error.message) + '</td></tr>'; }
-  else { CT.mg = (m.data || []).slice(); CT.mg.forEach(x => CT.mgSel.add(x.id)); renderMg(); }
+  else { CT.mg = (m.data || []).slice(); renderMg(); }
 }
 // 저장방식
 ['tmPre', 'tmSuf', 'mgSuf'].forEach(k => document.getElementById(k).addEventListener('input', e => { CT.fmt[k] = e.target.value; ctSaveFmt(); ctUpdateEx(); renderTm(); renderMgLabels(); }));
@@ -1159,7 +1159,7 @@ document.getElementById('mgAdd').addEventListener('click', async () => {
   const sort = CT.mg.reduce((m, x) => Math.max(m, x.sort || 0), 0) + 10;
   const { data, error } = await supabaseClient.from('contact_managers').insert({ company: '', name: '', title: '', phone: '', sort }).select('*').single();
   if(error){ toast('추가 실패: ' + error.message); return; }
-  CT.mg.push(data); CT.mgSel.add(data.id); renderMg();
+  CT.mg.push(data); renderMg();
   const tr = document.querySelector('#mgBody tr[data-mg="' + data.id + '"] input[data-f="company"]'); if(tr) tr.focus();
 });
 const mgTimers = {};
