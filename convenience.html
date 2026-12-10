@@ -124,8 +124,10 @@
    ============================================================================ */
 const FONT = '"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 const BUCKET = 'team-files';
-const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
-const TF_MODEL = 'Xenova/modnet';
+const TF_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+// 누끼 모델: BiRefNet(lite, MIT) — 사진 편집 앱 수준으로 가장자리가 깔끔. 처음 한 번 받아 두면 브라우저에 저장된다.
+const TF_MODEL = 'onnx-community/BiRefNet_lite-ONNX';
+const CUT_VER = 'birefnet1'; // 누끼 방식이 바뀌면 올려서 예전 누끼를 다시 만든다
 
 function lab(k, label, x, y){ return { k, label, x, y, w: 160, h: 30.3, s: 25, wt: 500 }; }
 const CARDS = {
@@ -340,7 +342,23 @@ let TF = null, MODEL = null, PROC = null;
 async function loadTF(){
   if(MODEL) return;
   TF = await import(TF_URL);
-  MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { dtype: 'q8' });
+  // 받는 중 진행률 표시
+  const prog = {};
+  const progress_callback = p => {
+    if(p && p.status === 'progress' && p.total){
+      prog[p.file] = [p.loaded || 0, p.total];
+      let a = 0, b = 0; Object.values(prog).forEach(v => { a += v[0]; b += v[1]; });
+      status('배경 지우는 프로그램 받는 중... ' + Math.floor(a / b * 100) + '% (처음 한 번만, 약 100~200MB)');
+    }
+  };
+  // 그래픽카드(WebGPU)가 되면 가볍고 빠른 fp16, 아니면 fp32
+  let gpu = null;
+  try{ gpu = navigator.gpu ? await navigator.gpu.requestAdapter() : null; }catch(_){ gpu = null; }
+  if(gpu){
+    try{ MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { device: 'webgpu', dtype: 'fp16', progress_callback }); }
+    catch(err){ console.warn('webgpu 실패, wasm 으로', err); MODEL = null; }
+  }
+  if(!MODEL) MODEL = await TF.AutoModel.from_pretrained(TF_MODEL, { dtype: 'fp32', progress_callback });
   PROC = await TF.AutoProcessor.from_pretrained(TF_MODEL);
 }
 function blobToImage(blob){ return loadImg(URL.createObjectURL(blob)); }
@@ -379,10 +397,16 @@ async function removeBg(blob){
   const cv = toCanvas(await blobToImage(blob));
   if(hasTransparency(cv)) return await new Promise(r => cv.toBlob(r, 'image/png')); // 이미 누끼 딴 PNG
   await loadTF();
+  status('배경 지우는 중... (사진 1장에 10~40초)');
   const image = await TF.RawImage.fromURL(cv.toDataURL('image/jpeg', 0.95));
   const { pixel_values } = await PROC(image);
-  const { output } = await MODEL({ input: pixel_values });
-  const mask = await TF.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(cv.width, cv.height);
+  const sess = MODEL.sessions && MODEL.sessions.model;
+  const inName = (sess && sess.inputNames && sess.inputNames[0]) || 'input_image';
+  const out = await MODEL({ [inName]: pixel_values });
+  const outName = (sess && sess.outputNames && sess.outputNames[sess.outputNames.length - 1]) || Object.keys(out)[0];
+  let t = out[outName][0];
+  if(t.data.some(x => x < -1e-5 || x > 1 + 1e-5)) t = t.sigmoid_(); // 확률이 아니면 sigmoid
+  const mask = await TF.RawImage.fromTensor(t.mul_(255).to('uint8')).resize(cv.width, cv.height);
   const a = new Uint8ClampedArray(cv.width * cv.height);
   const md = mask.data, ch = mask.channels || 1;
   for(let i = 0; i < a.length; i++) a[i] = md[i * ch];
@@ -441,14 +465,14 @@ async function loadBlackPhoto(){
       if(tp){ srcPath = tp; srcKey = tp; }
     }
     if(!srcPath){ clearPhoto(); status('프로필사진(흑)이 아직 없어요. 「프로필사진 넣기」로 사진을 넣어주세요.'); return; }
-    const cutName = 'cut-' + hashKey(srcKey) + '.png';
+    const cutName = 'cut-' + hashKey(srcKey + '|' + CUT_VER) + '.png';
     if(files.some(f => f.name === cutName)){
       const { data, error } = await sb.download(dir + '/' + cutName);
       if(!error && data){ await setPhoto(data); status(''); return; }
     }
     const { data: src, error: e1 } = await sb.download(srcPath);
     if(e1 || !src) throw e1 || new Error('사진을 받지 못했어요');
-    status('배경 지우는 중... (처음 한 번은 1분 정도 걸릴 수 있어요)');
+    status('배경 지우는 준비 중...');
     let cut;
     try{ cut = await removeBg(src); }
     catch(err){
