@@ -221,7 +221,7 @@
 <div class="dash-wrap" id="linksView" style="display:none;max-width:760px">
   <a class="back" href="team.html?v=cand">← 뒤로가기</a>
   <div class="tx-head"><h1>위촉/시험</h1><button class="tx-btn pri" type="button" id="lkAdd">＋ 양식 만들기</button></div>
-  <p class="sub" style="margin-bottom:12px">아래로 내리면 모든 양식을 볼 수 있어요 · 글을 직접 고치면 자동으로 저장돼요</p>
+  <p class="sub" style="margin-bottom:12px">아래로 내리면 모든 양식을 볼 수 있어요 · 위 이름을 누르면 그 양식이 맨 위로 올라가요 · 글을 고치면 자동 저장돼요</p>
   <div class="lk-nav" id="lkNav"></div>
   <div id="lkList"><div class="nt-empty">불러오는 중...</div></div>
   <button class="lk-addbig" type="button" id="lkAdd2">＋ 양식 만들기</button>
@@ -1385,7 +1385,8 @@ function lkNav(){
   const nav = document.getElementById('lkNav'); nav.innerHTML = '';
   LK.order.forEach(k => {
     const a = document.createElement('a'); a.href = '#lk-' + k; a.textContent = lkTitle(k);
-    a.addEventListener('click', e => { e.preventDefault(); document.getElementById('lk-' + k).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    a.title = '누르면 이 양식을 맨 위로 올려요';
+    a.addEventListener('click', e => { e.preventDefault(); lkToTop(k); });
     nav.appendChild(a);
   });
 }
@@ -1436,6 +1437,17 @@ function lkSection(k, text){
     }, 700);
   });
   return sec;
+}
+// 위쪽 이름 버튼을 누르면 그 양식을 맨 위로 올리고(순서 저장) 화면도 맨 위로
+async function lkToTop(k){
+  const i = LK.order.indexOf(k); if(i < 0) return;
+  const list = document.getElementById('lkList'), el = document.getElementById('lk-' + k);
+  if(i > 0){
+    LK.order.splice(i, 1); LK.order.unshift(k);
+    list.insertBefore(el, list.firstChild); lkNav();
+  }
+  document.getElementById('linksView').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if(i > 0){ toast('「' + lkTitle(k) + '」을(를) 맨 위로 올렸어요'); await lkSaveIdx(); }
 }
 async function lkMove(k, d){
   const i = LK.order.indexOf(k), j = i + d;
