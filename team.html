@@ -1304,10 +1304,8 @@ async function openTextView(k){
   }
   const ta = document.getElementById('txArea');
   ta.value = d.text; ta.disabled = true;
-  try{
-    const { data, error } = await supabaseClient.storage.from(BUCKET).download(txPath(k));
-    if(!error && data) ta.value = await data.text();
-  }catch(_){}
+  const saved = await lkReadText(txPath(k));
+  if(saved != null) ta.value = saved;
   ta.disabled = false;
   txFit();
 }
@@ -1320,7 +1318,7 @@ document.getElementById('txArea').addEventListener('input', () => {
   document.getElementById('txSaved').textContent = '';
   txTimer = setTimeout(async () => {
     const v = document.getElementById('txArea').value;
-    const { error } = await supabaseClient.storage.from(BUCKET).upload(txPath(TX_KEY), new Blob([v], { type: 'text/plain;charset=utf-8' }), { contentType: 'text/plain;charset=utf-8', upsert: true });
+    const { error } = await supabaseClient.storage.from(BUCKET).upload(txPath(TX_KEY), new Blob([v], { type: 'text/plain;charset=utf-8' }), { contentType: 'text/plain;charset=utf-8', upsert: true, cacheControl: '0' });
     document.getElementById('txSaved').textContent = error ? '' : '✓ 저장됨';
     if(error) toast('저장 실패: ' + error.message);
   }, 700);
@@ -1355,13 +1353,16 @@ function lkIdxPath(){ return ME.id + '/cand/links.json'; }
 function lkTitle(k){ return TX_DEF[k] ? TX_DEF[k].title : ((LK.custom[k] && LK.custom[k].title) || '새 양식'); }
 async function lkSaveIdx(){
   const body = JSON.stringify(LK);
-  const { error } = await supabaseClient.storage.from(BUCKET).upload(lkIdxPath(), new Blob([body], { type: 'application/json' }), { contentType: 'application/json', upsert: true });
+  const { error } = await supabaseClient.storage.from(BUCKET).upload(lkIdxPath(), new Blob([body], { type: 'application/json' }), { contentType: 'application/json', upsert: true, cacheControl: '0' });
   if(error) toast('저장 실패: ' + error.message);
 }
+// 브라우저 캐시 때문에 예전 글이 보이지 않도록 항상 새로 받아온다
 async function lkReadText(path){
   try{
-    const { data, error } = await supabaseClient.storage.from(BUCKET).download(path);
-    if(!error && data) return await data.text();
+    const { data, error } = await supabaseClient.storage.from(BUCKET).createSignedUrl(path, 60);
+    if(error || !data) return null;
+    const r = await fetch(data.signedUrl, { cache: 'no-store' });
+    if(r.ok) return await r.text();
   }catch(_){}
   return null;
 }
@@ -1429,7 +1430,7 @@ function lkSection(k, text){
     lkFit(ta); ok.textContent = '';
     clearTimeout(LK_TIMERS[k]);
     LK_TIMERS[k] = setTimeout(async () => {
-      const { error } = await supabaseClient.storage.from(BUCKET).upload(txPath(k), new Blob([ta.value], { type: 'text/plain;charset=utf-8' }), { contentType: 'text/plain;charset=utf-8', upsert: true });
+      const { error } = await supabaseClient.storage.from(BUCKET).upload(txPath(k), new Blob([ta.value], { type: 'text/plain;charset=utf-8' }), { contentType: 'text/plain;charset=utf-8', upsert: true, cacheControl: '0' });
       ok.textContent = error ? '' : '✓ 저장됨';
       if(error) toast('저장 실패: ' + error.message);
     }, 700);
