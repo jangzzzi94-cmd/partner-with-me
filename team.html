@@ -156,6 +156,25 @@
   .tx-copyrow{display:flex;justify-content:flex-end;margin-bottom:8px;}
   .tx-copyrow:empty{display:none;}
   .tx-img img{display:block;width:100%;border-radius:12px;border:1px solid var(--line);}
+  .lk-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;position:sticky;top:0;z-index:5;background:var(--paper,#f6f7fb);padding:8px 0;}
+  .lk-nav a{font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);text-decoration:none;}
+  .lk-nav a:hover{border-color:var(--navy-600);background:var(--navy-100);}
+  .lk-sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 16px 12px;margin-bottom:18px;scroll-margin-top:64px;}
+  .lk-head{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+  .lk-head h2,.lk-head input.lk-title{margin:0 auto 0 0;font-size:19px;font-weight:700;color:var(--navy-900);}
+  .lk-head input.lk-title{border:1px dashed transparent;border-radius:6px;padding:3px 6px;font-family:inherit;background:transparent;min-width:0;flex:1 1 160px;}
+  .lk-head input.lk-title:hover{border-color:var(--line);}
+  .lk-head input.lk-title:focus{outline:none;border-color:var(--navy-600);background:#fff;}
+  .lk-ic{border:1px solid var(--line);background:#fff;border-radius:7px;width:32px;height:32px;cursor:pointer;font-size:13px;color:var(--ink);}
+  .lk-ic:hover{background:var(--paper);}
+  .lk-ic.del:hover{background:#fdecec;border-color:#e08a8a;color:#b42318;}
+  .lk-ta{width:100%;box-sizing:border-box;min-height:120px;overflow:hidden;border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit;font-size:15px;line-height:1.7;resize:none;background:#fcfcfd;color:var(--ink);}
+  .lk-ta:focus{outline:none;border-color:var(--navy-600);box-shadow:0 0 0 3px rgba(43,81,144,.12);background:#fff;}
+  .lk-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:8px;font-size:12.5px;}
+  .lk-foot .ok{color:#1e7e50;margin-right:auto;}
+  .lk-foot button{border:0;background:none;color:var(--muted,#667);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;}
+  .lk-addbig{display:block;width:100%;padding:16px;border:2px dashed var(--line);border-radius:14px;background:transparent;font:inherit;font-size:15px;font-weight:600;color:var(--navy-700);cursor:pointer;}
+  .lk-addbig:hover{border-color:var(--navy-600);background:var(--navy-100);}
   #txSaved{color:#1e7e50;margin-left:6px;}
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
       z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
@@ -199,16 +218,13 @@
     <a href="team.html?v=cand-apps" class="feature-card"><div class="icon">📱</div><h3>어플 설치</h3><p>설치할 어플 · 주의사항</p></a>
   </div>
 </div>
-<div class="dash-wrap" id="linksView" style="display:none">
+<div class="dash-wrap" id="linksView" style="display:none;max-width:760px">
   <a class="back" href="team.html?v=cand">← 뒤로가기</a>
-  <h1>위촉/시험</h1>
-  <p class="sub">항목을 선택해주세요</p>
-  <div class="card-grid">
-    <a href="team.html?v=cand-exam" class="feature-card"><div class="icon">📝</div><h3>시험 링크</h3><p>메트라이프 시험신청</p></a>
-    <a href="team.html?v=cand-appt" class="feature-card"><div class="icon">✍️</div><h3>위촉 링크</h3><p>생명보험사 위촉 링크</p></a>
-    <a href="team.html?v=cand-docex" class="feature-card"><div class="icon">🗂️</div><h3>위촉서류</h3><p>위촉서류 작성 예시</p></a>
-    <a href="team.html?v=cand-docs" class="feature-card"><div class="icon">📎</div><h3>위촉 필요서류</h3><p>준비할 서류 목록</p></a>
-  </div>
+  <div class="tx-head"><h1>위촉/시험</h1><button class="tx-btn pri" type="button" id="lkAdd">＋ 양식 만들기</button></div>
+  <p class="sub" style="margin-bottom:12px">아래로 내리면 모든 양식을 볼 수 있어요 · 글을 직접 고치면 자동으로 저장돼요</p>
+  <div class="lk-nav" id="lkNav"></div>
+  <div id="lkList"><div class="nt-empty">불러오는 중...</div></div>
+  <button class="lk-addbig" type="button" id="lkAdd2">＋ 양식 만들기</button>
 </div>
 <!-- 복사용 글 (후보자 양식 / 시험 링크 / 위촉 링크) -->
 <div class="dash-wrap" id="textView" style="display:none;max-width:760px">
@@ -1327,6 +1343,133 @@ document.getElementById('txReset').addEventListener('click', async () => {
   document.getElementById('txSaved').textContent = '✓ 기본 양식';
 });
 
+/* ============================================================================
+   위촉/시험 — 양식을 한 화면에 차례로(스크롤) + 「양식 만들기」
+   순서·직접 만든 양식 목록: team-files/{uid}/cand/links.json
+   각 글: team-files/{uid}/cand/{key}.txt
+   ============================================================================ */
+const LK_BASE = ['cand-exam', 'cand-appt', 'cand-docex', 'cand-docs'];
+let LK = { order: LK_BASE.slice(), custom: {} };
+const LK_TIMERS = {};
+function lkIdxPath(){ return ME.id + '/cand/links.json'; }
+function lkTitle(k){ return TX_DEF[k] ? TX_DEF[k].title : ((LK.custom[k] && LK.custom[k].title) || '새 양식'); }
+async function lkSaveIdx(){
+  const body = JSON.stringify(LK);
+  const { error } = await supabaseClient.storage.from(BUCKET).upload(lkIdxPath(), new Blob([body], { type: 'application/json' }), { contentType: 'application/json', upsert: true });
+  if(error) toast('저장 실패: ' + error.message);
+}
+async function lkReadText(path){
+  try{
+    const { data, error } = await supabaseClient.storage.from(BUCKET).download(path);
+    if(!error && data) return await data.text();
+  }catch(_){}
+  return null;
+}
+async function showLinks(focusKey){
+  document.getElementById('linksView').style.display = '';
+  document.title = '위촉/시험 | With Partners';
+  const raw = await lkReadText(lkIdxPath());
+  if(raw){ try{ const j = JSON.parse(raw); if(j && Array.isArray(j.order)) LK = { order: j.order, custom: j.custom || {} }; }catch(_){} }
+  // 기본 양식이 목록에서 빠져 있으면 다시 넣기, 없는 양식은 빼기
+  LK_BASE.forEach(k => { if(!LK.order.includes(k)) LK.order.push(k); });
+  LK.order = LK.order.filter(k => TX_DEF[k] || LK.custom[k]);
+  const texts = await Promise.all(LK.order.map(k => lkReadText(txPath(k))));
+  const list = document.getElementById('lkList'); list.innerHTML = '';
+  LK.order.forEach((k, i) => list.appendChild(lkSection(k, texts[i] != null ? texts[i] : (TX_DEF[k] ? TX_DEF[k].text : ''))));
+  lkNav();
+  list.querySelectorAll('.lk-ta').forEach(lkFit);
+  if(focusKey){ const el = document.getElementById('lk-' + focusKey); if(el) el.scrollIntoView({ block: 'start' }); }
+}
+function lkNav(){
+  const nav = document.getElementById('lkNav'); nav.innerHTML = '';
+  LK.order.forEach(k => {
+    const a = document.createElement('a'); a.href = '#lk-' + k; a.textContent = lkTitle(k);
+    a.addEventListener('click', e => { e.preventDefault(); document.getElementById('lk-' + k).scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    nav.appendChild(a);
+  });
+}
+function lkFit(ta){ ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }
+window.addEventListener('resize', () => document.querySelectorAll('.lk-ta').forEach(lkFit));
+function lkSection(k, text){
+  const isBase = !!TX_DEF[k];
+  const sec = document.createElement('section'); sec.className = 'lk-sec'; sec.id = 'lk-' + k;
+  const head = document.createElement('div'); head.className = 'lk-head';
+  if(isBase){
+    const h = document.createElement('h2'); h.textContent = lkTitle(k); head.appendChild(h);
+  } else {
+    const t = document.createElement('input'); t.className = 'lk-title'; t.value = lkTitle(k); t.placeholder = '양식 이름'; t.title = '눌러서 이름 바꾸기';
+    t.addEventListener('change', async () => { LK.custom[k].title = t.value.trim() || '새 양식'; t.value = LK.custom[k].title; lkNav(); await lkSaveIdx(); toast('이름을 바꿨어요'); });
+    t.addEventListener('keydown', e => { if(e.key === 'Enter') t.blur(); });
+    head.appendChild(t);
+  }
+  const btn = (txt, tip, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls || 'lk-ic'; b.textContent = txt; b.title = tip; b.addEventListener('click', fn); head.appendChild(b); return b; };
+  btn('↑', '위로', () => lkMove(k, -1));
+  btn('↓', '아래로', () => lkMove(k, 1));
+  if(!isBase) btn('🗑', '양식 삭제', () => lkDelete(k), 'lk-ic del');
+  const copy = btn('📋 복사하기', '글 복사', async () => { await copyText(ta.value); toast(lkTitle(k) + ' 복사했어요 — 카톡에 붙여넣기 하세요'); }, 'tx-btn pri');
+  copy.style.marginLeft = '4px';
+  sec.appendChild(head);
+  const ta = document.createElement('textarea'); ta.className = 'lk-ta'; ta.spellcheck = false; ta.value = text;
+  ta.placeholder = '여기에 양식 내용을 적으세요';
+  sec.appendChild(ta);
+  const foot = document.createElement('div'); foot.className = 'lk-foot';
+  const ok = document.createElement('span'); ok.className = 'ok'; foot.appendChild(ok);
+  if(isBase){
+    const rs = document.createElement('button'); rs.type = 'button'; rs.textContent = '기본 양식으로 되돌리기';
+    rs.addEventListener('click', async () => {
+      if(!confirm('「' + lkTitle(k) + '」 고친 글을 지우고 기본 양식으로 되돌릴까요?')) return;
+      ta.value = TX_DEF[k].text; lkFit(ta);
+      await supabaseClient.storage.from(BUCKET).remove([txPath(k)]);
+      ok.textContent = '✓ 기본 양식';
+    });
+    foot.appendChild(rs);
+  }
+  sec.appendChild(foot);
+  ta.addEventListener('input', () => {
+    lkFit(ta); ok.textContent = '';
+    clearTimeout(LK_TIMERS[k]);
+    LK_TIMERS[k] = setTimeout(async () => {
+      const { error } = await supabaseClient.storage.from(BUCKET).upload(txPath(k), new Blob([ta.value], { type: 'text/plain;charset=utf-8' }), { contentType: 'text/plain;charset=utf-8', upsert: true });
+      ok.textContent = error ? '' : '✓ 저장됨';
+      if(error) toast('저장 실패: ' + error.message);
+    }, 700);
+  });
+  return sec;
+}
+async function lkMove(k, d){
+  const i = LK.order.indexOf(k), j = i + d;
+  if(i < 0 || j < 0 || j >= LK.order.length) return;
+  [LK.order[i], LK.order[j]] = [LK.order[j], LK.order[i]];
+  const list = document.getElementById('lkList');
+  const a = document.getElementById('lk-' + k), b = document.getElementById('lk-' + LK.order[i]);
+  if(d < 0) list.insertBefore(a, b); else list.insertBefore(b, a);
+  lkNav(); a.scrollIntoView({ block: 'nearest' });
+  await lkSaveIdx();
+}
+async function lkDelete(k){
+  if(!confirm('「' + lkTitle(k) + '」 양식을 삭제할까요? 되돌릴 수 없어요.')) return;
+  LK.order = LK.order.filter(x => x !== k); delete LK.custom[k];
+  document.getElementById('lk-' + k).remove(); lkNav();
+  await Promise.all([lkSaveIdx(), supabaseClient.storage.from(BUCKET).remove([txPath(k)])]);
+  toast('삭제했어요');
+}
+async function lkAdd(){
+  const name = prompt('새 양식 이름을 적어주세요', '');
+  if(name === null) return;
+  const k = 'lk-' + Date.now().toString(36);
+  LK.custom[k] = { title: name.trim() || '새 양식' };
+  LK.order.push(k);
+  const sec = lkSection(k, '');
+  document.getElementById('lkList').appendChild(sec); lkNav();
+  lkFit(sec.querySelector('.lk-ta'));
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  sec.querySelector('.lk-ta').focus({ preventScroll: true });
+  await lkSaveIdx();
+  toast('양식을 만들었어요 — 내용을 적으면 자동 저장돼요');
+}
+document.getElementById('lkAdd').addEventListener('click', lkAdd);
+document.getElementById('lkAdd2').addEventListener('click', lkAdd);
+
 async function showInfo(){
   const box = document.getElementById('ntTable');
   box.className = 'nt-empty'; box.textContent = '불러오는 중...';
@@ -1355,7 +1498,8 @@ document.getElementById('logoutLink').addEventListener('click', async e => { e.p
   }
   const v = new URLSearchParams(location.search).get('v');
   if(v === 'cand'){ document.getElementById('candView').style.display = ''; return; }
-  if(v === 'cand-links'){ document.getElementById('linksView').style.display = ''; return; }
+  if(v === 'cand-links'){ showLinks(); return; }
+  if(LK_BASE.includes(v)){ showLinks(v); return; }
   if(TX_DEF[v]){ openTextView(v); return; }
   if(v === 'info'){
     document.getElementById('infoView').style.display = '';
