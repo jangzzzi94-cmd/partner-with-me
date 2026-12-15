@@ -3440,9 +3440,12 @@ async function renderLimitsSheet(force){
   const head = document.createElement("div"); head.className = "ltl-head";
   head.innerHTML = `<b>${ins.replace(/</g, "&lt;")}</b>` + ((latest && latest.uploaded_at) || src.updated_at ? `<span class="lw-date">최신화 ${lwDate((latest && latest.uploaded_at) || src.updated_at)}</span>` : "");
   body.appendChild(head);
-  // 가장 최근에 올린 원본 한도표 하나만, 보험사 버튼 바로 밑에
+  // 보험사 버튼 바로 밑에 원본 한도표 -- 관리자가 「📌 한도표에 보이기」로 고른 파일들(고른 순서대로),
+  // 고른 게 없으면 가장 최근에 올린 파일 하나만
   const fw = document.createElement("div"); fw.className = "ltl-files";
-  if(latest){
+  const pins = Array.isArray(src.show) ? src.show.map(p=> files.find(f=> f.path === p)).filter(Boolean) : [];
+  const shown = pins.length ? pins : (latest ? [latest] : []);
+  shown.forEach(latest=>{
     const bar = document.createElement("div"); bar.className = "lw-file";
     const sp = document.createElement("span"); sp.textContent = "📎 " + latest.name + (latest.uploaded_at ? " · " + lwDate(latest.uploaded_at) : ""); bar.appendChild(sp);
     const big = document.createElement("button"); big.type = "button"; big.className = "secondary"; big.textContent = "크게 보기";
@@ -3453,9 +3456,8 @@ async function renderLimitsSheet(force){
     bar.appendChild(big); bar.appendChild(dl); fw.appendChild(bar);
     const view = document.createElement("div"); view.className = "lw-view ltl-view"; fw.appendChild(view);
     requestAnimationFrame(()=> lwRenderFile(view, latest, []));
-  } else {
-    fw.innerHTML = '<div class="lw-loading">아직 올라온 원본 자료가 없어요.</div>';
-  }
+  });
+  if(!shown.length) fw.innerHTML = '<div class="lw-loading">아직 올라온 원본 자료가 없어요.</div>';
   body.appendChild(fw);
   const rows = Object.keys(lim).map(Number).sort((a, b)=> a - b);
   if(rows.length){
@@ -3490,10 +3492,12 @@ function lwOpen(td){
     // 이 담보가 적혀 있던 자료(담보마다 따로 기억)를 먼저 보여 주고, 지정이 없으면 그 보험사 자료를 최신순으로
     const allFiles = (Array.isArray(src.files) ? src.files : []).map(f=> ({ ...f, uploaded_at: f.uploaded_at || src.updated_at }))
       .sort((a, b)=> String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")));
-    const files = ex.src_file ? [{ ...ex.src_file, uploaded_at: ex.src_file.uploaded_at || src.updated_at }] : allFiles;
+    // 담보에 근거 파일을 여러 개 지정(src_files)했으면 전부, 하나(src_file)면 그것만
+    const own = Array.isArray(ex.src_files) && ex.src_files.length ? ex.src_files : (ex.src_file ? [ex.src_file] : null);
+    const files = own ? own.map(f=> ({ ...f, uploaded_at: f.uploaded_at || src.updated_at })) : allFiles;
     const sec = document.createElement("div"); sec.className = "lw-sec";
     const dIso = files.length ? files[0].uploaded_at : src.updated_at;
-    const date = dIso ? `<span class="lw-date">${ex.src_file ? "이 담보 자료" : "최신화"} ${lwDate(dIso)}</span>` : "";
+    const date = dIso ? `<span class="lw-date">${own ? "이 담보 자료" : "최신화"} ${lwDate(dIso)}</span>` : "";
     sec.innerHTML = `<div class="lw-ins">${(info.key || info.insurer).replace(/</g, "&lt;")} ${date}</div><div class="lw-why">${info.reasons.slice(1).map(t=> t.replace(/</g, "&lt;")).join("<br>")}</div>`;
     if(!files.length){
       const n = document.createElement("div"); n.className = "lw-loading"; n.textContent = "아직 올라온 원본 자료가 없어요. (관리자: 당타사한도 관리 화면에서 「파일 추가」)"; sec.appendChild(n);

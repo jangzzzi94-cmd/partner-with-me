@@ -303,8 +303,11 @@ async function openSrcFile(f){
   if(w) w.location.href = data.signedUrl;
 }
 async function saveSourceMeta(insurer, files){
-  const extra = { files: files, updated_at: files.length ? files[0].uploaded_at : new Date().toISOString() };
   const meta = sourceMeta[insurer];
+  const extra = { files: files, updated_at: files.length ? files[0].uploaded_at : new Date().toISOString() };
+  // 「한도표에 보이기」로 고른 파일(show)은 유지 -- 목록에서 뺀 파일만 같이 빠진다
+  const show = (meta && meta.extra && Array.isArray(meta.extra.show) ? meta.extra.show : []).filter(function(p){ return files.some(function(f){ return f.path === p; }); });
+  if(show.length) extra.show = show;
   if(meta && meta.id){
     const { error } = await supabaseClient.from("other_company_limits").update({ extra: extra, updated_at: new Date().toISOString() }).eq("id", meta.id);
     if(error) throw error;
@@ -338,7 +341,24 @@ function renderSrcBox(){
         catch(err){ showMsg("실패: " + (err && err.message ? err.message : String(err)), "err"); }
         renderTable();
       });
-      wrap.appendChild(nm); wrap.appendChild(x); box.appendChild(wrap);
+      const meta = sourceMeta[selectedInsurer];
+      const shown = meta && meta.extra && Array.isArray(meta.extra.show) ? meta.extra.show : [];
+      const on = shown.indexOf(f.path) >= 0;
+      const pin = document.createElement("button"); pin.type = "button"; pin.className = "src-x"; pin.textContent = on ? "📌" : "📍";
+      pin.style.opacity = on ? "1" : ".35";
+      pin.title = on ? "보장분석표 당타사한도표에 보이는 중 (누르면 빼기)" : "보장분석표 당타사한도표에 같이 보이기 (안 고르면 가장 최근 파일 하나만 보여요)";
+      pin.addEventListener("click", async function(){
+        const m = sourceMeta[selectedInsurer]; if(!m) return;
+        const cur = Array.isArray(m.extra.show) ? m.extra.show.slice() : [];
+        const i = cur.indexOf(f.path); if(i >= 0) cur.splice(i, 1); else cur.push(f.path);
+        const extra = Object.assign({}, m.extra); if(cur.length) extra.show = cur; else delete extra.show;
+        const { error } = await supabaseClient.from("other_company_limits").update({ extra: extra, updated_at: new Date().toISOString() }).eq("id", m.id);
+        if(error){ showMsg("실패: " + error.message, "err"); return; }
+        sourceMeta[selectedInsurer] = { id: m.id, extra: extra };
+        showMsg(i >= 0 ? "당타사한도표에서 뺐어요." : "당타사한도표에 같이 보이게 했어요.", "ok");
+        renderSrcBox();
+      });
+      wrap.appendChild(nm); wrap.appendChild(pin); wrap.appendChild(x); box.appendChild(wrap);
     });
   } else {
     const n = document.createElement("span"); n.className = "none"; n.textContent = "아직 없음 · 보험사에서 받은 한도 이미지/PDF/엑셀을 올려 두면 보장분석표의 빨간 칸에서 바로 확인할 수 있어요";
@@ -467,10 +487,17 @@ function buildRow(row){
     let html = `<option value="">근거: 지정 안 함 (보험사 파일 전부 보여줌)</option>`;
     srcFiles.forEach(function(f){ html += `<option value="${f.path}"${f.path === cur ? " selected" : ""}>근거: ${f.name.replace(/</g, "&lt;")} · ${fmtSrcDate(f.uploaded_at)}</option>`; });
     if(cur && !srcFiles.some(function(f){ return f.path === cur; })) html += `<option value="${cur}" selected>근거: ${(row.extra.src_file.name || "").replace(/</g, "&lt;")} (목록에서 빠진 파일)</option>`;
+    const multi = row.extra && Array.isArray(row.extra.src_files) && row.extra.src_files.length > 1 ? row.extra.src_files : null;
+    if(multi){
+      html = html.replace(/ selected>/g, ">");
+      html += `<option value="__multi__" selected>근거: 파일 ${multi.length}개 같이 보기 (${multi.map(function(f){ return (f.name || "").replace(/</g, "&lt;"); }).join(" + ")})</option>`;
+    }
     pick.innerHTML = html;
     pick.addEventListener("change", function(){
+      if(pick.value === "__multi__") return;
       const f = srcFiles.find(function(g){ return g.path === pick.value; });
       row.extra = Object.assign({}, row.extra || {});
+      delete row.extra.src_files; // 직접 고르면 여러 파일 지정은 풀고 고른 파일 하나로
       if(f) row.extra.src_file = { path: f.path, name: f.name, type: f.type, uploaded_at: f.uploaded_at };
       else delete row.extra.src_file;
       row._dirty = true;
