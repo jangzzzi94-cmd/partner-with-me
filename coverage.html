@@ -42,6 +42,8 @@ table.preview th{background:#eef2f8;position:sticky;top:0;z-index:2;}
    각 표(보장분석표 전/후/마스터)의 colgroup 프리픽스 너비(60px, 150px, 90px 또는 60px, 170px)에
    맞춰 누적 left 값을 지정한다. */
 .stick-l0{position:sticky;left:0;z-index:2;}
+/* 지금 입력 중인 칸의 행 -- 왼쪽 담보명 칸을 은은하게 표시(엑셀의 행 머리처럼) */
+#previewTable tbody tr.row-cur > td.stick-l60, #afterTable tbody tr.row-cur > td.stick-l60{background:#e6eefb !important;box-shadow:inset 3px 0 0 #4a7bd0;color:#1d3f7a;}
 .stick-l60{position:sticky;left:60px;z-index:2;}
 .stick-l210{position:sticky;left:210px;z-index:2;}
 /* 세로 고정(top)과 가로 고정(left)이 동시에 걸리는 "모서리" 칸 -- 보장분석표(전)의 헤더 담보
@@ -1963,6 +1965,21 @@ function premRaw(inp){
 function premFormatIn(root){
   (root||document).querySelectorAll(PREM_SEL).forEach(inp=>{ if(inp !== document.activeElement){ const v = premDisp(premRaw(inp)); if(inp.value !== v) inp.value = v; } });
 }
+// 보장분석표 (전)/(후): 칸을 누르면 그 행의 담보명 칸을 표시해서 어느 행인지 바로 보이게
+(function markCurrentRow(){
+  let cur = null;
+  function mark(e){
+    const td = e.target && e.target.closest ? e.target.closest("#previewTable tbody td, #afterTable tbody td") : null;
+    const tr = td ? td.parentElement : null;
+    if(tr === cur) return;
+    if(cur) cur.classList.remove("row-cur");
+    cur = tr; if(cur) cur.classList.add("row-cur");
+  }
+  document.addEventListener("focusin", mark);
+  document.addEventListener("mousedown", e=>{ if(e.target.closest && e.target.closest("#previewTable, #afterTable")) mark(e); });
+  // 표 밖을 누르면(다른 입력칸 등) 표시를 지운다
+  document.addEventListener("mousedown", e=>{ if(cur && !(e.target.closest && e.target.closest("#previewTable, #afterTable, .lw-panel"))){ cur.classList.remove("row-cur"); cur = null; } });
+})();
 document.addEventListener("focusin", e=>{ const t = e.target; if(t && t.matches && t.matches(PREM_SEL)){ const v = premRaw(t); if(t.value !== v) t.value = v; } });
 document.addEventListener("focusout", e=>{ const t = e.target; if(t && t.matches && t.matches(PREM_SEL)){ const v = premDisp(premRaw(t)); if(t.value !== v) t.value = v; } });
 
