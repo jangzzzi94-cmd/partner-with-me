@@ -350,7 +350,6 @@ const DEFAULT_SETTINGS = {
   },
   closingForAll: true,
   reportForAll: true,
-  goalPopupOnEntry: true       // 벌금 페이지에 들어갈 때마다 "내 목표" 안내창을 띄울지 여부(전체 공통 · 목표 탭 승인 관리에서 on/off)
 };
 
 /** 벌금을 포인트로 대체 납입할 때, 본인이 하루에 쓸 수 있는 최대 포인트(원=포인트 1:1).
@@ -645,7 +644,6 @@ const TABLES = {
   daily:    { table: "attendance_daily",    json: true, uid: true, date: true },
   fines:    { table: "attendance_fines",    json: true, uid: true },
   glog:     { table: "attendance_glog",     json: true, uid: true },
-  goals:    { table: "attendance_goals",    json: true, uid: true },
   holidays: { table: "attendance_holidays", json: true },
   settings: { table: "attendance_settings", json: true }
 };
@@ -687,7 +685,7 @@ function rowToDoc(r) { return Object.assign({}, r.data || {}, { id: r.id }); }
 
 const DB = {
   mode: "demo", ready: false, sb: null,
-  cache: { users: {}, daily: {}, fines: {}, glog: {}, goals: {}, holidays: {}, settings: {} },
+  cache: { users: {}, daily: {}, fines: {}, glog: {}, holidays: {}, settings: {} },
   subs: [],
   onChange(fn) { this.subs.push(fn); },
   emit() { this.subs.forEach(f => { try { f(); } catch (e) { console.error(e); } }); }
@@ -850,239 +848,6 @@ function HOLIDAYS() { return DB.cache.holidays; }
 function USERS() { return DB.all("users").sort((a, b) => (a.name || "").localeCompare(b.name || "", "ko")); }
 function ACTIVE_USERS() { return USERS().filter(u => u.approved && !u.disabled); }
 
-/* ============================================================================
-   목표(개인 KPI) — 팀벌금 페이지에서 각자 원하는 목표를 자유롭게 여러 개 만들고
-   진행률(숫자)을 스스로 갱신한다. 새 목표를 등록하거나("신규") 이미 승인된 목표의
-   내용(이름/수치/기간/순위포함 여부)을 고치면("수정") 관리자 승인이 있어야 실제
-   값에 반영되고 순위 계산에도 쓰인다 - 승인 전 제안 내용은 goals.pendingEdit에
-   따로 담아두고, 승인/거절 전까지는 기존 승인된 값 그대로 순위에 쓰인다. 반면
-   진행률(progress) 자체는 매일 스스로 바꾸는 숫자라 승인 없이 바로 반영된다.
-
-   ⚠ 다른 admin-only 테이블(attendance_profiles 등)과 달리 attendance_goals는
-   본인 행에 한해 RLS가 직접 update/insert/delete를 허용한다(attendance_fines와
-   동일한 패턴). 즉 "승인 후에만 반영"이라는 규칙은 이 화면(UI)이 지키는 약속이지,
-   DB가 강제하는 것은 아니다 - 개발자 도구로 자기 자신의 goals 행을 직접 고쳐
-   스스로 승인 상태를 만드는 것까지는 막지 못한다. 같은 신뢰 수준을 이미 쓰고
-   있는 벌금 현황 등 다른 기능과 동일한 수준의 보호다. */
-function myGoals() { return goalsOf(Auth.profile.uid); }
-function goalsOf(uid) { return DB.all("goals").filter(g => g.uid === uid).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
-function blankGoal() {
-  return {
-    uid: Auth.profile.uid, title: "", freq: "none", target: 0, unit: "", periodStart: today(), periodEnd: today(),
-    includeInRank: true, progress: 0, checks: {}, status: "pending", pendingEdit: null,
-    createdAt: Date.now(), updatedAt: Date.now(), log: []
-  };
-}
-/* ---- 반복 목표(매일/매주/매달/매년) ----------------------------------------
-   freq가 "none"(기본값)이면 기존처럼 숫자(target/progress)로 증명하는 목표다.
-   freq가 daily/weekly/monthly/yearly면 숫자 대신 그 주기마다 "했다/안 했다"를
-   체크해서 증명한다 - 체크한 기간은 checks[기간키] = true 로 goals 행 자신에
-   저장된다(별도 테이블 없이, 기존 목표와 같은 own-or-admin RLS로 보호됨).
-   예전에 만들어진 목표는 freq/checks 필드가 아예 없는데, 아래 모든 함수가
-   "freq 없으면 none으로, checks 없으면 빈 객체로" 취급하므로 마이그레이션 없이도
-   그대로 동작한다. */
-const GOAL_FREQ = [["none", "한 번(숫자로 달성)"], ["daily", "매일"], ["weekly", "매주"], ["monthly", "매달"], ["yearly", "매년"]];
-function freqLabel(freq) { const f = GOAL_FREQ.find(x => x[0] === freq); return f ? f[1] : GOAL_FREQ[0][1]; }
-function freqUnitLabel(freq) { return freq === "daily" ? "일" : freq === "weekly" ? "주" : freq === "monthly" ? "달" : freq === "yearly" ? "년" : ""; }
-function freqCheckLabel(freq) { return freq === "daily" ? "오늘" : freq === "weekly" ? "이번 주" : freq === "monthly" ? "이번 달" : freq === "yearly" ? "올해" : "이번"; }
-/** ISO 8601 주차 키("YYYY-Www"). 그 날짜가 속한 주의 목요일이 속한 연도를 주의
- *  연도로 삼는 표준 규칙을 그대로 따른다(연말/연초 경계에서도 주가 꼬이지 않음). */
-function isoWeekKey(ds) {
-  const d = parseD(ds);
-  const wd = (d.getDay() + 6) % 7; // 월=0 ... 일=6
-  d.setDate(d.getDate() - wd + 3); // 이번 주 목요일로 이동
-  const firstThu = new Date(d.getFullYear(), 0, 4);
-  const fwd = (firstThu.getDay() + 6) % 7;
-  firstThu.setDate(firstThu.getDate() - fwd + 3);
-  const week = 1 + Math.round((d - firstThu) / (7 * 24 * 3600 * 1000));
-  return d.getFullYear() + "-W" + pad(week);
-}
-/** 기간 키를 사람이 읽기 좋은 라벨로("2026-W39" → "2026년 39주" 등). */
-function periodLabel(freq, key) {
-  if (freq === "daily") return fmtD(key);
-  let m = /^(\d{4})-W(\d{2})$/.exec(key);
-  if (freq === "weekly" && m) return m[1] + "년 " + Number(m[2]) + "주";
-  m = /^(\d{4})-(\d{2})$/.exec(key);
-  if (freq === "monthly" && m) return m[1] + "년 " + Number(m[2]) + "월";
-  if (freq === "yearly") return key + "년";
-  return key;
-}
-/** from~to(포함) 구간을 freq 단위로 쪼갠 기간 키 배열(시간순)을 만든다.
- *  "매일" 목표는 진짜 매일이 아니라, 앱에 이미 있는 근무일 설정(주말 기본 제외 +
- *  관리자가 등록한 공휴일/특근일)을 그대로 따르는 "평일 기준"으로 센다 - 출근/벌금에
- *  쓰는 isWorkday()·HOLIDAYS()를 그대로 재사용하므로, 공휴일을 따로 관리할 필요가 없다. */
-function enumeratePeriodKeys(freq, from, to) {
-  if (!from || !to || to < from) return [];
-  const keys = [];
-  if (freq === "daily") {
-    const H = HOLIDAYS();
-    let d = from, guard = 0;
-    while (d <= to && guard++ < 3660) { if (isWorkday(d, H)) keys.push(d); d = addDays(d, 1); }
-  } else if (freq === "weekly") {
-    let d = from, guard = 0, last = null;
-    while (d <= to && guard++ < 3660) {
-      const k = isoWeekKey(d);
-      if (k !== last) { keys.push(k); last = k; }
-      d = addDays(d, 1);
-    }
-  } else if (freq === "monthly") {
-    let [y, m] = from.slice(0, 7).split("-").map(Number);
-    const [ey, em] = to.slice(0, 7).split("-").map(Number);
-    let guard = 0;
-    while ((y < ey || (y === ey && m <= em)) && guard++ < 600) {
-      keys.push(y + "-" + pad(m));
-      m++; if (m > 12) { m = 1; y++; }
-    }
-  } else if (freq === "yearly") {
-    let y = Number(from.slice(0, 4)); const ey = Number(to.slice(0, 4));
-    let guard = 0;
-    for (; y <= ey && guard++ < 200; y++) keys.push(String(y));
-  }
-  return keys;
-}
-function goalPeriodKeys(g) { return enumeratePeriodKeys(g.freq, g.periodStart, g.periodEnd); }
-/** 기간별 값(checks[key])은 이제 체크(true/false)가 아니라 그 기간에 입력한 숫자다.
- *  "완료된 기간" = 그 기간에 입력한 값이 목표 수치(target) 이상인 기간. */
-function goalPeriodValue(g, key) { const v = (g.checks || {})[key]; return Number.isFinite(v) ? v : 0; }
-function goalCheckedCount(g) {
-  const t = Number(g.target || 0), ck = g.checks || {};
-  if (!(t > 0)) return 0;
-  return goalPeriodKeys(g).filter(k => Number.isFinite(ck[k]) && ck[k] >= t).length;
-}
-function goalTotalPeriods(g) { return goalPeriodKeys(g).length; }
-function currentPeriodKey(freq) {
-  const t = today();
-  if (freq === "weekly") return isoWeekKey(t);
-  if (freq === "monthly") return monthOf(t);
-  if (freq === "yearly") return t.slice(0, 4);
-  return t;
-}
-/** 목표 카드/상세보기에 공통으로 쓰는 진행 상황 한 줄 요약. */
-function goalProgressText(g) {
-  const pct = Math.round(goalRatio(g) * 1000) / 10;
-  if (g.freq && g.freq !== "none") return goalCheckedCount(g) + " / " + goalTotalPeriods(g) + freqUnitLabel(g.freq) + " 목표 달성 (평균 " + pct + "%)";
-  return Number(g.progress || 0) + " / " + Number(g.target || 0) + " " + (g.unit || "") + " (" + pct + "%)";
-}
-/** 반복 목표의 "달성 기록" 펼침/접힘 상태 - goal id를 담아두는 집합. 새로고침하면
- *  초기화되는 화면 전용 상태라 DB에는 저장하지 않는다(fineFilterUser 등과 같은 패턴). */
-let goalPeriodOpen = new Set();
-/** 달성한 기간만(최근 것부터) 증표(뱃지)처럼 그린다 - 못 채운 기간은 아예 보여주지
- *  않는다(달성 여부를 나열하는 체크리스트가 아니라, 달성한 것만 남기는 명예의 전당
- *  같은 목록으로). editable이면 클릭해서 그 기간의 숫자를 고칠 수 있다(openGoalPeriodEditModal). */
-function goalPeriodListHTML(g, opts) {
-  const target = Number(g.target || 0);
-  if (!(target > 0)) return '<div class="hint" style="margin:8px 0 0">목표 수치를 정하면 달성한 기간이 여기 증표로 쌓여요</div>';
-  const unit = esc(g.unit || "");
-  const editable = !!(opts && opts.editable);
-  const achieved = goalPeriodKeys(g).filter(k => goalPeriodValue(g, k) >= target).reverse();
-  if (!achieved.length) return '<div class="hint" style="margin:8px 0 0">아직 달성한 기간이 없어요</div>';
-  const limit = (opts && opts.limit) || achieved.length;
-  const shown = achieved.slice(0, limit);
-  const omitted = achieved.length - shown.length;
-  return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
-    shown.map(k => {
-      const v = goalPeriodValue(g, k);
-      const label = esc(periodLabel(g.freq, k)) + " " + v + "/" + target + unit;
-      return editable
-        ? '<button type="button" class="btn xs ok" data-goalperiodedit="' + g.id + '" data-period="' + k + '" style="padding:4px 9px">🏆 ' + label + "</button>"
-        : '<span class="bdg g">🏆 ' + label + "</span>";
-    }).join("") +
-    (omitted > 0 ? '<span class="hint" style="margin:0">…외 ' + omitted + "개</span>" : "") +
-    "</div>";
-}
-/** goalPeriodListHTML을 접기/펴기 버튼과 함께 감싼다 - 목표가 오래될수록 증표가
- *  많아지니 기본은 접어두고, 필요할 때만 펼쳐서 보게 한다. */
-function goalPeriodSection(g, opts) {
-  const open = goalPeriodOpen.has(g.id);
-  const target = Number(g.target || 0);
-  const cnt = target > 0 ? goalPeriodKeys(g).filter(k => goalPeriodValue(g, k) >= target).length : 0;
-  return '<div style="margin-top:8px">' +
-    '<button type="button" class="btn xs" data-goalperiodtoggle="' + g.id + '">' +
-    (open ? "🏆 달성 기록 접기 ▲" : "🏆 달성 기록 보기 (" + cnt + "개) ▾") + "</button>" +
-    (open ? goalPeriodListHTML(g, opts) : "") +
-    "</div>";
-}
-/** 목표 수정 제안(pendingEdit) 요약 한 줄. */
-function pendingEditSummary(pe) {
-  if (!pe) return "";
-  const mainPart = pe.freq && pe.freq !== "none" ? esc(freqLabel(pe.freq)) : (Number(pe.target || 0) + esc(pe.unit || ""));
-  return esc(pe.title) + " · " + mainPart + " · " + esc(pe.periodStart || "") + "~" + esc(pe.periodEnd || "") + (pe.includeInRank ? " · 순위 포함" : " · 순위 미포함");
-}
-/** 목표 하나의 변동 이력(등록·수정·진행률 갱신·승인·거절 등)을 그 목표 자신의
- *  goals.log 배열 안에 이어붙인다. 별도의 로그 테이블을 새로 만들지 않고(회원 본인이
- *  직접 쓰는 이벤트까지 포함해야 해서, admin-only insert인 attendance_glog는 쓸 수
- *  없다) goals 행 자체에 담아두면, own-or-admin update 정책만으로 회원 본인/관리자
- *  모두 안전하게 기록을 남길 수 있다. 최근 50건만 유지한다. */
-function pushGoalLog(g, action, detail) {
-  const log = (g && Array.isArray(g.log)) ? g.log.slice() : [];
-  log.push({ action, detail: detail || "", by: (Auth.profile && Auth.profile.name) || "?", at: Date.now() });
-  if (log.length > 50) log.splice(0, log.length - 50);
-  return log;
-}
-/** 반복 목표(매일/매주/매달/매년)의 한 기간(key)에 숫자를 기록한다(기존 숫자 목표와
- *  같은 방식 - progress 하나 대신, 기간마다 progress를 하나씩 갖는 셈이다). 목표 자신의
- *  goals.checks에 직접 반영하고(own-or-admin RLS로 보호), 로그도 함께 남긴다. */
-async function setGoalPeriodValue(id, key, value) {
-  const g0 = DB.get("goals", id); if (!g0) return;
-  const checks = Object.assign({}, g0.checks || {});
-  checks[key] = value;
-  const target = Number(g0.target || 0);
-  const label = periodLabel(g0.freq, key) + ": " + value + (target > 0 ? "/" + target : "") + (g0.unit || "");
-  const log = pushGoalLog(g0, "기간 기록", label);
-  await DB.set("goals", id, { checks, updatedAt: Date.now(), log });
-  toast(label + " 저장됨", "ok");
-}
-/** 기간별 목록(goalPeriodListHTML)에서 과거 기간을 눌렀을 때 뜨는, 숫자 하나만 입력하는
- *  작은 창 - 오늘/이번 주 등 "현재 기간"이 아닌 지난 기간의 기록을 고칠 때 쓴다. */
-function openGoalPeriodEditModal(id, key) {
-  const g = DB.get("goals", id); if (!g) return;
-  const cur = goalPeriodValue(g, key);
-  modal({
-    title: esc(g.title || "") + " · " + esc(periodLabel(g.freq, key)),
-    body: '<div class="fld"><label>기록할 수치' + (Number(g.target || 0) > 0 ? " (목표 " + Number(g.target || 0) + esc(g.unit || "") + ")" : "") + "</label>" +
-      '<input class="inp" type="number" step="any" id="gpVal" value="' + cur + '"></div>',
-    okText: "저장",
-    onOk: async () => {
-      const v = Number($("#gpVal").value);
-      if (!Number.isFinite(v)) { toast("숫자를 입력해주세요", "err"); return false; }
-      await setGoalPeriodValue(id, key, v);
-    }
-  });
-}
-// 진행률(0~1). target이 0 이하면 계산할 수 없으니 0으로 취급하고, 기간 하나의 초과
-// 달성분은(예: 목표 3명인데 5명 만남) 그 기간에서는 100%로 잘라서 평균에 반영한다
-// (목표 1개의 최대 기여도를 넘어서지 않게 하기 위함).
-function goalPeriodRatio(g, key) {
-  const t = Number(g.target || 0);
-  if (!(t > 0)) return 0;
-  return Math.max(0, Math.min(1, goalPeriodValue(g, key) / t));
-}
-function goalRatio(g) {
-  if (g.freq && g.freq !== "none") {
-    const keys = goalPeriodKeys(g);
-    if (!keys.length) return 0;
-    const sum = keys.reduce((s, k) => s + goalPeriodRatio(g, k), 0);
-    return Math.max(0, Math.min(1, sum / keys.length));
-  }
-  const t = Number(g.target || 0), pr = Number(g.progress || 0);
-  if (!(t > 0)) return 0;
-  return Math.max(0, Math.min(1, pr / t));
-}
-// 순위 점수 = 승인되고(approved) 순위 포함(includeInRank) 체크된 목표들끼리 100%를
-// N등분해서, 목표별 달성률만큼만 인정해 더한 값. 순위 포함 목표가 하나도 없으면
-// null(순위 계산에서 제외 · 화면엔 "-"로 표시).
-function goalScore(uid) {
-  const list = goalsOf(uid).filter(g => g.status === "approved" && g.includeInRank);
-  if (!list.length) return null;
-  const per = 100 / list.length;
-  return list.reduce((s, g) => s + goalRatio(g) * per, 0);
-}
-function goalStatusBadge(g) {
-  if (g.status === "rejected") return '<span class="bdg r">반려됨</span>';
-  if (g.status === "pending") return '<span class="bdg n">승인 대기</span>';
-  return g.pendingEdit ? '<span class="bdg n">수정 승인 대기</span>' : '<span class="bdg g">승인됨</span>';
-}
-
 function collectFines(opt) {
   opt = opt || {};
   const S = SET(), H = HOLIDAYS();
@@ -1175,11 +940,9 @@ const App = {
   finesCalOpen: false,
   adminTab: "member",
   rankTab: "fine",
-  goalTab: "mine",
   checkDate: today(),
   booting: true,
-  payShown: false,
-  goalPopupShown: false
+  payShown: false
 };
 
 const ICONS = {
@@ -1188,7 +951,6 @@ const ICONS = {
   report: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="m8.5 15 2 2 4-4"/></svg>',
   fine: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9.2A3 3 0 0 0 9.5 10c0 2.8 5 1.7 5 4.2A3 3 0 0 1 9 15M12 6.5v11"/></svg>',
   cal: '<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>',
-  goal: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1"/></svg>',
   rank: '<svg viewBox="0 0 24 24"><path d="M4 20v-6M12 20V6M20 20v-9"/></svg>',
   admin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.2a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.8 15H3.6a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 5 8.3l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.8 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.2a2 2 0 1 1 0 4h-.1Z"/></svg>'
 };
@@ -1199,7 +961,6 @@ function navItems() {
     { k: "checkin", t: "출근", i: "checkin" },
     { k: "report", t: "보고", i: "report" },
     { k: "fines", t: "벌금", i: "fine" },
-    { k: "goal", t: "목표", i: "goal" },
     { k: "rank", t: "순위", i: "rank" }
   ];
   if (Auth.isAdmin()) base.push({ k: "admin", t: "관리", i: "admin" });
@@ -1254,7 +1015,6 @@ function render() {
       case "checkin": body = viewCheckin(); break;
       case "report": body = viewReport(); break;
       case "fines": body = viewFines(); break;
-      case "goal": body = viewGoal(); break;
       case "rank": body = viewRank(); break;
       case "admin": body = viewAdmin(); break;
       default: body = viewHome();
@@ -1390,11 +1150,11 @@ function openMyModal() {
 function copyText(t) { try { navigator.clipboard.writeText(t); } catch (e) { } }
 
 /* ============================================================================
-   벌금 즉시 납부 알림 → (닫으면 이어서) 목표 안내창
+   벌금 즉시 납부 알림
    ============================================================================ */
 /** 지금 페이지가 "새로고침(리로드)"으로 열린 것인지 판단한다. 대시보드에서 링크를
  *  눌러 들어온 것(navigate)이나 뒤/앞으로 가기(back_forward)와 구분하기 위해 쓴다 -
- *  미납 벌금 안내창과 목표 안내창 모두 "로그인 후 팀 벌금 페이지에 들어갔을 때"만
+ *  미납 벌금 안내창은 "로그인 후 팀 벌금 페이지에 들어갔을 때"만
  *  뜨고 새로고침할 때는 뜨지 않아야 하기 때문. Navigation Timing API가 없는 구형
  *  환경에서는 안전하게 false(=새로고침 아님)로 취급한다. */
 function isPageReload() {
@@ -1405,24 +1165,14 @@ function isPageReload() {
   } catch (e) { /* ignore */ }
   return false;
 }
-/** 지금 열려 있는 모달(#ovl)이 다른 모달로 바로 이어지지 않고 완전히 사라지면 fn을
- *  한 번 호출한다. "미납 벌금 안내창을 닫으면(납부 등록/나중에/닫기 모두 포함) 이어서
- *  목표 안내창을 띄운다"는 순차 동작에 쓴다. */
-function onModalFullyClosed(fn) {
-  const mo = new MutationObserver(() => {
-    if (!$("#ovl")) { mo.disconnect(); fn(); }
-  });
-  mo.observe(document.body, { childList: true });
-}
 function maybeShowPayAlert() {
   if (App.payShown || !Auth.profile || !Auth.profile.approved) return;
   if ($("#ovl")) return;
-  if (isPageReload()) { App.payShown = true; return; } // 새로고침이면 미납 벌금 안내창도 띄우지 않음(목표 안내창과 동일)
+  if (isPageReload()) { App.payShown = true; return; } // 새로고침이면 미납 벌금 안내창을 띄우지 않음
   App.payShown = true;
   const list = unpaidOf(Auth.profile.uid);
-  if (!list.length) { maybeShowGoalPopup(); return; }
+  if (!list.length) return;
   openPayModal(list, true);
-  onModalFullyClosed(maybeShowGoalPopup);
 }
 
 /* ============================================================================
@@ -2351,400 +2101,6 @@ function bindReport() {
 }
 
 /* ============================================================================
-   목표 — 팀벌금 페이지에 들어올 때마다 보이는 "내 목표" 카드. 렌더링/모달만
-   여기 두고, 실제 클릭 이벤트 연결은 bindFines()에서 한다.
-   ============================================================================ */
-function goalsCard() {
-  const list = myGoals();
-  const includedCount = list.filter(g => g.status === "approved" && g.includeInRank).length;
-  let h = '<div class="card"><div class="card-h"><h3>🎯 내 목표</h3><div class="sp"></div>' +
-    '<button class="btn sm pri" id="goalAdd">+ 목표 추가</button></div>';
-  h += '<div class="hint" style="margin-bottom:10px">숫자로 증명하거나, 매일/매주/매달/매년 체크로 증명하는 목표를 자유롭게 여러 개 만들고 진행 상황을 직접 기록하세요. ' +
-    '새로 만들거나 내용을 고치면 관리자 승인 후 순위표에 반영됩니다(진행률 숫자·기간 체크는 바로 반영돼요). ' +
-    (includedCount ? "순위 포함 " + includedCount + "개 · 목표 1개당 최대 " + (100 / includedCount).toFixed(1) + "%" : "아직 순위표에 포함된(승인된) 목표가 없어요") +
-    "</div>";
-  h += list.length ? list.map(g => goalRow(g)).join("") : '<div class="empty">아직 만든 목표가 없습니다</div>';
-  h += "</div>";
-  return h;
-}
-function goalRow(g) {
-  if (g.freq && g.freq !== "none") return goalRowRecurring(g);
-  const pct = Math.round(goalRatio(g) * 1000) / 10;
-  return '<div class="card" style="margin:10px 0;padding:12px">' +
-    '<div class="row" style="align-items:flex-start">' +
-    '<div class="sp"><div class="nm">' + esc(g.title || "(제목 없음)") + " " + goalStatusBadge(g) + "</div>" +
-    '<div class="ds">' + esc(g.periodStart || "") + " ~ " + esc(g.periodEnd || "") +
-    (g.status === "approved" ? (g.includeInRank ? " · 순위 포함" : " · 순위 미포함") : "") + "</div></div>" +
-    '<button class="btn xs" data-goaledit="' + g.id + '">수정</button>' +
-    '<button class="btn xs dan" data-goaldel="' + g.id + '">삭제</button>' +
-    "</div>" +
-    '<div style="height:7px;background:#eef1f6;border-radius:4px;margin-top:9px;overflow:hidden">' +
-    '<div style="height:100%;width:' + Math.min(100, pct) + '%;background:linear-gradient(90deg,#8fd3c8,var(--ok))"></div></div>' +
-    '<div class="row" style="margin-top:9px;gap:8px;align-items:center">' +
-    '<input type="number" class="inp" data-goalprogress="' + g.id + '" value="' + Number(g.progress || 0) + '" style="max-width:110px" step="any">' +
-    '<div style="color:var(--tx3);font-size:12.5px">/ ' + Number(g.target || 0) + " " + esc(g.unit || "") + " (" + pct + "%)</div>" +
-    '<button class="btn xs ok" data-goalsave="' + g.id + '" style="margin-left:auto">저장</button></div>' +
-    (g.pendingEdit ? '<div class="hint" style="margin-top:8px">⏳ 수정 제안: ' + pendingEditSummary(g.pendingEdit) + " (관리자 승인 대기 중 · 승인 전까지는 기존 값 그대로 순위에 반영됩니다)</div>" : "") +
-    "</div>";
-}
-/** freq가 daily/weekly/monthly/yearly인 반복 목표용 카드 - 숫자 입력 대신 "이번 기간
- *  체크" 버튼과, 최근 기간들을 한눈에 보고 바로 체크/해제할 수 있는 칩 목록을 보여준다. */
-/** 반복 목표(매일/매주/매달/매년) 카드는 전부 기본으로 접어두고, "체크하기"를
- *  눌러야 입력칸이 펼쳐진다(goal id 집합, 새로고침하면 초기화되는 화면 전용 상태). */
-let goalRowOpen = new Set();
-function goalRowRecurring(g) {
-  if (!goalRowOpen.has(g.id)) return goalRowRecurringCollapsed(g);
-  return goalRowRecurringFull(g, true);
-}
-/** 매주/매달/매년 목표를 접어둔 상태 - 제목·진행 상황만 한 줄로 보여주고,
- *  체크하려면 눌러서 펼쳐야 한다("내 목표" 안내창이 매일 목표로만 북적이지 않게). */
-function goalRowRecurringCollapsed(g) {
-  return '<div class="card" style="margin:10px 0;padding:12px">' +
-    '<div class="row" style="align-items:center;cursor:pointer" data-goalrowtoggle="' + g.id + '">' +
-    '<div class="sp"><div class="nm">' + esc(g.title || "(제목 없음)") + " " + goalStatusBadge(g) +
-    ' <span class="bdg p">' + esc(freqLabel(g.freq)) + "</span></div>" +
-    '<div class="ds">' + esc(goalProgressText(g)) + "</div></div>" +
-    '<button type="button" class="btn xs pri" data-goalrowtoggle="' + g.id + '">체크하기 ▾</button>' +
-    "</div></div>";
-}
-function goalRowRecurringFull(g, collapsible) {
-  const pct = Math.round(goalRatio(g) * 1000) / 10;
-  const curKey = currentPeriodKey(g.freq);
-  const inRange = goalPeriodKeys(g).includes(curKey);
-  const curVal = goalPeriodValue(g, curKey);
-  const target = Number(g.target || 0), unit = esc(g.unit || "");
-  return '<div class="card" style="margin:10px 0;padding:12px">' +
-    '<div class="row" style="align-items:flex-start">' +
-    '<div class="sp"><div class="nm">' + esc(g.title || "(제목 없음)") + " " + goalStatusBadge(g) +
-    ' <span class="bdg p">' + esc(freqLabel(g.freq)) + "</span></div>" +
-    '<div class="ds">' + esc(g.periodStart || "") + " ~ " + esc(g.periodEnd || "") +
-    (g.status === "approved" ? (g.includeInRank ? " · 순위 포함" : " · 순위 미포함") : "") + "</div></div>" +
-    (collapsible ? '<button class="btn xs" data-goalrowtoggle="' + g.id + '">접기 ▲</button>' : "") +
-    '<button class="btn xs" data-goaledit="' + g.id + '">수정</button>' +
-    '<button class="btn xs dan" data-goaldel="' + g.id + '">삭제</button>' +
-    "</div>" +
-    '<div style="height:7px;background:#eef1f6;border-radius:4px;margin-top:9px;overflow:hidden">' +
-    '<div style="height:100%;width:' + Math.min(100, pct) + '%;background:linear-gradient(90deg,#8fd3c8,var(--ok))"></div></div>' +
-    '<div class="row" style="margin-top:9px;gap:8px;align-items:center">' +
-    (inRange
-      ? '<div style="font-size:12.5px;color:var(--tx3);white-space:nowrap">' + esc(freqCheckLabel(g.freq)) + " 기록</div>" +
-        '<input type="number" class="inp" data-goalperiodinput="' + g.id + '" value="' + curVal + '" style="max-width:100px" step="any">' +
-        '<div style="color:var(--tx3);font-size:12.5px">/ ' + target + " " + unit + "</div>" +
-        '<button class="btn xs ok" data-goalperiodsave="' + g.id + '" data-period="' + curKey + '" style="margin-left:auto">저장</button>'
-      : '<span class="hint" style="margin:0">목표 기간이 아니어서 기록할 수 없습니다</span>') +
-    "</div>" +
-    '<div style="color:var(--tx3);font-size:12.5px;margin-top:6px">' + goalProgressText(g) + "</div>" +
-    goalPeriodSection(g, { editable: true, limit: 14 }) +
-    (g.pendingEdit ? '<div class="hint" style="margin-top:8px">⏳ 수정 제안: ' + pendingEditSummary(g.pendingEdit) + " (관리자 승인 대기 중 · 승인 전까지는 기존 값 그대로 순위에 반영됩니다)</div>" : "") +
-    "</div>";
-}
-/** goalId가 없으면 본인이 새 목표를 등록하는 폼. goalId가 있으면 수정 폼인데,
- *  adminEdit가 true면(관리자가 순위표에서 다른 회원의 목표를 직접 고칠 때) 승인
- *  절차 없이 즉시 반영되고, 진행 수치도 함께 고칠 수 있다. */
-function openGoalModal(goalId, adminEdit) {
-  const g = goalId ? DB.get("goals", goalId) : null;
-  const isNew = !g;
-  const seed = g ? (g.pendingEdit || g) : blankGoal();
-  const seedFreq = seed.freq || "none";
-  const showProgressField = adminEdit && g && (!g.freq || g.freq === "none");
-  modal({
-    title: (isNew ? "목표 추가" : "목표 수정") + (adminEdit && g ? " (관리자)" : ""),
-    body:
-      (adminEdit && g ? '<div class="hint" style="margin-bottom:8px">' + esc((DB.get("users", g.uid) || {}).name || "") + "님의 목표를 관리자 권한으로 수정합니다.</div>" : "") +
-      '<div class="fld"><label>목표 이름</label><input class="inp" id="gTitle" placeholder="예: 이번달 신규 계약 10건 / 매일 3명 만나기" value="' + esc(seed.title || "") + '"></div>' +
-      '<div class="fld"><label>증명 방식</label><select class="inp" id="gFreq">' +
-      GOAL_FREQ.map(([k, t]) => '<option value="' + k + '"' + (seedFreq === k ? " selected" : "") + ">" + t + "</option>").join("") +
-      "</select><div class=\"hint\" style=\"margin:4px 0 0\">매일/매주/매달/매년을 고르면, 한 번에 다 채우는 게 아니라 그 주기마다(하루마다·주마다 등) 아래 목표 수치를 새로 채워서 증명해요(예: 매일 3명 만나기 → 매일 몇 명 만났는지를 입력). '매일'은 진짜 매일이 아니라 근무일(주말·공휴일 제외한 평일) 기준으로 셉니다.</div></div>" +
-      '<div class="grid g2" id="gTargetWrap">' +
-      '<div class="fld"><label>목표 수치' + (seedFreq !== "none" ? " (주기마다)" : "") + '</label><input class="inp" type="number" step="any" id="gTarget" value="' + Number(seed.target || 0) + '"></div>' +
-      '<div class="fld"><label>단위 (선택)</label><input class="inp" id="gUnit" placeholder="건, 명 등" value="' + esc(seed.unit || "") + '"></div></div>' +
-      '<div class="grid g2">' +
-      '<div class="fld"><label>시작일</label><input class="inp" type="date" id="gFrom" value="' + esc(seed.periodStart || today()) + '"></div>' +
-      '<div class="fld"><label>종료일</label><input class="inp" type="date" id="gTo" value="' + esc(seed.periodEnd || today()) + '"></div></div>' +
-      '<div class="fld"><label style="display:flex;align-items:center;gap:8px;cursor:pointer">' +
-      '<input type="checkbox" id="gRank"' + (seed.includeInRank !== false ? " checked" : "") + '> 달성 순위표에 포함</label>' +
-      '<div class="hint" style="margin:0">체크한 목표들끼리 100%를 나눠 가져요(개수가 많을수록 목표 1개의 비중은 작아집니다)</div></div>' +
-      (showProgressField ? '<div class="fld" id="gProgressWrap"><label>진행 수치</label><input class="inp" type="number" step="any" id="gProgress" value="' + Number(g.progress || 0) + '"></div>' : "") +
-      (adminEdit && g ? '<div class="banner i">관리자 권한으로 수정하면 승인 절차 없이 즉시 반영됩니다.' +
-        (g.freq && g.freq !== "none" ? " (기간별 기록은 이 창에서는 바뀌지 않습니다 - 증명 방식을 바꾸면 기존 기록은 초기화됩니다)" : "") + "</div>"
-        : isNew ? '<div class="banner i">등록하면 관리자 승인 후 순위표에 반영됩니다.</div>'
-        : '<div class="banner i">' + (g.status === "approved" ? "이미 승인된 목표라, 수정 내용은 관리자 승인 후 반영돼요(승인 전까지는 기존 값 그대로 순위에 쓰입니다)." : "아직 승인 전인 목표라 바로 고쳐집니다.") + "</div>"),
-    okText: isNew ? "등록" : "저장",
-    onOk: async () => {
-      const title = $("#gTitle").value.trim();
-      const freq = $("#gFreq").value;
-      const target = Number($("#gTarget").value) || 0;
-      const unit = $("#gUnit").value.trim();
-      const periodStart = $("#gFrom").value, periodEnd = $("#gTo").value;
-      const includeInRank = $("#gRank").checked;
-      if (!title) { toast("목표 이름을 입력해주세요", "err"); return false; }
-      if (periodStart && periodEnd && periodEnd < periodStart) { toast("종료일이 시작일보다 빠릅니다", "err"); return false; }
-      const fields = { title, freq, target, unit, periodStart, periodEnd, includeInRank };
-      if (adminEdit && g) {
-        const freqChanged = freq !== (g.freq || "none");
-        const progressInput = $("#gProgress");
-        const progress = progressInput ? (Number(progressInput.value) || 0) : Number(g.progress || 0);
-        const log = pushGoalLog(g, "관리자 수정", title);
-        const patch = Object.assign({}, fields, { progress, pendingEdit: null, updatedAt: Date.now(), log });
-        if (freqChanged) patch.checks = {}; // 증명 방식이 바뀌면 이전 기간 키와 안 맞으므로 체크 기록을 새로 시작
-        await DB.set("goals", g.id, patch);
-        toast("관리자 권한으로 즉시 수정되었습니다", "ok");
-      } else if (isNew) {
-        const log = pushGoalLog(null, "등록", title);
-        await DB.add("goals", Object.assign(blankGoal(), fields, { checks: {}, log }));
-        toast("목표를 등록했습니다 · 관리자 승인 후 순위표에 반영됩니다", "ok");
-      } else if (g.status === "approved") {
-        const log = pushGoalLog(g, "수정 제안", title);
-        await DB.set("goals", g.id, { pendingEdit: fields, updatedAt: Date.now(), log });
-        toast("수정 제안을 보냈습니다 · 관리자 승인 후 반영됩니다", "ok");
-      } else {
-        const freqChanged = freq !== (g.freq || "none");
-        const log = pushGoalLog(g, "수정", title);
-        const patch = Object.assign(fields, { status: "pending", pendingEdit: null, updatedAt: Date.now(), log });
-        if (freqChanged) patch.checks = {};
-        await DB.set("goals", g.id, patch);
-        toast("수정했습니다 · 관리자 승인 대기", "ok");
-      }
-    }
-  });
-}
-function openGoalDetailModal(uid) {
-  const u = DB.get("users", uid); if (!u) return;
-  const admin = Auth.isAdmin();
-  // 관리자는 아직 승인되지 않은 목표(대기/반려)도 함께 보고 바로 수정할 수 있다.
-  // 그 외에는 승인된 것만 공개한다(본인 화면에서는 승인 대기/반려도 함께 보임).
-  const list = admin ? goalsOf(uid) : goalsOf(uid).filter(g => g.status === "approved");
-  const score = goalScore(uid);
-  modal({
-    title: esc(u.name) + "님의 목표",
-    body: '<div class="stat acc-g" style="margin-bottom:14px"><div class="lb">달성 순위 점수</div><div class="vl">' +
-      (score != null ? (Math.round(score * 10) / 10) + "%" : "-") + "</div></div>" +
-      (list.length ? list.map(g => {
-        const pct = Math.round(goalRatio(g) * 1000) / 10;
-        const recurring = g.freq && g.freq !== "none";
-        return '<div class="card" style="margin:8px 0;padding:11px">' +
-          '<div class="row" style="align-items:flex-start">' +
-          '<div class="sp"><div class="nm">' + esc(g.title) + (g.includeInRank ? ' <span class="bdg g">순위 포함</span>' : "") +
-          (recurring ? ' <span class="bdg p">' + esc(freqLabel(g.freq)) + "</span>" : "") +
-          (admin ? " " + goalStatusBadge(g) : "") + "</div>" +
-          '<div class="ds">' + esc(g.periodStart || "") + " ~ " + esc(g.periodEnd || "") + "</div></div>" +
-          (admin ? '<button class="btn xs" data-goaladminedit="' + g.id + '">수정</button>' : "") +
-          "</div>" +
-          '<div style="height:6px;background:#eef1f6;border-radius:4px;margin-top:8px;overflow:hidden">' +
-          '<div style="height:100%;width:' + Math.min(100, pct) + '%;background:linear-gradient(90deg,#8fd3c8,var(--ok))"></div></div>' +
-          '<div class="ds" style="margin-top:6px">' + esc(goalProgressText(g)) + "</div>" +
-          (recurring ? goalPeriodSection(g, { editable: false, limit: 30 }) : "") + "</div>";
-      }).join("") : '<div class="empty">' + (admin ? "만든 목표가 없습니다" : "공개된(승인된) 목표가 없습니다") + "</div>"),
-    after: () => {
-      $$("[data-goaladminedit]", $("#ovl")).forEach(b => b.onclick = () => {
-        closeModal(); openGoalModal(b.dataset.goaladminedit, true);
-      });
-      $$("[data-goalperiodtoggle]", $("#ovl")).forEach(b => b.onclick = () => {
-        const id = b.dataset.goalperiodtoggle;
-        if (goalPeriodOpen.has(id)) goalPeriodOpen.delete(id); else goalPeriodOpen.add(id);
-        openGoalDetailModal(uid); // 펼침 상태를 반영해 모달을 그 자리에서 다시 그린다
-      });
-    }
-  });
-}
-
-/* ============================================================================
-   목표 탭 — "내 목표" · "달성 순위" · (관리자만) "승인 관리" 를 한 화면에서 다룬다.
-   ============================================================================ */
-function viewGoal() {
-  const admin = Auth.isAdmin();
-  const tabs = [["mine", "내 목표"], ["rank", "달성 순위"]];
-  if (admin) tabs.push(["approve", "승인 관리"]);
-  const tab = tabs.some(([k]) => k === App.goalTab) ? App.goalTab : "mine";
-
-  let h = '<div class="seg sm" style="margin-bottom:14px">' +
-    tabs.map(([k, t]) => '<button data-gtab="' + k + '" class="' + (tab === k ? "on" : "") + '">' + t + "</button>").join("") + "</div>";
-
-  if (tab === "mine") h += goalsCard();
-  else if (tab === "rank") h += goalRankCard();
-  else if (tab === "approve" && admin) h += adminGoals();
-  return h;
-}
-
-function goalRankCard() {
-  const p = Auth.profile;
-  const rows = ACTIVE_USERS().map(u => ({
-    u, score: goalScore(u.uid),
-    cnt: goalsOf(u.uid).filter(g => g.status === "approved" && g.includeInRank).length
-  })).sort((a, b) => (b.score == null ? -1 : b.score) - (a.score == null ? -1 : a.score) || a.u.name.localeCompare(b.u.name, "ko"));
-  const myScore = goalScore(p.uid);
-
-  let h = '<div class="grid g2">' +
-    '<div class="stat acc-g"><div class="lb">내 달성 점수</div><div class="vl" style="font-size:19px">' +
-    (myScore != null ? (Math.round(myScore * 10) / 10) + "%" : "-") + "</div></div>" +
-    '<div class="stat"><div class="lb">내 순위</div><div class="vl">' +
-    ((rows.findIndex(x => x.u.uid === p.uid) + 1) || "-") + "<span style='font-size:13px;color:var(--tx3)'>/" + rows.length + "</span></div></div></div>";
-
-  h += '<div class="sec-t">목표 달성 순위</div><div class="hint" style="margin-bottom:8px">회원을 누르면 그 회원이 승인받은 목표와 진행 상황을 볼 수 있어요' +
-    (Auth.isAdmin() ? " (관리자는 그 자리에서 수정도 가능합니다)" : "") + ".</div>" +
-    '<div class="card pad0">' +
-    (rows.length ? rows.map((x, i) => {
-      const pct = Math.max(0, Math.min(100, Math.round((x.score || 0) * 10) / 10));
-      return '<div class="row" data-goalview="' + x.u.uid + '" style="cursor:pointer">' +
-        '<div class="rk ' + (x.score ? (i === 0 ? "r1" : i === 1 ? "r2" : i === 2 ? "r3" : "") : "") + '">' + (i + 1) + "</div>" +
-        '<div class="sp"><div class="nm">' + esc(x.u.name) + (x.u.uid === p.uid ? ' <span class="bdg b">나</span>' : "") + "</div>" +
-        '<div style="height:5px;background:#eef1f6;border-radius:3px;margin-top:6px;overflow:hidden">' +
-        '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#8fd3c8,var(--ok));border-radius:3px"></div></div>' +
-        '<div class="ds">순위 포함 목표 ' + x.cnt + "개</div></div>" +
-        '<div style="text-align:right"><div style="font-size:17px;font-weight:800;color:' + (x.score ? "var(--ok)" : "var(--tx3)") + '">' +
-        (x.score != null ? pct + "%" : "-") + "</div></div></div>";
-    }).join("")
-      : '<div class="empty">팀원이 없습니다</div>') + "</div>";
-  return h;
-}
-
-function bindGoal() {
-  $$("[data-gtab]").forEach(b => b.onclick = () => { App.goalTab = b.dataset.gtab; render(); });
-
-  const ga = $("#goalAdd"); if (ga) ga.onclick = () => openGoalModal(null);
-  $$("[data-goaledit]").forEach(b => b.onclick = () => openGoalModal(b.dataset.goaledit));
-  $$("[data-goaldel]").forEach(b => b.onclick = () => confirmM("이 목표를 삭제하시겠습니까?", async () => {
-    await DB.del("goals", b.dataset.goaldel); toast("삭제됨");
-  }));
-  $$("[data-goalsave]").forEach(b => b.onclick = async () => {
-    const id = b.dataset.goalsave;
-    const inp = $('[data-goalprogress="' + id + '"]');
-    const v = Number(inp.value);
-    if (!Number.isFinite(v)) { toast("숫자를 입력해주세요", "err"); return; }
-    const g0 = DB.get("goals", id);
-    const log = pushGoalLog(g0, "진행률 갱신", Number((g0 && g0.progress) || 0) + " → " + v);
-    await DB.set("goals", id, { progress: v, updatedAt: Date.now(), log });
-    toast("진행률 저장됨", "ok");
-  });
-  $$("[data-goalperiodsave]").forEach(b => b.onclick = async () => {
-    const id = b.dataset.goalperiodsave, key = b.dataset.period;
-    const inp = $('[data-goalperiodinput="' + id + '"]');
-    const v = Number(inp.value);
-    if (!Number.isFinite(v)) { toast("숫자를 입력해주세요", "err"); return; }
-    await setGoalPeriodValue(id, key, v);
-  });
-  $$("[data-goalperiodedit]").forEach(b => b.onclick = () => openGoalPeriodEditModal(b.dataset.goalperiodedit, b.dataset.period));
-  $$("[data-goalperiodtoggle]").forEach(b => b.onclick = () => {
-    const id = b.dataset.goalperiodtoggle;
-    if (goalPeriodOpen.has(id)) goalPeriodOpen.delete(id); else goalPeriodOpen.add(id);
-    render();
-  });
-  $$("[data-goalrowtoggle]").forEach(b => b.onclick = () => {
-    const id = b.dataset.goalrowtoggle;
-    if (goalRowOpen.has(id)) goalRowOpen.delete(id); else goalRowOpen.add(id);
-    render();
-  });
-
-  $$("[data-goalview]").forEach(b => b.onclick = () => openGoalDetailModal(b.dataset.goalview));
-
-  if (Auth.isAdmin()) {
-    const gp = $("#stGoalPopup");
-    if (gp) gp.onchange = async () => {
-      await DB.set("settings", "global", { goalPopupOnEntry: gp.checked });
-      toast(gp.checked ? "목표 안내창을 켰습니다" : "목표 안내창을 껐습니다", "ok");
-    };
-    $$("[data-gappr]").forEach(b => b.onclick = async () => {
-      const g = DB.get("goals", b.dataset.gappr); if (!g) return;
-      try {
-        const title = g.pendingEdit ? g.pendingEdit.title : g.title;
-        const log = pushGoalLog(g, g.pendingEdit ? "수정 제안 승인" : "승인", title);
-        if (g.pendingEdit) {
-          const freqChanged = (g.pendingEdit.freq || "none") !== (g.freq || "none");
-          const patch = Object.assign({}, g.pendingEdit, {
-            pendingEdit: null, status: "approved", approvedAt: Date.now(), approvedBy: Auth.profile.name, log
-          });
-          if (freqChanged) patch.checks = {}; // 증명 방식이 바뀌면 이전 기간 키와 안 맞으므로 체크 기록을 새로 시작
-          await DB.set("goals", g.id, patch);
-        } else {
-          await DB.set("goals", g.id, { status: "approved", approvedAt: Date.now(), approvedBy: Auth.profile.name, log });
-        }
-        toast("승인 완료", "ok");
-      } catch (e) { toast(cleanErr(e), "err"); }
-    });
-    $$("[data-grej]").forEach(b => b.onclick = () => confirmM("이 목표를 거절(또는 반려)하시겠습니까?", async () => {
-      const g = DB.get("goals", b.dataset.grej); if (!g) return;
-      const log = pushGoalLog(g, g.pendingEdit ? "수정 제안 거절" : "반려", g.title);
-      if (g.pendingEdit) await DB.set("goals", g.id, { pendingEdit: null, log }); // 수정 제안만 취소, 기존 승인값 유지
-      else await DB.set("goals", g.id, { status: "rejected", log });
-      toast("처리되었습니다");
-    }));
-  }
-}
-
-/** 벌금 페이지에 "들어갈 때"(go("fines")로 다른 화면에서 넘어올 때)만 한 번 호출된다.
- *  관리자가 목표 탭 › 승인 관리에서 꺼두었거나(goalPopupOnEntry===false), 본인이 만든
- *  목표가 하나도 없으면 띄우지 않는다.
- *
- *  미납 벌금 안내창(maybeShowPayAlert)과 짝을 이룬다 - 어느 탭을 클릭해서가 아니라
- *  대시보드에서 이 페이지로 "들어올 때" 한 번만 뜨고, 미납 벌금이 있었다면 그 안내창을
- *  닫은 직후에 이어서 뜬다(maybeShowPayAlert의 onModalFullyClosed 콜백). 새로고침으로
- *  들어온 경우에는(isPageReload) 뜨지 않는다. */
-function maybeShowGoalPopup() {
-  if (App.goalPopupShown) return;
-  if (!Auth.profile || !Auth.profile.approved) return;
-  if ($("#ovl")) return;
-  if (isPageReload()) return;
-  const S = SET();
-  if (S.goalPopupOnEntry === false) return;
-  if (!myGoals().length) return; // 만든 목표가 없으면 띄우지 않아도 됨
-  App.goalPopupShown = true;
-  openGoalPopup();
-}
-function openGoalPopup() {
-  modal({
-    title: "🎯 내 목표",
-    body: goalsCard(),
-    noFooter: true,
-    after: () => bindGoalPopup()
-  });
-}
-/** 팝업(모달) 안의 "내 목표" 카드 전용 바인딩. 페이지 본문의 bindGoal()과 로직은
- *  같지만, 모달은 render()가 다시 그려주지 않으므로(root와 별개 DOM) 진행률을
- *  저장한 뒤에는 팝업 내용만 직접 다시 그려서 최신 값을 보여준다. */
-function bindGoalPopup() {
-  const ovl = $("#ovl"); if (!ovl) return;
-  const ga = ovl.querySelector("#goalAdd"); if (ga) ga.onclick = () => openGoalModal(null);
-  Array.from(ovl.querySelectorAll("[data-goaledit]")).forEach(b => b.onclick = () => openGoalModal(b.dataset.goaledit));
-  Array.from(ovl.querySelectorAll("[data-goaldel]")).forEach(b => b.onclick = () => confirmM("이 목표를 삭제하시겠습니까?", async () => {
-    await DB.del("goals", b.dataset.goaldel); toast("삭제됨");
-  }));
-  Array.from(ovl.querySelectorAll("[data-goalsave]")).forEach(b => b.onclick = async () => {
-    const id = b.dataset.goalsave;
-    const inp = ovl.querySelector('[data-goalprogress="' + id + '"]');
-    const v = Number(inp.value);
-    if (!Number.isFinite(v)) { toast("숫자를 입력해주세요", "err"); return; }
-    const g0 = DB.get("goals", id);
-    const log = pushGoalLog(g0, "진행률 갱신", Number((g0 && g0.progress) || 0) + " → " + v);
-    await DB.set("goals", id, { progress: v, updatedAt: Date.now(), log });
-    toast("진행률 저장됨", "ok");
-    const mb = ovl.querySelector(".mod-b");
-    if (mb) { mb.innerHTML = goalsCard(); bindGoalPopup(); }
-  });
-  Array.from(ovl.querySelectorAll("[data-goalperiodsave]")).forEach(b => b.onclick = async () => {
-    const id = b.dataset.goalperiodsave, key = b.dataset.period;
-    const inp = ovl.querySelector('[data-goalperiodinput="' + id + '"]');
-    const v = Number(inp.value);
-    if (!Number.isFinite(v)) { toast("숫자를 입력해주세요", "err"); return; }
-    await setGoalPeriodValue(id, key, v);
-    const mb = ovl.querySelector(".mod-b");
-    if (mb) { mb.innerHTML = goalsCard(); bindGoalPopup(); }
-  });
-  Array.from(ovl.querySelectorAll("[data-goalperiodedit]")).forEach(b => b.onclick = () => openGoalPeriodEditModal(b.dataset.goalperiodedit, b.dataset.period));
-  Array.from(ovl.querySelectorAll("[data-goalperiodtoggle]")).forEach(b => b.onclick = () => {
-    const id = b.dataset.goalperiodtoggle;
-    if (goalPeriodOpen.has(id)) goalPeriodOpen.delete(id); else goalPeriodOpen.add(id);
-    const mb = ovl.querySelector(".mod-b");
-    if (mb) { mb.innerHTML = goalsCard(); bindGoalPopup(); }
-  });
-  Array.from(ovl.querySelectorAll("[data-goalrowtoggle]")).forEach(b => b.onclick = () => {
-    const id = b.dataset.goalrowtoggle;
-    if (goalRowOpen.has(id)) goalRowOpen.delete(id); else goalRowOpen.add(id);
-    const mb = ovl.querySelector(".mod-b");
-    if (mb) { mb.innerHTML = goalsCard(); bindGoalPopup(); }
-  });
-}
-
-/* ============================================================================
    벌금
    ============================================================================ */
 let fineFilterUser = "all", fineMonth = "all", fineSel = new Set();
@@ -3397,7 +2753,7 @@ function viewRank() {
     '<button class="btn sm" id="rNow">이번달</button></div></div>';
 
   h += '<div class="seg sm" style="margin-bottom:12px">' +
-    [["fine", "벌금 순위"], ["gaejik", "개직 순위"], ["log", "개직 로그"], ["goallog", "목표 로그"]]
+    [["fine", "벌금 순위"], ["gaejik", "개직 순위"], ["log", "개직 로그"]]
       .map(([k, t]) => '<button data-rtab="' + k + '" class="' + (tab === k ? "on" : "") + '">' + t + "</button>").join("") + "</div>";
 
   if (tab === "fine") {
@@ -3463,27 +2819,6 @@ function viewRank() {
         : '<div class="empty">변동 내역이 없습니다</div>') + "</div>";
   }
 
-  if (tab === "goallog") {
-    // 별도 로그 테이블 대신, 각 목표(goals) 행 자신의 log 배열(등록·수정·진행률 갱신·
-    // 승인·거절 등)을 모두 모아 시간순으로 보여준다. 목표를 삭제하면 그 목표의 이력도
-    // 함께 사라진다.
-    const entries = [];
-    DB.all("goals").forEach(g => {
-      const u = DB.get("users", g.uid);
-      (Array.isArray(g.log) ? g.log : []).forEach(l => entries.push({
-        action: l.action, detail: l.detail, by: l.by, at: l.at,
-        uname: u ? u.name : "?", goalTitle: g.title || "(제목 없음)"
-      }));
-    });
-    entries.sort((a, b) => (b.at || 0) - (a.at || 0));
-    h += '<div class="card pad0">' +
-      (entries.length ? entries.slice(0, 150).map(l =>
-        '<div class="row"><span class="bdg n" style="min-width:74px;justify-content:center;text-align:center">' + esc(l.action || "-") + "</span>" +
-        '<div class="sp"><div class="nm">' + esc(l.uname) + ' <span style="color:var(--tx3);font-weight:600">· ' + esc(l.goalTitle) + "</span></div>" +
-        (l.detail ? '<div class="ds">' + esc(String(l.detail)) + "</div>" : "") +
-        '<div class="ds">' + tsFmtFull(l.at) + " · " + esc(l.by || "-") + "</div></div></div>").join("")
-        : '<div class="empty">기록이 없습니다</div>') + "</div>";
-  }
   return h;
 }
 
@@ -3634,48 +2969,6 @@ function viewAdmin() {
   if (tab === "paylog") h += adminPayLog();
   if (tab === "holiday") h += adminHolidays();
   if (tab === "settings") h += adminSettings();
-  return h;
-}
-
-function adminGoals() {
-  const S = SET();
-  const pend = DB.all("goals").filter(g => g.status === "pending" || g.pendingEdit)
-    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-  const approvedRest = DB.all("goals").filter(g => g.status === "approved" && !g.pendingEdit)
-    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-  let h = '<div class="card"><div class="fld" style="margin:0"><label style="display:flex;align-items:center;gap:10px">' +
-    '🔔 페이지 접속 시 "내 목표" 안내창 띄우기' +
-    '<label class="sw" style="margin-left:auto"><input type="checkbox" id="stGoalPopup"' + (S.goalPopupOnEntry !== false ? " checked" : "") + '><span class="tr"></span></label>' +
-    "</label><div class=\"hint\">켜두면 미납 벌금 안내창처럼, 팀원이 이 페이지에 접속할 때마다(대시보드에서 팀 벌금 페이지를 눌러 들어올 때 등 · 이미 만든 목표가 있을 경우) 본인 목표를 바로 확인·수정할 수 있는 안내창이 자동으로 뜹니다. 팀 전체에 공통으로 적용됩니다.</div></div></div>";
-
-  h += '<div class="sec-t">승인 대기 ' + pend.length + "건</div><div class='card pad0'>" +
-    (pend.length ? pend.map(g => {
-      const u = DB.get("users", g.uid);
-      const isEdit = g.status === "approved" && g.pendingEdit;
-      const show = isEdit ? g.pendingEdit : g;
-      const showMain = (show.freq && show.freq !== "none" ? esc(freqLabel(show.freq)) + " · " : "") + Number(show.target || 0) + esc(show.unit || "") + (show.freq && show.freq !== "none" ? "/회" : "");
-      const gMain = (g.freq && g.freq !== "none" ? esc(freqLabel(g.freq)) + " · " : "") + Number(g.target || 0) + esc(g.unit || "") + (g.freq && g.freq !== "none" ? "/회" : "");
-      return '<div class="row" style="align-items:flex-start">' +
-        '<div class="sp"><div class="nm">' + esc(u ? u.name : "?") + " · " + esc(show.title || "") +
-        (isEdit ? ' <span class="bdg n">수정 제안</span>' : ' <span class="bdg n">신규</span>') + "</div>" +
-        '<div class="ds">' + showMain + " · " + esc(show.periodStart || "") + "~" + esc(show.periodEnd || "") +
-        (show.includeInRank ? " · 순위 포함" : " · 순위 미포함") + "</div>" +
-        (isEdit ? '<div class="ds" style="color:var(--tx3)">기존: ' + esc(g.title) + " · " + gMain + "</div>" : "") +
-        "</div>" +
-        '<button class="btn xs ok" data-gappr="' + g.id + '">승인</button>' +
-        '<button class="btn xs dan" data-grej="' + g.id + '">거절</button></div>';
-    }).join("") : '<div class="empty">대기 중인 목표가 없습니다</div>') + "</div>";
-
-  h += '<div class="sec-t">승인된 목표 (' + approvedRest.length + "건)</div><div class='card pad0'>" +
-    (approvedRest.length ? approvedRest.map(g => {
-      const u = DB.get("users", g.uid);
-      return '<div class="row"><div class="sp"><div class="nm">' + esc(u ? u.name : "?") + " · " + esc(g.title) +
-        (g.freq && g.freq !== "none" ? ' <span class="bdg p">' + esc(freqLabel(g.freq)) + "</span>" : "") + "</div>" +
-        '<div class="ds">' + esc(goalProgressText(g)) + " · " + esc(g.periodStart || "") + "~" + esc(g.periodEnd || "") +
-        (g.includeInRank ? " · 순위 포함" : " · 순위 미포함") + "</div></div>" +
-        '<button class="btn xs dan" data-grej="' + g.id + '">반려</button></div>';
-    }).join("") : '<div class="empty">승인된 목표가 없습니다</div>') + "</div>";
   return h;
 }
 
@@ -4026,7 +3319,6 @@ function bindView() {
     case "checkin": bindCheckin(); break;
     case "report": bindReport(); break;
     case "fines": bindFines(); break;
-    case "goal": bindGoal(); break;
     case "rank": bindRank(); break;
     case "admin": bindAdmin(); break;
   }
