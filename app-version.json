@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "1.14",
+  "versionCode": 16,
+  "versionName": "1.15",
   "apkUrl": "https://partner-with-me.vercel.app/app-release.apk",
-  "notes": "출근 사진 바로 촬영, 사진·청구서류 여러 장 한 번에 올리기"
+  "notes": "ERP·보케어: 로그인 후 자동으로 이어서 입력, ERP 주소 자동 검색 + 상세주소 자동 기입"
 }
