@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "1.15",
+  "versionCode": 17,
+  "versionName": "1.16",
   "apkUrl": "https://partner-with-me.vercel.app/app-release.apk",
-  "notes": "ERP·보케어: 로그인 후 자동으로 이어서 입력, ERP 주소 자동 검색 + 상세주소 자동 기입"
+  "notes": "보케어·ERP 화면에서 With 버튼으로 바로 돌아가기, 앱 업데이트 버튼"
 }
