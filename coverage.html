@@ -343,7 +343,7 @@ table .stick-last{box-shadow:0 3px 0 -1px rgba(19,42,76,.14);}
   html.cov-wide .navbar, html.cov-wide .cov-top{position:static;width:auto;}
   html.cov-wide .cov-work{width:auto;min-width:0;padding:14px 16px 110px;}
   .cov-work .work-head{position:static;width:auto;}
-  .cov-work .tablewrap{overflow:auto;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-left:1px solid var(--line);border-radius:12px;}
+  .cov-work .tablewrap{overflow:auto;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;overscroll-behavior-y:auto;border-left:1px solid var(--line);border-radius:12px;}
 }
 /* 당타사한도 근거 자료 미리보기 */
 table.grid td.limit-warn-cell{position:relative;}
@@ -1965,6 +1965,28 @@ function premRaw(inp){
 function premFormatIn(root){
   (root||document).querySelectorAll(PREM_SEL).forEach(inp=>{ if(inp !== document.activeElement){ const v = premDisp(premRaw(inp)); if(inp.value !== v) inp.value = v; } });
 }
+// 휴대폰: 표 위에 손가락을 대고 밀어도 페이지가 위아래로 움직이게.
+// 표가 맨 위/맨 아래에 닿으면 같은 손짓 그대로 페이지가 이어서 움직인다(빈 곳을 찾아 누를 필요 없음).
+(function covTouchChain(){
+  let wrap = null, lastY = 0, startTop = 0, native = null;
+  document.addEventListener("touchstart", e=>{
+    wrap = (e.touches.length === 1 && e.target.closest) ? e.target.closest(".cov-work .tablewrap") : null;
+    if(!wrap) return;
+    lastY = e.touches[0].clientY; startTop = wrap.scrollTop; native = null;
+  }, { passive: true });
+  document.addEventListener("touchmove", e=>{
+    if(!wrap || e.touches.length !== 1) return;
+    const y = e.touches[0].clientY, dy = lastY - y; lastY = y;
+    if(!dy) return;
+    const max = wrap.scrollHeight - wrap.clientHeight;
+    // 처음부터 표가 끝에 닿아 있었으면 브라우저가 알아서 페이지를 움직인다 -> 손대지 않는다
+    if(native === null) native = (dy > 0 && startTop >= max - 1) || (dy < 0 && startTop <= 0);
+    if(native) return;
+    if((dy > 0 && wrap.scrollTop >= max - 1) || (dy < 0 && wrap.scrollTop <= 0)) window.scrollBy(0, dy);
+  }, { passive: true });
+  document.addEventListener("touchend", ()=>{ wrap = null; }, { passive: true });
+  document.addEventListener("touchcancel", ()=>{ wrap = null; }, { passive: true });
+})();
 // 보장분석표 (전)/(후): 칸을 누르면 그 행의 담보명 칸을 표시해서 어느 행인지 바로 보이게
 (function markCurrentRow(){
   let cur = null;
