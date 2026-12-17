@@ -752,3 +752,98 @@ async function adminUpdateMarketOrderStatus(id, status){
     }
     return { ok:true };
 }
+
+/* ============================================================================
+   당겨서 새로고침 (휴대폰 앱 전용)
+   화면 맨 위에서 아래로 끝까지 당기면 동그란 새로고침 버튼이 내려오고, 손을 떼면 새로고침된다.
+   - 위드파트너 앱(WebView)과 아이폰 홈 화면 앱에서만 켠다. 일반 크롬은 원래 이 기능이 있어서
+     겹치지 않게 뺀다.
+   - 표·목록 안쪽을 스크롤하던 중이거나, 그림판(캔버스)·입력칸·창(모달) 위에서는 동작하지 않는다.
+   ============================================================================ */
+(function wpPullToRefresh(){
+  try{
+    var ua = navigator.userAgent || '';
+    var inApp = /WithPartnersApp/i.test(ua) || window.navigator.standalone === true;
+    if(!inApp || window.__wpPtr) return;
+    window.__wpPtr = true;
+    var THRESH = 84, MAX = 130;
+    var startY = 0, startX = 0, pull = 0, tracking = false, active = false, busy = false, el = null;
+
+    function make(){
+      if(el) return el;
+      el = document.createElement('div');
+      el.setAttribute('aria-hidden', 'true');
+      el.style.cssText = 'position:fixed;left:50%;top:0;z-index:2147483000;width:44px;height:44px;margin-left:-22px;' +
+        'border-radius:50%;background:#fff;box-shadow:0 3px 12px rgba(15,37,69,.28);display:flex;align-items:center;' +
+        'justify-content:center;transform:translateY(-60px);opacity:0;pointer-events:none;will-change:transform,opacity;';
+      el.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#1d3f7a" stroke-width="2.4" ' +
+        'stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
+      document.body.appendChild(el);
+      return el;
+    }
+    function paint(p, animate){
+      var e = make();
+      e.style.transition = animate ? 'transform .2s ease, opacity .2s ease' : 'none';
+      e.style.transform = 'translateY(' + (p - 60) + 'px) rotate(' + Math.round(p * 2.6) + 'deg)';
+      e.style.opacity = String(Math.min(1, p / 50));
+      var ready = p >= THRESH;
+      e.style.background = ready ? '#1d3f7a' : '#fff';
+      e.firstChild.setAttribute('stroke', ready ? '#fff' : '#1d3f7a');
+    }
+    // 손가락 아래에 따로 스크롤되는 칸(표, 목록, 창)이 있고 그 칸이 맨 위가 아니면 당김으로 치지 않는다
+    function blocked(t){
+      for(var n = t; n && n !== document.body && n.nodeType === 1; n = n.parentElement){
+        var tag = n.tagName;
+        if(tag === 'CANVAS' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if(n.isContentEditable || n.getAttribute('draggable') === 'true') return true;
+        var cs = getComputedStyle(n);
+        if(cs.position === 'fixed') return true;                       // 창(모달)·고정 메뉴 위
+        if(cs.touchAction === 'none') return true;
+        if(/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1 && n.scrollTop > 0) return true;
+      }
+      return false;
+    }
+    function topY(){ return window.scrollY || document.documentElement.scrollTop || 0; }
+
+    document.addEventListener('touchstart', function(e){
+      tracking = false; active = false; pull = 0;
+      if(busy || e.touches.length !== 1 || topY() > 0) return;
+      if(blocked(e.target)) return;
+      tracking = true; startY = e.touches[0].clientY; startX = e.touches[0].clientX;
+    }, { passive: true });
+    document.addEventListener('touchmove', function(e){
+      if(!tracking || e.touches.length !== 1) return;
+      var dy = e.touches[0].clientY - startY, dx = e.touches[0].clientX - startX;
+      if(!active){
+        if(dy < 0 || topY() > 0 || Math.abs(dx) > Math.abs(dy)){ tracking = false; return; }
+        if(dy < 12) return;
+        active = true;
+      }
+      if(topY() > 0){ active = false; tracking = false; paint(0, true); return; }
+      pull = Math.max(0, Math.min(MAX, (dy - 12) * 0.5));
+      paint(pull, false);
+    }, { passive: true });
+    function end(){
+      if(!active){ tracking = false; return; }
+      tracking = false; active = false;
+      if(pull >= THRESH){
+        busy = true;
+        var e = make();
+        e.style.transition = 'transform .2s ease';
+        e.style.transform = 'translateY(24px)';
+        e.firstChild.style.animation = 'wpPtrSpin .7s linear infinite';
+        if(!document.getElementById('wpPtrKf')){
+          var st = document.createElement('style'); st.id = 'wpPtrKf';
+          st.textContent = '@keyframes wpPtrSpin{to{transform:rotate(360deg)}}';
+          document.head.appendChild(st);
+        }
+        setTimeout(function(){ location.reload(); }, 250);
+      } else {
+        paint(0, true);
+      }
+      pull = 0;
+    }
+    document.addEventListener('touchend', end, { passive: true });
+    document.addEventListener('touchcancel', function(){ tracking = false; active = false; pull = 0; if(el) paint(0, true); }, { passive: true });
+  }catch(e){}
+})();
