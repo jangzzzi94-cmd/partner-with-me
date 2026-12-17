@@ -847,3 +847,44 @@ async function adminUpdateMarketOrderStatus(id, status){
     document.addEventListener('touchcancel', function(){ tracking = false; active = false; pull = 0; if(el) paint(0, true); }, { passive: true });
   }catch(e){}
 })();
+
+/* ============================================================================
+   앱 업데이트 버튼 (휴대폰 앱 전용)
+   앱을 켤 때 뜨는 자동 업데이트를 놓쳤어도, 새 버전이 있으면 화면 맨 위에 안내 줄이 뜨고
+   「업데이트」를 누르면 앱이 새 버전을 받아 설치 화면을 띄운다. 최신 버전이면 아무것도 안 뜬다.
+   (앱 1.16부터 지원 — 그 전 버전은 앱이 자기 버전을 알려 주지 못해서 표시하지 않는다)
+   ============================================================================ */
+(function wpAppUpdateBar(){
+  try{
+    var br = window.AndroidAutoFill;
+    if(!br || typeof br.getAppVersionCode !== 'function' || typeof br.updateApp !== 'function') return;
+    if(window.__wpUpdBar) return; window.__wpUpdBar = true;
+    var mine = Number(br.getAppVersionCode()) || 0;
+    fetch('app-version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+      var latest = Number(j && j.versionCode) || 0;
+      if(!(latest > mine)) return;
+      function show(){
+        if(document.getElementById('wpUpdBar')) return;
+        var bar = document.createElement('div');
+        bar.id = 'wpUpdBar';
+        bar.style.cssText = 'display:flex;align-items:center;gap:10px;padding:9px 14px;background:#fff7e6;color:#7a4b00;' +
+          'border-bottom:1px solid #f0d9a8;font-size:13.5px;line-height:1.4;font-family:inherit;position:relative;z-index:50;';
+        var t = document.createElement('span');
+        t.style.cssText = 'flex:1;min-width:0;';
+        t.textContent = '📲 앱 새 버전' + (j.versionName ? ' ' + j.versionName : '') + '이 있어요' + (j.notes ? ' · ' + j.notes : '');
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = '업데이트';
+        b.style.cssText = 'flex:none;border:0;border-radius:8px;background:#1d3f7a;color:#fff;font:inherit;font-weight:700;font-size:13.5px;padding:8px 14px;';
+        b.addEventListener('click', function(){
+          b.disabled = true; b.textContent = '받는 중…';
+          try{ br.updateApp(); }catch(e){}
+          setTimeout(function(){ b.disabled = false; b.textContent = '업데이트'; }, 15000);
+        });
+        bar.appendChild(t); bar.appendChild(b);
+        document.body.insertBefore(bar, document.body.firstChild);
+      }
+      if(document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+    }).catch(function(){});
+  }catch(e){}
+})();
