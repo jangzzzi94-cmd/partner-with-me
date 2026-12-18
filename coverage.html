@@ -1109,7 +1109,9 @@ function matchCoverageLines(lines){
     const nameDNoExcl = nameD.replace(/\([^()]*제외[^()]*\)/g, "");
     // 부정맥 진단비는 표준담보명이 "특정질병진단"으로 나와서, 아래 제외 규칙에 걸려 한 번도 잡히지 않았다.
     const isArrhythmia = /부정맥/.test(nameD) && !/수술|입원|통원/.test(nameD);
-    const isExcluded = !isArrhythmia && (/특정/.test(nameE) || /특정/.test(nameDNoExcl));
+    // 표준담보명이 "특정암진단"이어도 원담보명이 "소액암…"이면 유사암 진단비로 본다.
+    const isSmallCancer = /^특정암진단/.test(nameE) && /^(갱신형\s*)?소액암/.test(nameD);
+    const isExcluded = !isArrhythmia && !isSmallCancer && (/특정/.test(nameE) || /특정/.test(nameDNoExcl));
     // 실손의료비는 질병/상해를 나눠서 따로 모은다(마지막에 9/10행에 문구로 기입).
     const silCls = isExcluded ? null : classifySilsonLine(nameE || nameD);
     if(silCls){
@@ -1134,7 +1136,9 @@ function matchCoverageLines(lines){
     }
     let targetRow = 0;
     if(!isExcluded){
-      if(CLAUSE_ROW_MAP[nameE] !== undefined){
+      if(isSmallCancer){
+        targetRow = 12;
+      } else if(CLAUSE_ROW_MAP[nameE] !== undefined){
         targetRow = CLAUSE_ROW_MAP[nameE];
       } else if(nameE.includes("교통사고처리지원금")){
         targetRow = CLAUSE_ROW_MAP["교통사고처리지원금"];
@@ -1147,11 +1151,21 @@ function matchCoverageLines(lines){
         else if(nameD.includes("상해간병인사용일당")) targetRow = CLAUSE_ROW_MAP["상해간병인사용일당"];
         else if(nameD.includes("질병간병인사용일당")) targetRow = CLAUSE_ROW_MAP["질병간병인사용일당"];
       }
+      const rawNoSp = nameD.replace(/\s+/g, "");
+      // 간병인 사용일당(30·31행): "요양병원 제외"(일반 병원)분만 적는다. 요양병원에서만 나오는 금액과
+      // 상급종합병원 전용 금액은 겹쳐서 받는 게 아니라서 뺀다. (KB처럼 이름이 "(1일이"에서 잘린 것은 요양병원용)
+      if((targetRow===30 || targetRow===31) && (/요양병원(?!제)/.test(rawNoSp) || /상급종합/.test(rawNoSp) || /^간병인사용(질병|상해)입원일당\(1일이$/.test(rawNoSp))) targetRow = 0;
+      // 항암방사선약물(13행): 항암가발비용·항암호르몬약물치료는 이 칸이 아니다.
+      if(targetRow===13 && /가발|호르몬/.test(rawNoSp)) targetRow = 0;
+      // 화상 진단비(42행)에 중화상·중증화상 담보, 골절 진단비(43행)에 골절부목치료비는 넣지 않는다.
+      if(targetRow===42 && /중화상|중증화상|중대/.test(rawNoSp)) targetRow = 0;
+      if(targetRow===43 && /부목/.test(rawNoSp)) targetRow = 0;
       if(targetRow>0){
-        if(targetRow===13 && row13Used){ targetRow = 0; }
-        else{
-          const amt = parseAmountToManwon(amountRaw);
-          if(amt>0){ amounts[targetRow] = (amounts[targetRow]||0)+amt; if(targetRow===13) row13Used = true; }
+        const amt = parseAmountToManwon(amountRaw);
+        if(amt>0){
+          // 항암방사선약물은 여러 줄이 있어도 더하지 않고 가장 큰 금액 하나만 적는다.
+          if(targetRow===13) amounts[13] = Math.max(amounts[13]||0, amt);
+          else amounts[targetRow] = (amounts[targetRow]||0)+amt;
         }
       }
     }
