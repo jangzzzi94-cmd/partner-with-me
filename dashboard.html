@@ -46,6 +46,10 @@
 <h3>보장분석표</h3>
 <span class="badge-soon" id="coverageBadge" style="display:none">1회 3,000P</span>
 </a>
+<a href="analysis.html" class="feature-card" data-card-id="analysis" id="analysisCard" style="display:none">
+<div class="icon">🔎</div>
+<h3>보장분석</h3>
+</a>
 <a href="family-coverage.html" class="feature-card" data-card-id="family">
 <div class="icon">👨‍👩‍👧‍👦</div>
 <h3>가족보장분석</h3>
@@ -97,6 +101,8 @@ window.__applyDashOrder = function(order){
   }catch(e){}
 };
 try{ window.__applyDashOrder(JSON.parse(localStorage.getItem('wp_dash_order_v1') || 'null')); }catch(e){}
+/* 보장분석 카드: analysis.html 이 사이트에 올라와 있을 때만 보인다(파일이 없으면 숨김 유지) */
+try{ fetch('analysis.html', { method: 'HEAD', cache: 'no-store' }).then(function(r){ if(r.ok){ var c = document.getElementById('analysisCard'); if(c) c.style.display = ''; } }, function(){}); }catch(e){}
 </script>
 
 <div style="margin-top:36px;">
