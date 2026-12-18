@@ -169,6 +169,19 @@ button.ccard:hover{border-color:var(--muted);}
 .src .raw{color:var(--muted);text-align:right;font-size:12.5px;overflow-wrap:anywhere;}
 .src .amt{color:var(--lack);font-weight:800;text-align:right;}
 .empty{color:var(--muted);font-size:13px;padding:10px 0;}
+.empty-big{display:flex;align-items:center;justify-content:center;min-height:320px;font-size:18px;font-weight:700;color:var(--muted);text-align:center;}
+.side-set{margin-top:auto;align-self:flex-start;border:0;background:none;color:var(--side-muted);font-size:12px;padding:6px 2px;}
+.side-set:hover,.side-set.on{color:var(--side-ink);text-decoration:underline;}
+.sv-in{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;background:var(--surface);color:var(--ink);}
+.sv-list{margin-top:8px;max-height:200px;overflow:auto;}
+.sv-opt{padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13.5px;}
+.sv-opt:hover,.sv-opt.on{background:var(--ok-bg);}
+.sv-q{margin-top:12px;font-size:13.5px;white-space:pre-line;}
+.sv-act{display:flex;gap:8px;margin-top:10px;}
+.sv-act button{border:0;border-radius:10px;padding:9px 18px;font-weight:700;background:var(--accent);color:var(--accent-ink);}
+.sv-act button.sec{background:var(--none-bg);color:var(--ink);}
+.sv-msg{margin-top:10px;font-size:13px;color:var(--muted);white-space:pre-line;}
+.sv-msg.err{color:var(--lack);} .sv-msg.ok{color:var(--ok);} .sv-msg a{margin-left:6px;color:inherit;font-weight:700;}
 .note{font-size:12.5px;color:var(--muted);margin:14px 0 0;line-height:1.65;}
 /* 상세 창 */
 .ovl{position:fixed;inset:0;background:rgba(10,12,18,.55);display:grid;place-items:center;z-index:30;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));}
@@ -219,9 +232,9 @@ td.r,th.r{text-align:right;white-space:nowrap;}
     <div class="cust" id="custCard"></div>
     <input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden>
     <button class="side-btn pri" id="btnUpload" type="button">보장분석 PDF 올리기</button>
-    <button class="side-btn sec" id="btnSample" type="button">예시 고객으로 보기</button>
-    <p>보장분석표에 올리는 것과 같은 PDF(상품별 가입담보상세)를 올리거나, 화면 아무 곳에나 끌어다 놓으면 됩니다. 파일은 이 브라우저 안에서만 읽고, 어디에도 저장하거나 보내지 않습니다.</p>
+    <button class="side-btn sec" id="btnSaveCust" type="button" hidden>👥 인적사항 추가</button>
     <div class="log" id="log"></div>
+    <button class="side-set" type="button" data-view="settings">⚙ 설정</button>
   </aside>
 
   <main class="main">
@@ -243,13 +256,13 @@ td.r,th.r{text-align:right;white-space:nowrap;}
         <button class="tab on" data-view="status" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5V12l6 6"/></svg>보장현황</button>
         <button class="tab" data-view="contracts" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>가입현황</button>
         <button class="tab" data-view="diag" type="button"><svg viewBox="0 0 24 24"><path d="M12 3.5 5 6.5v5c0 4.5 3 7.6 7 9 4-1.4 7-4.5 7-9v-5z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>진단/상세</button>
-        <button class="tab" data-view="settings" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/></svg>설정</button>
       </nav>
       <section class="view" id="view"></section>
     </div>
   </main>
 </div>
 <div class="ovl" id="ovl" hidden></div>
+<div class="ovl" id="svOvl" hidden></div>
 <div class="drop" id="dropHint" hidden><div>여기에 놓으면 바로 분석합니다<small>보장분석 PDF</small></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
@@ -301,8 +314,8 @@ const CATS = {
     { k: "sg_dis", name: "질병 수술비", rec: 50, m: (n) => /^(질병수술|다빈도질병수술)/.test(n) },
     { k: "sg_inj", name: "상해 수술비", rec: 200, m: (n) => /^상해수술/.test(n) },
     { k: "sg_cancer", name: "암 수술비", rec: 500, guess: true, m: (n) => /^암수술/.test(n) },
-    { k: "sg_jong_dis", name: "질병 종수술비(1~5종)", rec: 500, guess: true, agg: "max", m: (n) => /^질병종수술/.test(n) },
-    { k: "sg_jong_inj", name: "상해 종수술비(1~5종)", rec: 500, guess: true, agg: "max", m: (n) => /^상해종수술/.test(n) } ] },
+    { k: "sg_jong_dis", name: "질병종수술비", rec: 500, guess: true, agg: "max", m: (n) => /^질병종수술/.test(n) },
+    { k: "sg_jong_inj", name: "상해종수술비", rec: 500, guess: true, agg: "max", m: (n) => /^상해종수술/.test(n) } ] },
   daily:   { name: "입원비(일당)", items: [
     { k: "dy_dis", name: "질병 입원일당", rec: 5, guess: true, m: (n) => /^질병입원일당/.test(n) },
     { k: "dy_inj", name: "상해 입원일당", rec: 5, guess: true, m: (n) => /^상해입원일당/.test(n) },
@@ -683,15 +696,27 @@ function insHTML(name, withPhone){
 const $ = id => document.getElementById(id);
 const S = { A: null, view: "status", sub: "diag", cat: "all", onlyGap: false, openAll: true, sample: true };
 function render(){
-  const A = S.A, c = A.customer;
-  $("custCard").innerHTML = `<b>${esc(c.name)}</b><small>${c.age != null ? esc(c.age) + "세 · " : ""}${esc(c.sex)}${S.sample ? " · 예시 데이터" : ""}</small>
+  const A = S.A;
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.view === S.view));
+  const setBtn = document.querySelector(".side-set"); if(setBtn) setBtn.classList.toggle("on", S.view === "settings");
+  $("btnSaveCust").hidden = !(A && HAS_DB);
+  if(!A){ // 아직 올린 PDF가 없다
+    $("custCard").hidden = true; $("custCard").innerHTML = "";
+    $("hello").innerHTML = "<b>보장분석</b>";
+    ["stCnt", "stLapse", "stPrem"].forEach(id => { $(id).textContent = "-"; });
+    $("pNone").textContent = "-"; $("pLack").textContent = "-"; $("pOk").textContent = "-";
+    $("view").innerHTML = S.view === "settings" ? viewSettings() : '<div class="empty-big">PDF를 올려주세요</div>';
+    return;
+  }
+  $("custCard").hidden = false;
+  const c = A.customer;
+  $("custCard").innerHTML = `<b>${esc(c.name)}</b><small>${c.age != null ? esc(c.age) + "세 · " : ""}${esc(c.sex)}</small>
     <dl><dt>분석일</dt><dd class="num">${A.today.getFullYear()}.${String(A.today.getMonth() + 1).padStart(2, "0")}.${String(A.today.getDate()).padStart(2, "0")}</dd><dt>계약</dt><dd>${A.contracts.length}건</dd></dl>`;
   $("hello").innerHTML = `<b>${esc(c.name)}</b> 고객님의<br>보장현황`;
   $("stCnt").innerHTML = `${A.contracts.length}<small>건</small>`;
   $("stLapse").innerHTML = `${A.lapsed.length}<small>건</small>`;
   $("stPrem").innerHTML = `${comma(A.monthly)}<small>원</small>`;
   $("pNone").textContent = A.cnt.none; $("pLack").textContent = A.cnt.lack; $("pOk").textContent = A.cnt.ok;
-  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.view === S.view));
   $("view").innerHTML = S.view === "status" ? viewStatus(A) : S.view === "contracts" ? viewContracts(A) : S.view === "settings" ? viewSettings(A) : viewDiag(A);
 }
 function donut(pct){
@@ -820,7 +845,7 @@ function viewSettings(A){
   }));
   return h + `<p class="note">권장금액은 만원 단위로 적습니다(1억 = 10000). 표시를 끈 담보는 진단 칸, 보장상세, 미가입·부족·충분 건수에서 빠집니다. 설정은 지금 쓰는 이 브라우저에만 저장돼서, 다른 기기에서는 다시 설정해야 합니다.</p>`;
 }
-function reanalyze(){ S.A = analyze(S.A.data); }
+function reanalyze(){ if(S.A) S.A = analyze(S.A.data); }
 function openContract(id, kind){
   const c = S.A.contracts.find(x => x.id === id); if(!c) return;
   kind = kind || "정액";
@@ -831,9 +856,9 @@ function openContract(id, kind){
       <div class="cright"><b class="num">${comma(h.premium)}원</b>${esc(h.cycle)}/${esc(h.payTerm)}/${esc(h.maturity)}
         ${p ? `<div class="bar"><i style="width:${p.rate}%"></i></div><span class="num">${p.paid}/${p.total}회 (${p.rate}%) · 납입 ${comma(p.paidAmt)}원 / 총 ${comma(p.totalAmt)}원</span>` : ""}</div></div>
     <div class="seg"><button type="button" class="${kind === "정액" ? "on" : ""}" data-kind="정액" data-id="${id}">정액형 보장</button><button type="button" class="${kind === "실손" ? "on" : ""}" data-kind="실손" data-id="${id}">실손형 보장</button></div>
-    <div class="tblw"><table><thead><tr><th>보장구분</th><th>보장명</th><th class="r">보장금액</th><th>분류</th></tr></thead><tbody>` +
-    (lines.map(l => `<tr><td>${esc(l.normName)}</td><td>${esc(l.rawName)}</td><td class="r num">${fmtMan(l.man)}</td><td>${l.keys.length ? (l.inferred ? '<span class="badge guess">추정</span>' : "") + l.keys.map(k => esc(CATS[ITEM_INDEX[k].cat].name + " › " + ITEM_INDEX[k].name)).join("<br>") : '<span style="color:var(--muted)">분류 안 됨</span>'}</td></tr>`).join("") ||
-      `<tr><td colspan="4" class="empty">${kind}형 담보가 없습니다.</td></tr>`) + `</tbody></table></div></div></div>`;
+    <div class="tblw"><table><thead><tr><th>보장구분</th><th>보장명</th><th class="r">보장금액</th></tr></thead><tbody>` +
+    (lines.map(l => `<tr><td>${esc(l.normName)}</td><td>${esc(l.rawName)}</td><td class="r num">${fmtMan(l.man)}</td></tr>`).join("") ||
+      `<tr><td colspan="3" class="empty">${kind}형 담보가 없습니다.</td></tr>`) + `</tbody></table></div></div></div>`;
   $("ovl").hidden = false;
 }
 function closeOvl(){ $("ovl").hidden = true; $("ovl").innerHTML = ""; }
@@ -865,7 +890,6 @@ document.addEventListener("change", e => {
 });
 document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("ovl").hidden) closeOvl(); });
 $("btnUpload").addEventListener("click", () => $("pdfFile").click());
-$("btnSample").addEventListener("click", () => { S.sample = true; S.A = analyze(SAMPLE); S.view = "status"; $("log").textContent = ""; render(); });
 $("pdfFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; loadFile(f); });
 // 끌어다 놓기: 화면 어디에든 PDF를 놓으면 바로 읽는다
 let dragDepth = 0;
@@ -888,7 +912,7 @@ async function loadFile(f){
   try{
     const data = await readPdf(f);
     if(!data.tables.length){ $("log").textContent = "이 PDF에서 상품표를 찾지 못했습니다. 보장분석표에 올리는 \"상품별 가입담보상세\" PDF가 맞는지 확인해 주세요."; return; }
-    S.sample = false; S.A = analyze(data); S.view = "status"; S.cat = "all"; render();
+    S.sample = false; S.fileName = f.name; S.A = analyze(data); S.view = "status"; S.cat = "all"; render();
     const n = data.tables.reduce((s, t) => s + t.dataLines.length, 0);
     const inf = S.A.contracts.reduce((a, c) => a + c.lines.filter(l => l.inferred && l.man).length, 0);
     $("log").textContent = `${f.name}\n상품 ${data.tables.length}개 · 담보 ${n}줄${data.lapsed.length ? " · 실효/해지 " + data.lapsed.length + "건" : ""}을 읽었습니다.\n특약 이름으로 추정해서 넣은 담보 ${inf}줄(노란 "추정" 표시)\n분류 안 된 담보 ${S.A.unmatched.length}줄` + (S.A.unmatched.length ? " → 진단/상세 › 보장상세 › 「분류 안 됨」에서 확인" : "");
@@ -897,42 +921,153 @@ async function loadFile(f){
   }
 }
 
-/* ===================== 예시 데이터 (실제 고객이 아닌 가상의 인물) ===================== */
-function L(kind, raw, norm, amount){ return { kind, rawName: raw, normName: norm, amount }; }
-const SAMPLE = { customer: { name: "홍길동", age: 40, sex: "남자" }, lapsed: [
-  { status: "실효", insurer: "타파손해보험", productName: "무배당 타파 간편건강보험(갱신형)", start: "2024-02-03", cycle: "월납", payTerm: "20년", maturity: "100세", premium: 29100 },
-  { status: "해지", insurer: "다라생명", productName: "무배당 다라 종신보험(1종)", start: "2014-09-24", cycle: "월납", payTerm: "10년", maturity: "종신", premium: 103400 },
-  { status: "해지", insurer: "마바손해보험", productName: "무배당 마바 운전자보험(0910)", start: "2009-12-11", cycle: "월납", payTerm: "20년", maturity: "80세", premium: 15000 } ], tables: [
-  { header: { insurer: "가나손해보험", productName: "무배당 가나 든든한 종합보험(2207) 1종", holder: "홍길동/홍길동", cycle: "월납", payTerm: "20년", maturity: "90세만기", start: "2022-07-19", end: "2076-07-19", premium: 98400, paidUp: false },
-    dataLines: [ L("정액", "기본계약(상해사망후유장해)", "상해사망", "1억"), L("정액", "기본계약(상해사망후유장해)", "상해후유장해", "1억"), L("정액", "질병사망", "질병사망", "3,000만"),
-      L("정액", "질병후유장해(3-100%)담보", "질병후유장해", "3,000만"), L("정액", "암진단Ⅱ(유사암제외)담보", "암진단", "5,000만"), L("정액", "유사암진단Ⅱ담보", "소액암진단(유사암진단)", "2,000만"),
-      L("정액", "뇌혈관질환진단담보", "뇌혈관질환진단", "2,000만"), L("정액", "허혈성심장질환진단담보", "허혈성심장질환진단", "3,000만"), L("정액", "급성심근경색증진단담보", "급성심근경색진단", "2,000만"),
-      L("정액", "질병수술담보", "질병수술", "30만"), L("정액", "상해수술담보", "상해수술", "100만"), L("정액", "질병입원일당(1일이상)", "질병입원일당", "3만"), L("정액", "상해입원일당(1일이상)", "상해입원일당", "3만"),
-      L("정액", "간병인사용 질병입원일당(1일이상)", "간병인질병입원일당", "15만"), L("정액", "간병인사용 상해입원일당(1일이상)", "간병인상해입원일당", "15만"),
-      L("정액", "간호간병통합서비스 질병입원일당", "질병 간호·간병통합서비스사용일당", "7만"), L("정액", "간호간병통합서비스 상해입원일당", "상해 간호·간병통합서비스사용일당", "7만"),
-      L("정액", "골절진단(치아파절제외)담보", "골절진단", "50만"), L("정액", "화상진단담보", "화상진단", "30만"), L("정액", "깁스치료담보", "깁스치료", "30만"),
-      L("실손", "가족생활배상책임", "가족생활배상책임", "1억") ] },
-  { header: { insurer: "가나손해보험", productName: "무배당 가나 실손의료비보장보험(갱신형)(2301)", holder: "홍길동/홍길동", cycle: "월납", payTerm: "5년", maturity: "5년만기", start: "2023-01-10", end: "2028-01-10", premium: 21300, paidUp: false },
-    dataLines: [ L("실손", "질병입원의료비(급여)", "질병(전체질병을 의미)입원의료비", "5,000만"), L("실손", "질병통원의료비(급여)", "질병(전체질병을 의미)통원의료비", "30만"),
-      L("실손", "상해입원의료비(급여)", "상해(일반상해,전체상해를 의미)입원의료비", "5,000만"), L("실손", "상해통원의료비(급여)", "상해(일반상해,전체상해를 의미)통원의료비", "30만") ] },
-  { header: { insurer: "다라생명", productName: "(무)다라 헬스케어 암보험(갱신형)", holder: "홍길동/홍길동", cycle: "월납", payTerm: "20년", maturity: "20년만기", start: "2024-03-05", end: "2044-03-05", premium: 38900, paidUp: false },
-    dataLines: [ L("정액", "암진단특약(갱신형)", "암진단", "3,000만"), L("정액", "유사암진단특약(갱신형)", "소액암진단(유사암진단)", "2,000만"), L("정액", "표적항암약물허가치료특약(갱신형)", "표적항암약물", "5,000만"),
-      L("정액", "항암방사선약물치료특약", "항암방사선약물치료비", "1,000만"), L("정액", "암주요치료비특약(갱신형)", "기타치료비", "1,000만"), L("정액", "암직접치료입원특약", "특정질병입원일당", "10만") ] },
-  { header: { insurer: "마바손해보험", productName: "무배당 마바 참좋은 운전자보험(2207)", holder: "홍길동/홍길동", cycle: "월납", payTerm: "20년", maturity: "20년만기", start: "2022-07-19", end: "2042-07-19", premium: 21640, paidUp: false },
-    dataLines: [ L("실손", "교통사고처리지원금", "교통사고처리지원금", "2억"), L("실손", "자동차사고변호사선임비용", "자동차사고 변호사선임비용", "3,000만"), L("실손", "벌금(대인)", "교통사고 벌금(대인)", "3,000만"),
-      L("실손", "벌금(대물)", "교통사고 벌금(대물)", "500만"), L("정액", "자동차사고부상치료비(1-14급)", "자동차사고부상위로금", "50만"), L("정액", "교통상해사망", "교통상해사망", "5,000만"),
-      L("정액", "보복운전피해보장", "기타 인보험(정액)담보", "50만") ] },
-  { header: { insurer: "사아화재", productName: "무배당 사아 가정종합보험 슬기로운 생활(2404)", holder: "홍길동/홍길동", cycle: "월납", payTerm: "20년", maturity: "20년만기", start: "2025-09-12", end: "2045-09-12", premium: 12538, paidUp: false },
-    dataLines: [ L("실손", "민사소송법률비용손해", "기타 비용손해", "2,000만"), L("실손", "화재벌금", "화재벌금담보", "2,000만"), L("정액", "상해사망", "상해사망", "1,000만"), L("실손", "가전제품고장수리비용", "기타 재물손해", "100만") ] },
-  { header: { insurer: "자차생명", productName: "(무)자차 건강보장 종합보험(갱신형) 2501", holder: "홍길동/홍길동", cycle: "월납", payTerm: "20년", maturity: "20년만기", start: "2025-01-13", end: "2045-01-13", premium: 19748, paidUp: false },
-    dataLines: [ L("정액", "재해사망", "상해사망", "1,000만"), L("정액", "재해수술급부금", "상해종수술", "100만"), L("정액", "질병수술특약", "질병수술", "30만"), L("정액", "뇌혈관질환수술특약", "특정질병수술", "1,000만"),
-      L("정액", "부정맥진단특약", "기타진단", "500만") ] },
-  { header: { insurer: "카타생명", productName: "무배당 카타 꼭 필요한 건강보험", holder: "홍길동/홍길동", cycle: "월납", payTerm: "10년", maturity: "80세만기", start: "2012-04-02", end: "2066-04-02", premium: 45230, paidUp: true },
-    dataLines: [ L("정액", "주계약", "뇌출혈진단", "2,000만"), L("정액", "주계약", "급성심근경색진단", "2,000만"), L("정액", "입원특약", "질병입원일당", "2만"), L("정액", "수술특약", "질병수술", "20만") ] },
-] };
+/* ===================== 인적사항 추가 (고객리스트에 저장 · 다시 보기) =====================
+   사이트 공용 로그인(supabaseClient)이 있을 때만 켜진다. 없으면 버튼이 안 보인다.
+   - 저장: 읽은 PDF 내용(고객, 상품별 담보, 실효/해지 목록)을 JSON으로
+           customer-files 저장소의  {내 uid}/{고객 id}/analysis.json  에 올린다(고객당 1개, 새로 저장하면 바뀜).
+   - 다시 보기: analysis.html?c={고객 id} 로 들어오면 그 파일을 읽어 그대로 다시 보여준다.
+   고객 표(customers)에는 아무것도 쓰지 않는다. 새 고객을 만들 때만 한 줄 추가한다. */
+const HAS_DB = typeof supabaseClient !== "undefined" && !!supabaseClient && typeof supabaseClient.from === "function";
+const SV = { all: null, picked: null, busy: false, BUCKET: "customer-files", FILE: "analysis.json" };
+function svParseName(t){ const m = /^[ \t]*이름[ \t]*[:：][ \t]*(.*)$/m.exec(t || ""); return m ? m[1].trim() : ""; }
+function svName(c){ return ((c.name || "").trim()) || svParseName(c.personal_text); }
+function svBirth(c){
+  const t = c.personal_text || ""; let m, d;
+  m = /^[ \t]*생년월일[ \t]*[:：][ \t]*(.*)$/m.exec(t);
+  if(m){ d = m[1].replace(/\D/g, ""); if(d.length === 8) d = d.slice(2); if(d.length === 6) return d.slice(0, 2) + "." + d.slice(2, 4) + "." + d.slice(4, 6); }
+  m = /^[ \t]*주민등록번호[ \t]*[:：][ \t]*(.*)$/m.exec(t);
+  if(m){ d = m[1].replace(/\D/g, ""); if(d.length >= 6) return d.slice(0, 2) + "." + d.slice(2, 4) + "." + d.slice(4, 6); }
+  return "";
+}
+function svTag(c, counts){
+  const n = svName(c).toLowerCase();
+  if(!n || (counts[n] || 0) < 2) return "";
+  const b = svBirth(c);
+  return b ? b + "생" : "등록 " + String(c.created_at).slice(0, 10);
+}
+async function svLoadAll(){
+  let rows = [], from = 0;
+  for(;;){
+    const res = await supabaseClient.from("customers").select("id,name,personal_text,created_at").is("deleted_at", null).order("created_at", { ascending: false }).range(from, from + 999);
+    if(res.error) throw res.error;
+    rows = rows.concat(res.data || []);
+    if(!res.data || res.data.length < 1000) break;
+    from += 1000;
+  }
+  SV.all = rows;
+}
+function svMsg(text, kind){ const el = $("svMsg"); if(!el) return; el.className = "sv-msg" + (kind ? " " + kind : ""); el.textContent = text || ""; }
+function svClose(){ $("svOvl").hidden = true; $("svOvl").innerHTML = ""; }
+function svOpen(){
+  if(!S.A || !HAS_DB) return;
+  $("svOvl").innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="인적사항 추가" style="max-width:440px"><div class="dlg-h">👥 인적사항 추가<button class="x" type="button" id="svX" aria-label="닫기">×</button></div>
+    <div class="dlg-b"><input class="sv-in" type="text" id="svNameIn" placeholder="고객명" autocomplete="off" maxlength="40">
+      <div class="sv-list" id="svList"></div><div class="sv-q" id="svQ"></div><div class="sv-act" id="svAct"></div><div class="sv-msg" id="svMsg"></div></div></div>`;
+  $("svOvl").hidden = false;
+  $("svNameIn").value = (S.A.customer && S.A.customer.name) || "";
+  $("svX").addEventListener("click", svClose);
+  $("svNameIn").addEventListener("input", () => { SV.picked = null; svRender(); });
+  SV.picked = null; SV.busy = false;
+  svMsg("고객 목록 불러오는 중…");
+  svLoadAll().then(() => { svMsg(""); svRender(); }, e => svMsg("고객 목록을 불러오지 못했어요: " + (e && e.message ? e.message : e), "err"));
+}
+function svRender(){
+  const inp = $("svNameIn"); if(!inp) return;
+  const q = inp.value.trim(), ql = q.toLowerCase();
+  const list = $("svList"), act = $("svAct"), qEl = $("svQ");
+  list.innerHTML = ""; act.innerHTML = ""; qEl.textContent = "";
+  if(SV.busy || !SV.all || !q){ SV.picked = null; return; }
+  const counts = {}; SV.all.forEach(c => { const k = svName(c).toLowerCase(); if(k) counts[k] = (counts[k] || 0) + 1; });
+  const exact = SV.all.filter(c => svName(c).toLowerCase() === ql);
+  if(SV.picked && !exact.some(c => c.id === SV.picked.id)) SV.picked = null;
+  if(!SV.picked && exact.length === 1) SV.picked = exact[0];
+  const addBtn = (text, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = text; if(cls) b.className = cls; b.addEventListener("click", fn); act.appendChild(b); };
+  const rows = exact.length ? exact : SV.all.filter(c => svName(c).toLowerCase().indexOf(ql) >= 0).slice(0, 8);
+  if(exact.length !== 1){
+    rows.forEach(c => {
+      const row = document.createElement("div"); row.className = "sv-opt" + (SV.picked && SV.picked.id === c.id ? " on" : "");
+      const t = svTag(c, counts);
+      row.textContent = svName(c) + (t ? " (" + t + ")" : "");
+      if(exact.length > 1) row.addEventListener("click", () => { SV.picked = c; svRender(); });
+      else row.addEventListener("click", () => { inp.value = svName(c); SV.picked = null; svRender(); });
+      list.appendChild(row);
+    });
+  }
+  if(SV.picked){
+    const t = svTag(SV.picked, counts);
+    qEl.textContent = "「" + svName(SV.picked) + (t ? " (" + t + ")" : "") + "」님에 추가하겠습니까?\n(이미 저장된 보장분석이 있으면 새 내용으로 바뀌어요)";
+    addBtn("추가", "", () => svSave(SV.picked));
+    addBtn("취소", "sec", svClose);
+  } else if(exact.length > 1){
+    qEl.textContent = "같은 이름이 여러 명이에요. 고객을 골라 주세요.";
+  } else {
+    qEl.textContent = "「" + q + "」 고객이 없어요. 새 고객으로 만들어 추가할까요?";
+    addBtn("신규추가", "", () => svSave(null, q));
+    addBtn("취소", "sec", svClose);
+  }
+}
+async function svSave(customer, newName){
+  if(SV.busy || !S.A) return; SV.busy = true;
+  $("svAct").innerHTML = "";
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session) throw new Error("로그인이 필요해요");
+    const uid = session.user.id;
+    let cust = customer;
+    if(!cust){
+      svMsg("새 고객 만드는 중…");
+      const res = await supabaseClient.from("customers").insert({ name: newName, props: {},
+        personal_text: "✅인적사항✅\n이름 : " + newName + "\n직업 : \n주민등록번호 : \n휴대폰번호 : \n통신사 : \n집주소 : \n운전여부 : ",
+        bank_text: "은행명 : \n계좌번호 : ", simple_text: "✅병력사항(간편)\n", standard_text: "✅병력사항(표준체)\n", dental_text: "✅병력사항(치아)\n", major_text: "✅병력사항(중대질환)\n" })
+        .select("id,name,personal_text,created_at").single();
+      if(res.error) throw res.error;
+      cust = res.data;
+    }
+    svMsg("저장 중…");
+    const payload = { v: 1, saved_at: new Date().toISOString(), fileName: S.fileName || "", data: S.A.data };
+    const path = uid + "/" + cust.id + "/" + SV.FILE;
+    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+    try{ await supabaseClient.storage.from(SV.BUCKET).remove([path]); }catch(e){}
+    const up = await supabaseClient.storage.from(SV.BUCKET).upload(path, blob, { contentType: "application/json", upsert: false, cacheControl: "0" });
+    if(up.error) throw up.error;
+    const el = $("svMsg"); el.className = "sv-msg ok"; el.textContent = "「" + svName(cust) + "」님의 보장분석을 저장했어요.";
+    const a = document.createElement("a"); a.href = "customers.html#/c/" + cust.id; a.textContent = "고객 페이지 열기"; el.appendChild(a);
+    $("svQ").textContent = "";
+    SV.busy = false; SV.all = null;
+  }catch(e){
+    console.error(e); SV.busy = false;
+    svMsg("저장하지 못했어요: " + (e && e.message ? e.message : e), "err");
+    svRender();
+  }
+}
+// analysis.html?c={고객 id} : 그 고객에 저장해 둔 보장분석을 다시 보여준다
+async function svInitFromUrl(){
+  if(!HAS_DB) return;
+  let cid = ""; try{ cid = new URLSearchParams(location.search).get("c") || ""; }catch(e){}
+  if(!/^[0-9a-f-]{8,}$/i.test(cid)) return;
+  $("log").textContent = "저장된 보장분석을 불러오는 중…";
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session) return; // 로그인 화면으로 넘어가는 중
+    const path = session.user.id + "/" + cid + "/" + SV.FILE;
+    const su = await supabaseClient.storage.from(SV.BUCKET).createSignedUrl(path, 120);
+    if(su.error || !su.data || !su.data.signedUrl) throw new Error("이 고객에 저장된 보장분석이 없어요.");
+    const r = await fetch(su.data.signedUrl, { cache: "no-store" });
+    if(!r.ok) throw new Error("이 고객에 저장된 보장분석이 없어요.");
+    const payload = await r.json();
+    if(!payload || !payload.data || !Array.isArray(payload.data.tables)) throw new Error("저장된 내용을 읽지 못했어요.");
+    S.fileName = payload.fileName || ""; S.A = analyze(payload.data); S.view = "status"; S.cat = "all"; render();
+    const d = String(payload.saved_at || "").slice(0, 10).replace(/-/g, ".");
+    $("log").textContent = "인적사항에 저장해 둔 보장분석입니다." + (d ? "\n저장일 " + d : "") + (S.fileName ? "\n" + S.fileName : "");
+  }catch(e){
+    $("log").textContent = (e && e.message) ? e.message : String(e);
+  }
+}
+$("btnSaveCust").addEventListener("click", svOpen);
+$("svOvl").addEventListener("click", e => { if(e.target === $("svOvl")) svClose(); });
 
-S.A = analyze(SAMPLE);
 render();
+svInitFromUrl();
 </script>
 <script>
 /* 로그인 확인 -- 사이트 공용 로그인(assets/supabase-client.js). 세션이 없으면 login.html로 이동한다. 포인트 차감 없음. */
