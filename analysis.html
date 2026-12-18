@@ -170,7 +170,8 @@ button.ccard:hover{border-color:var(--muted);}
 .src .amt{color:var(--lack);font-weight:800;text-align:right;}
 .empty{color:var(--muted);font-size:13px;padding:10px 0;}
 .empty-big{display:flex;align-items:center;justify-content:center;min-height:320px;font-size:18px;font-weight:700;color:var(--muted);text-align:center;}
-.side-set{margin-top:auto;align-self:flex-start;border:0;background:none;color:var(--side-muted);font-size:12px;padding:6px 2px;}
+.side-foot{margin-top:auto;display:flex;gap:14px;align-items:center;}
+.side-set{border:0;background:none;color:var(--side-muted);font-size:12px;padding:6px 2px;}
 .side-set:hover,.side-set.on{color:var(--side-ink);text-decoration:underline;}
 .sv-in{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;background:var(--surface);color:var(--ink);}
 .sv-list{margin-top:8px;max-height:200px;overflow:auto;}
@@ -238,7 +239,7 @@ td.r,th.r{text-align:right;white-space:nowrap;}
     <button class="side-btn pri" id="btnUpload" type="button">보장분석 PDF 올리기</button>
     <button class="side-btn sec" id="btnSaveCust" type="button" hidden>👥 인적사항 추가</button>
     <div class="log" id="log"></div>
-    <button class="side-set" type="button" data-view="settings">⚙ 설정</button>
+    <div class="side-foot"><button class="side-set" type="button" data-view="settings">⚙ 설정</button><button class="side-set" type="button" id="btnClear" hidden>✕ 화면 비우기</button></div>
   </aside>
 
   <main class="main">
@@ -804,7 +805,7 @@ function render(){
   const A = S.A;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.view === S.view));
   const setBtn = document.querySelector(".side-set"); if(setBtn) setBtn.classList.toggle("on", S.view === "settings");
-  $("btnSaveCust").hidden = !(A && HAS_DB);
+  $("btnSaveCust").hidden = !(A && HAS_DB); $("btnClear").hidden = !A;
   if(!A){ // 아직 올린 PDF가 없다
     $("custCard").hidden = true; $("custCard").innerHTML = "";
     $("hello").innerHTML = "<b>보장분석</b>";
@@ -953,7 +954,7 @@ function viewSettings(A){
 function reanalyze(){ if(S.A) S.A = analyze(S.A.data); }
 function openContract(id, kind){
   const c = S.A.contracts.find(x => x.id === id); if(!c) return;
-  kind = kind || "정액";
+  kind = kind || "정액"; S.modal = { id, kind };
   const h = c.h, p = c.pay, lines = c.lines.filter(l => (l.kind === "실손") === (kind === "실손"));
   $("ovl").innerHTML = `<div class="dlg big" role="dialog" aria-modal="true" aria-label="보장상세내역"><div class="dlg-h">보장상세내역<button class="x" type="button" data-act="close" aria-label="닫기">×</button></div>
     <div class="dlg-b"><div class="dl-top"><div>${insHTML(h.insurer, true)}<div class="pname">${esc(h.productName)}</div>
@@ -966,21 +967,60 @@ function openContract(id, kind){
       `<tr><td colspan="3" class="empty">${kind}형 담보가 없습니다.</td></tr>`) + `</tbody></table></div></div></div>`;
   $("ovl").hidden = false; document.body.classList.add("ovl-open");
 }
-function closeOvl(){ $("ovl").hidden = true; $("ovl").innerHTML = ""; document.body.classList.remove("ovl-open"); }
+function closeOvl(){ $("ovl").hidden = true; $("ovl").innerHTML = ""; document.body.classList.remove("ovl-open"); S.modal = null; }
+// 사용자가 창을 닫을 때: 뒤로가기 기록에 창이 올라가 있으면 한 칸 뒤로 가서 닫는다(기록이 어긋나지 않게)
+function userCloseOvl(){ if(history.state && history.state.wp && history.state.m){ try{ history.back(); return; }catch(e){} } closeOvl(); }
+
+/* ===================== 마지막으로 올린 내용 기억 · 뒤로가기 =====================
+   - 올린 내용(PDF에서 읽은 값)과 보고 있던 탭을 이 기기 브라우저에 저장해 두고, 다른 화면에 갔다 와도 그대로 다시 보여준다.
+     「✕ 화면 비우기」를 누르거나 로그아웃하면 지운다. 새 PDF를 올리면 그 내용으로 바뀐다.
+   - 뒤로가기: 탭 이동 · 보장상세 이동 · 상품 상세 창 열기를 하나씩 되돌린다. 더 되돌릴 것이 없으면 이전 페이지로 나간다. */
+const LAST_KEY = "covview_last_v1";
+function lastSave(){ try{ if(S.A) localStorage.setItem(LAST_KEY, JSON.stringify({ t: Date.now(), fileName: S.fileName || "", data: S.A.data, view: S.view, sub: S.sub, cat: S.cat })); }catch(e){} }
+function lastClear(){ try{ localStorage.removeItem(LAST_KEY); }catch(e){} }
+function lastRestore(){
+  try{
+    const o = JSON.parse(localStorage.getItem(LAST_KEY) || "null");
+    if(!o || !o.data || !Array.isArray(o.data.tables) || !o.data.tables.length) return false;
+    S.fileName = o.fileName || ""; S.A = analyze(o.data);
+    if(["status", "contracts", "diag", "settings"].indexOf(o.view) >= 0) S.view = o.view;
+    if(o.sub === "diag" || o.sub === "detail") S.sub = o.sub;
+    if(o.cat === "all" || o.cat === "unmatched" || CATS[o.cat]) S.cat = o.cat;
+    return true;
+  }catch(e){ return false; }
+}
+function histSnap(){ return { wp: 1, view: S.view, sub: S.sub, cat: S.cat, gap: !!S.onlyGap, m: S.modal || null }; }
+function histSame(a, b){ return !!a && !!b && a.view === b.view && a.sub === b.sub && a.cat === b.cat && a.gap === b.gap && JSON.stringify(a.m || null) === JSON.stringify(b.m || null); }
+function histPush(replace){
+  lastSave();
+  const s = histSnap();
+  try{
+    if(histSame(history.state, s)) return;
+    if(replace || !(history.state && history.state.wp)) history.replaceState(s, ""); else history.pushState(s, "");
+  }catch(e){}
+}
+window.addEventListener("popstate", e => {
+  const s = (e.state && e.state.wp) ? e.state : { view: "status", sub: "diag", cat: "all", gap: false, m: null };
+  S.view = s.view; S.sub = s.sub; S.cat = s.cat; S.onlyGap = !!s.gap;
+  render();
+  if(s.m && S.A && S.A.contracts.some(c => c.id === s.m.id)) openContract(s.m.id, s.m.kind); else closeOvl();
+  lastSave();
+});
 
 document.addEventListener("click", e => {
-  const t = e.target.closest("button"); if(!t){ if(e.target === $("ovl")) closeOvl(); return; }
-  if(t.dataset.view){ S.view = t.dataset.view; render(); }
-  else if(t.dataset.sub){ S.sub = t.dataset.sub; render(); }
-  else if(t.dataset.cat){ S.sub = "detail"; S.cat = t.dataset.cat; S.onlyGap = false; render(); }
-  else if(t.dataset.chip){ S.cat = t.dataset.chip; render(); }
-  else if(t.dataset.contract){ openContract(Number(t.dataset.contract)); }
+  const t = e.target.closest("button"); if(!t){ if(e.target === $("ovl")) userCloseOvl(); return; }
+  if(t.dataset.view){ S.view = t.dataset.view; render(); histPush(); }
+  else if(t.dataset.sub){ S.sub = t.dataset.sub; render(); histPush(); }
+  else if(t.dataset.cat){ S.sub = "detail"; S.cat = t.dataset.cat; S.onlyGap = false; render(); histPush(); }
+  else if(t.dataset.chip){ S.cat = t.dataset.chip; render(); histPush(); }
+  else if(t.dataset.contract){ openContract(Number(t.dataset.contract)); histPush(); }
   else if(t.dataset.csort){ const k = t.dataset.csort, c = S.csort || {}; S.csort = c.k === k ? (c.dir > 0 ? { k, dir: -1 } : { k: "", dir: 1 }) : { k, dir: 1 }; render(); }
-  else if(t.dataset.kind){ openContract(Number(t.dataset.id), t.dataset.kind); }
-  else if(t.dataset.act === "close"){ closeOvl(); }
+  else if(t.dataset.kind){ openContract(Number(t.dataset.id), t.dataset.kind); histPush(true); }
+  else if(t.dataset.act === "close"){ userCloseOvl(); }
+  else if(t.id === "btnClear"){ closeOvl(); S.A = null; S.fileName = ""; S.view = "status"; S.sub = "diag"; S.cat = "all"; S.onlyGap = false; lastClear(); $("log").textContent = ""; render(); histPush(true); }
   else if(t.dataset.act === "cfg-reset"){ CFG = { hide: {}, rec: {} }; saveCfg(); reanalyze(); render(); }
   else if(t.dataset.cfgall){ CATS[t.dataset.cfgall].items.forEach(d => { if(t.dataset.on === "1") delete CFG.hide[d.k]; else CFG.hide[d.k] = true; }); saveCfg(); reanalyze(); render(); }
-  else if(t.dataset.act === "gap"){ S.view = "diag"; S.sub = "detail"; S.cat = "all"; S.onlyGap = true; render(); }
+  else if(t.dataset.act === "gap"){ S.view = "diag"; S.sub = "detail"; S.cat = "all"; S.onlyGap = true; render(); histPush(); }
 });
 document.addEventListener("change", e => {
   if(e.target.id === "optGap"){ S.onlyGap = e.target.checked; render(); }
@@ -993,7 +1033,7 @@ document.addEventListener("change", e => {
     const again = document.getElementById("cfg-rec-" + k); if(again) again.focus();
   }
 });
-document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("ovl").hidden) closeOvl(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && !$("ovl").hidden) userCloseOvl(); });
 $("btnUpload").addEventListener("click", () => $("pdfFile").click());
 $("pdfFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; loadFile(f); });
 // 끌어다 놓기: 화면 어디에든 PDF를 놓으면 바로 읽는다
@@ -1017,7 +1057,7 @@ async function loadFile(f){
   try{
     const data = await readPdf(f);
     if(!data.tables.length){ $("log").textContent = "이 PDF에서 상품표를 찾지 못했습니다. 보장분석표에 올리는 \"상품별 가입담보상세\" PDF가 맞는지 확인해 주세요."; return; }
-    S.sample = false; S.fileName = f.name; S.A = analyze(data); S.view = "status"; S.cat = "all"; render();
+    S.sample = false; S.fileName = f.name; S.A = analyze(data); S.view = "status"; S.sub = "diag"; S.cat = "all"; S.onlyGap = false; render(); histPush(true);
     const n = data.tables.reduce((s, t) => s + t.dataLines.length, 0);
     const inf = S.A.contracts.reduce((a, c) => a + c.lines.filter(l => l.inferred && l.man).length, 0);
     $("log").textContent = (pwHow ? pwHow + "\n" : "") + `${f.name}\n상품 ${data.tables.length}개 · 담보 ${n}줄${data.lapsed.length ? " · 실효/해지 " + data.lapsed.length + "건" : ""}을 읽었습니다.\n특약 이름으로 추정해서 넣은 담보 ${inf}줄(노란 "추정" 표시)\n분류 안 된 담보 ${S.A.unmatched.length}줄` + (S.A.unmatched.length ? " → 진단/상세 › 보장상세 › 「분류 안 됨」에서 확인" : "");
@@ -1161,7 +1201,7 @@ async function svInitFromUrl(){
     if(!r.ok) throw new Error("이 고객에 저장된 보장분석이 없어요.");
     const payload = await r.json();
     if(!payload || !payload.data || !Array.isArray(payload.data.tables)) throw new Error("저장된 내용을 읽지 못했어요.");
-    S.fileName = payload.fileName || ""; S.A = analyze(payload.data); S.view = "status"; S.cat = "all"; render();
+    S.fileName = payload.fileName || ""; S.A = analyze(payload.data); S.view = "status"; S.cat = "all"; render(); histPush(true);
     const d = String(payload.saved_at || "").slice(0, 10).replace(/-/g, ".");
     $("log").textContent = "인적사항에 저장해 둔 보장분석입니다." + (d ? "\n저장일 " + d : "") + (S.fileName ? "\n" + S.fileName : "");
   }catch(e){
@@ -1171,13 +1211,17 @@ async function svInitFromUrl(){
 $("btnSaveCust").addEventListener("click", svOpen);
 $("svOvl").addEventListener("click", e => { if(e.target === $("svOvl")) svClose(); });
 
+// 처음 열 때: 고객 페이지에서 넘어온 것(?c=)이 아니면 마지막으로 올린 내용을 다시 보여준다
+let fromCust = false; try{ fromCust = !!new URLSearchParams(location.search).get("c"); }catch(e){}
+if(!fromCust && lastRestore()) $("log").textContent = "마지막으로 올린 내용입니다." + (S.fileName ? "\n" + S.fileName : "");
 render();
+histPush(true);
 svInitFromUrl();
 </script>
 <script>
 /* 로그인 확인 -- 사이트 공용 로그인(assets/supabase-client.js). 세션이 없으면 login.html로 이동한다. 포인트 차감 없음. */
 (async ()=>{ try{ await requireLogin(); }catch(e){ console.error(e); } })();
-document.getElementById("logoutLink").addEventListener("click", async (e)=>{ e.preventDefault(); await logout(); });
+document.getElementById("logoutLink").addEventListener("click", async (e)=>{ e.preventDefault(); try{ localStorage.removeItem("covview_last_v1"); }catch(_){} await logout(); });
 </script>
 </body>
 </html>
