@@ -188,7 +188,11 @@ button.ccard:hover{border-color:var(--muted);}
 .dlg{background:var(--surface);border-radius:12px;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);}
 .dlg-h{background:var(--side);color:var(--side-ink);display:flex;align-items:center;padding:11px 16px;font-weight:700;}
 .dlg-h .x{margin-left:auto;border:0;background:none;color:var(--side-ink);font-size:20px;line-height:1;padding:2px 6px;}
-.dlg-b{padding:16px 18px 18px;overflow:auto;}
+.dlg-b{padding:16px 18px 18px;overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+/* 상품 상세 창: 화면을 거의 꽉 채우고, 내용이 길면 창 안에서만 스크롤한다(뒤 화면은 고정) */
+.dlg.big{width:min(1400px,100%);height:100%;}
+.ovl{overscroll-behavior:contain;}
+body.ovl-open{overflow:hidden;}
 .dl-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px;margin-bottom:14px;}
 .bar{height:5px;border-radius:3px;background:var(--none-bg);overflow:hidden;margin:4px 0;}
 .bar i{display:block;height:100%;background:var(--accent);}
@@ -850,7 +854,7 @@ function openContract(id, kind){
   const c = S.A.contracts.find(x => x.id === id); if(!c) return;
   kind = kind || "정액";
   const h = c.h, p = c.pay, lines = c.lines.filter(l => (l.kind === "실손") === (kind === "실손"));
-  $("ovl").innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="보장상세내역"><div class="dlg-h">보장상세내역<button class="x" type="button" data-act="close" aria-label="닫기">×</button></div>
+  $("ovl").innerHTML = `<div class="dlg big" role="dialog" aria-modal="true" aria-label="보장상세내역"><div class="dlg-h">보장상세내역<button class="x" type="button" data-act="close" aria-label="닫기">×</button></div>
     <div class="dlg-b"><div class="dl-top"><div>${insHTML(h.insurer, true)}<div class="pname">${esc(h.productName)}</div>
       <div class="per"><span class="badge ${h.paidUp ? "none" : "ok"}">${h.paidUp ? "납입완료" : "정상"}</span><span class="num">${esc(h.start)} ~ ${esc(h.end)}</span> · ${esc(h.holder)}</div></div>
       <div class="cright"><b class="num">${comma(h.premium)}원</b>${esc(h.cycle)}/${esc(h.payTerm)}/${esc(h.maturity)}
@@ -859,9 +863,9 @@ function openContract(id, kind){
     <div class="tblw"><table><thead><tr><th>보장구분</th><th>보장명</th><th class="r">보장금액</th></tr></thead><tbody>` +
     (lines.map(l => `<tr><td>${esc(l.normName)}</td><td>${esc(l.rawName)}</td><td class="r num">${fmtMan(l.man)}</td></tr>`).join("") ||
       `<tr><td colspan="3" class="empty">${kind}형 담보가 없습니다.</td></tr>`) + `</tbody></table></div></div></div>`;
-  $("ovl").hidden = false;
+  $("ovl").hidden = false; document.body.classList.add("ovl-open");
 }
-function closeOvl(){ $("ovl").hidden = true; $("ovl").innerHTML = ""; }
+function closeOvl(){ $("ovl").hidden = true; $("ovl").innerHTML = ""; document.body.classList.remove("ovl-open"); }
 
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if(!t){ if(e.target === $("ovl")) closeOvl(); return; }
