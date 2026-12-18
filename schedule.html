@@ -1366,7 +1366,10 @@ function renderChatList(items){
     const d = e.target.closest('.cdel');
     if(d){ e.stopPropagation(); deleteChatItem(d); return; }
     const im = e.target.closest('[data-open]');
-    if(im && !im.closest('.pending')) window.open(im.dataset.open, '_blank', 'noopener');
+    if(im && !im.closest('.pending')){
+      if(im.tagName === 'IMG' && window.wpImgView) window.wpImgView(im.dataset.open); // 이미지는 화면 안에서 크게 보기(확대·축소)
+      else window.open(im.dataset.open, '_blank', 'noopener');
+    }
   };
 }
 
@@ -1680,6 +1683,111 @@ async function changeMonth(delta){
   wireMonthSwipe();
   await refreshMonth();
   scrollToToday();
+})();
+</script>
+<script>
+/* =========================================================================
+   채팅 이미지 크게 보기 -- 누르면 화면에 맞춰 띄우고, 확대·축소·이동할 수 있다.
+   - 휴대폰: 두 손가락으로 벌리면 확대, 오므리면 축소. 확대한 상태에서 한 손가락으로 끌면 이동. 두 번 톡 치면 확대/원래대로.
+   - PC: 마우스 휠로 확대·축소(마우스가 있는 곳 기준), 끌어서 이동, 두 번 클릭하면 확대/원래대로.
+   - 닫기: ✕, 바깥(검은 부분) 누르기, Esc, 뒤로가기.
+   ========================================================================= */
+(function(){
+  var ov = null, img = null, sc = 1, tx = 0, ty = 0, pts = {}, pinch = null, drag = null, moved = false, lastTap = 0, open = false;
+  var MAX = 8;
+  function build(){
+    ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;';
+    img = document.createElement('img');
+    img.alt = ''; img.draggable = false;
+    img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;will-change:transform;cursor:zoom-in;-webkit-user-drag:none;-webkit-touch-callout:none;';
+    var x = document.createElement('button');
+    x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', '닫기');
+    x.style.cssText = 'position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:12px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:20px;line-height:1;cursor:pointer;z-index:2;';
+    var a = document.createElement('a');
+    a.textContent = '원본 열기'; a.target = '_blank'; a.rel = 'noopener';
+    a.style.cssText = 'position:absolute;top:max(18px,calc(env(safe-area-inset-top,0px) + 8px));left:14px;color:#fff;font-size:13px;opacity:.85;text-decoration:underline;z-index:2;';
+    var tip = document.createElement('div');
+    tip.style.cssText = 'position:absolute;bottom:max(14px,env(safe-area-inset-bottom,0px));left:0;right:0;text-align:center;color:#fff;font-size:12px;opacity:.6;pointer-events:none;';
+    tip.textContent = ('ontouchstart' in window) ? '두 손가락으로 확대 · 축소' : '휠로 확대 · 축소, 끌어서 이동';
+    ov.appendChild(img); ov.appendChild(x); ov.appendChild(a); ov.appendChild(tip);
+    ov.__a = a;
+    document.body.appendChild(ov);
+    x.addEventListener('click', function(e){ e.stopPropagation(); userClose(); });
+    a.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+    x.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+    ov.addEventListener('wheel', function(e){ e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
+    ov.addEventListener('pointerdown', down);
+    ov.addEventListener('pointermove', move);
+    ov.addEventListener('pointerup', up);
+    ov.addEventListener('pointercancel', up);
+    ov.addEventListener('dblclick', function(e){ e.preventDefault(); });
+  }
+  function apply(){ img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + sc + ')'; img.style.cursor = sc > 1 ? 'grab' : 'zoom-in'; }
+  function clamp(){
+    sc = Math.max(1, Math.min(MAX, sc));
+    if(sc <= 1.001){ sc = 1; tx = 0; ty = 0; return; }
+    var mx = Math.max(0, (img.offsetWidth * sc - ov.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * sc - ov.clientHeight) / 2);
+    tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty));
+  }
+  // (cx, cy) 화면 위치가 가리키는 그림 속 지점이 그대로 있도록 확대·축소한다
+  function zoomAt(f, cx, cy){
+    var r = ov.getBoundingClientRect(), ox = cx - (r.left + r.width / 2), oy = cy - (r.top + r.height / 2);
+    var ns = Math.max(1, Math.min(MAX, sc * f)), k = ns / sc;
+    tx = ox - (ox - tx) * k; ty = oy - (oy - ty) * k; sc = ns;
+    clamp(); apply();
+  }
+  function list(){ return Object.keys(pts).map(function(k){ return pts[k]; }); }
+  function down(e){
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    try{ ov.setPointerCapture(e.pointerId); }catch(_){}
+    var l = list(); moved = false;
+    if(l.length === 2){ pinch = { d: Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) || 1, mx: (l[0].x + l[1].x) / 2, my: (l[0].y + l[1].y) / 2 }; drag = null; moved = true; }
+    else if(l.length === 1){ drag = { x: e.clientX, y: e.clientY, onImg: e.target === img }; }
+  }
+  function move(e){
+    if(!pts[e.pointerId]) return;
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var l = list();
+    if(l.length >= 2 && pinch){
+      var d = Math.hypot(l[0].x - l[1].x, l[0].y - l[1].y) || 1, mx = (l[0].x + l[1].x) / 2, my = (l[0].y + l[1].y) / 2;
+      tx += mx - pinch.mx; ty += my - pinch.my;
+      zoomAt(d / pinch.d, mx, my);
+      pinch = { d: d, mx: mx, my: my };
+    } else if(l.length === 1 && drag){
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if(Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if(sc > 1 && moved){ tx += dx; ty += dy; drag.x = e.clientX; drag.y = e.clientY; clamp(); apply(); }
+    }
+  }
+  function up(e){
+    if(!pts[e.pointerId]) return;
+    delete pts[e.pointerId];
+    try{ ov.releasePointerCapture(e.pointerId); }catch(_){}
+    var l = list();
+    if(l.length < 2) pinch = null;
+    if(l.length === 1){ drag = { x: l[0].x, y: l[0].y, onImg: true }; return; }
+    if(l.length === 0 && drag && !moved && e.type === 'pointerup'){
+      var now = Date.now();
+      if(!drag.onImg){ userClose(); }                       // 바깥(검은 부분)을 누르면 닫는다
+      else if(now - lastTap < 320){ lastTap = 0; if(sc > 1){ sc = 1; clamp(); apply(); } else zoomAt(2.5, e.clientX, e.clientY); } // 두 번 톡: 확대/원래대로
+      else lastTap = now;
+    }
+    drag = null;
+  }
+  function show(url){
+    if(!ov) build();
+    sc = 1; tx = 0; ty = 0; pts = {}; pinch = null; drag = null; lastTap = 0;
+    img.src = url; ov.__a.href = url; apply();
+    ov.style.display = 'flex'; open = true;
+    try{ history.pushState({ wpImg: 1 }, ''); }catch(_){}
+  }
+  function hide(){ if(!open) return; open = false; ov.style.display = 'none'; img.removeAttribute('src'); }
+  function userClose(){ if(!open) return; if(history.state && history.state.wpImg){ try{ history.back(); return; }catch(_){} } hide(); }
+  window.addEventListener('popstate', function(){ if(open) hide(); });
+  document.addEventListener('keydown', function(e){ if(open && e.key === 'Escape') userClose(); });
+  window.wpImgView = show;
 })();
 </script>
 </body>
