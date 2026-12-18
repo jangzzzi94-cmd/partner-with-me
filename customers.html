@@ -508,6 +508,11 @@
         <div class="ctl-wrap" id="ctlWrap"><div class="ctl" id="ctlList"></div></div>
         <div class="ctl-none" id="ctlNone" style="display:none;">올라온 계약이 없어요</div>
       </div>
+      <div class="box" id="anBox">
+        <div class="box-head"><div class="fold" style="cursor:default;">📊보장분석📊</div></div>
+        <div id="anList"></div>
+        <div class="cv-none" id="anNone" style="display:none;">저장된 보장분석이 없어요</div>
+      </div>
     </div>
   </div>
 </div>
@@ -1435,6 +1440,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
     renderCoverage(c);
     renderHistoryFiles(c);
     renderContracts(c);
+    renderAnalysis(c);
     $('noteText').value = '';
     $('chatList').innerHTML = '';
     setStatus('', anyDirty() ? '저장 대기 중…' : '');
@@ -1844,6 +1850,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
       var notesAll = await fetchAll(function(){ return sb.from('customer_notes').select('attachments').eq('customer_id', t.id); });
       notesAll.forEach(function(n){ (n.attachments || []).forEach(function(a){ paths.push(a.path); }); });
       try{ var cr = await sb.from('customers').select('coverage_images,history_files').eq('id', t.id).single(); if(cr.data){ (cr.data.coverage_images || []).forEach(function(a){ if(a && a.path) paths.push(a.path); }); (cr.data.history_files || []).forEach(function(a){ if(a && a.path) paths.push(a.path); }); } }catch(e){}
+      if(uid) paths.push(uid + '/' + t.id + '/analysis.json'); // 보장분석 「인적사항 추가」로 저장한 파일
       if(paths.length){ try{ await sb.storage.from(BUCKET).remove(paths); }catch(e){} }
       must(await sb.from('customers').delete().eq('id', t.id));
       trash = trash.filter(function(x){ return x.id !== t.id; });
@@ -2985,6 +2992,25 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
       row.appendChild(h('div', { class: 'hl', text: x.holder || '', title: x.holder || '' }));
       box.appendChild(row);
     });
+  }
+
+  /* ---------------- 📊보장분석📊 : 보장분석(analysis.html)에서 「인적사항 추가」로 저장해 둔 내용 다시 보기 ----------------
+     저장 위치: customer-files 저장소의 {내 uid}/{고객 id}/analysis.json (고객당 1개). 있으면 버튼을 보여 주고,
+     누르면 analysis.html?c={고객 id} 로 가서 저장해 둔 화면을 그대로 다시 본다. */
+  var anSeq = 0;
+  async function renderAnalysis(c){
+    var my = ++anSeq, box = $('anList'), none = $('anNone');
+    box.innerHTML = ''; none.style.display = 'none';
+    if(!c || !c.id || !uid) return;
+    try{
+      var r = await sb.storage.from(BUCKET).list(uid + '/' + c.id, { search: 'analysis.json' });
+      if(my !== anSeq) return;
+      var f = ((r && r.data) || []).filter(function(x){ return x && x.name === 'analysis.json'; })[0];
+      if(!f){ none.style.display = 'block'; return; }
+      var d = String(f.updated_at || f.created_at || '').slice(0, 10).replace(/-/g, '.');
+      box.appendChild(h('button', { type: 'button', class: 'cu-btn', text: '📊 ' + (dispName(c) || '고객') + '님 보장분석 보기' + (d ? ' · ' + d + ' 저장' : ''),
+        onclick: function(){ location.href = 'analysis.html?c=' + encodeURIComponent(c.id); } }));
+    }catch(e){ console.warn(e); if(my === anSeq) none.style.display = 'block'; }
   }
 
   /* ---------------- 📑 계약리스트: 신계약 엑셀 업로드 → 고객과 맞춰 기고객 표시 + 계약내용 저장 ---------------- */
