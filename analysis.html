@@ -267,6 +267,7 @@ td.r,th.r{text-align:right;white-space:nowrap;}
 </div>
 <div class="ovl" id="ovl" hidden></div>
 <div class="ovl" id="svOvl" hidden></div>
+<div class="ovl" id="pwOvl" hidden></div>
 <div class="drop" id="dropHint" hidden><div>여기에 놓으면 바로 분석합니다<small>보장분석 PDF</small></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
@@ -529,17 +530,117 @@ function mergeParts(tables){ // 상품명 끝 "(1/2)" "(2/2)" 로 나뉜 페이�
   });
   return out;
 }
+/* ===================== 비밀번호가 걸린 PDF 열기 =====================
+   억지로 뚫는 것이 아니라, 아는 번호를 차례로 넣어 본다.
+   1) 파일 이름에 6자리·8자리 숫자가 있으면 그 숫자  (예: "홍길동님 900101.pdf")
+   2) 사이트에 로그인돼 있고 파일 이름이 "○○○님…" 이면, 고객리스트에 저장된 그 고객 인적사항의
+      생년월일 6자리 → 8자리 → 주민번호 → 휴대폰번호 순서 (보장분석표와 같은 규칙)
+   3) 그래도 안 열리면 창을 띄워 고객명으로 다시 찾거나 비밀번호를 직접 입력받는다. */
+const isPwErr = e => !!e && e.name === "PasswordException";
+let pwHow = "";
+async function pdfOpen(buf, pw){
+  const o = { data: new Uint8Array(buf.slice(0)) }; if(pw != null) o.password = pw;
+  return await pdfjsLib.getDocument(o).promise;
+}
+async function pdfTry(buf, cands){
+  for(const pw of cands){ if(!pw) continue; try{ return await pdfOpen(buf, pw); }catch(e){ if(!isPwErr(e)) throw e; } }
+  return null;
+}
+function pwCentury(g){ return "1256".includes(g) ? "19" : "3478".includes(g) ? "20" : "90".includes(g) ? "18" : null; }
+function pwCandidates(personalText){
+  const t = personalText || "", out = [], push = v => { if(v && !out.includes(v)) out.push(v); }, digits = s => (s || "").replace(/\D/g, "");
+  let rrn6 = "", rrn7 = "", rrn8 = "", rrnFull = "", bd6 = "", bd8 = "";
+  let m = /^[ \t]*주민등록번호[ \t]*[:：][ \t]*(.*)$/m.exec(t);
+  if(m){ const d = digits(m[1]); if(d.length >= 6) rrn6 = d.slice(0, 6); if(d.length >= 7){ rrn7 = d.slice(0, 7); const c = pwCentury(d[6]); if(c) rrn8 = c + rrn6; } if(d.length >= 13) rrnFull = d.slice(0, 13); }
+  m = /^[ \t]*생년월일[ \t]*[:：][ \t]*(.*)$/m.exec(t);
+  if(m){ const d = digits(m[1]); if(d.length === 8){ bd8 = d; bd6 = d.slice(2); } else if(d.length === 6) bd6 = d; }
+  push(rrn6 || bd6); push(rrn8 || bd8); push(rrn7); push(rrnFull); if(rrnFull) push(rrnFull.slice(7, 13));
+  m = /^[ \t]*휴대폰번호[ \t]*[:：][ \t]*(.*)$/m.exec(t);
+  if(m){ const d = digits(m[1]); if(d.length >= 4) push(d.slice(-4)); if(d.length >= 8) push(d.slice(-8)); if(d.length) push(d); }
+  return out;
+}
+function pwNameFromFile(fn){ const m = /^\s*([가-힣]{2,5})\s*님/.exec(fn || ""); return m ? m[1] : ""; }
+function pwDigitsFromFile(fn){ return (String(fn || "").replace(/\.pdf$/i, "").match(/\d+/g) || []).filter(d => d.length === 6 || d.length === 8); }
+function pwCustCands(name, exactOnly){
+  const nl = name.trim().toLowerCase(); if(!nl || !SV.all) return { n: 0, cands: [] };
+  const hit = SV.all.filter(c => { const k = svName(c).toLowerCase(); return exactOnly ? k === nl : k.indexOf(nl) >= 0; });
+  const cands = []; hit.forEach(c => pwCandidates(c.personal_text).forEach(x => { if(!cands.includes(x)) cands.push(x); }));
+  return { n: hit.length, cands };
+}
+async function openPdfSmart(buf, fileName){
+  pwHow = "";
+  try{ return await pdfOpen(buf); }catch(e){ if(!isPwErr(e)) throw e; }
+  let doc = await pdfTry(buf, pwDigitsFromFile(fileName));
+  if(doc){ pwHow = "파일 이름에 있는 숫자로 비밀번호를 풀었습니다."; return doc; }
+  const guess = pwNameFromFile(fileName);
+  if(HAS_DB && guess){
+    try{
+      if(!SV.all) await svLoadAll();
+      doc = await pdfTry(buf, pwCustCands(guess, true).cands);
+      if(doc){ pwHow = "「" + guess + "」님 인적사항으로 비밀번호를 풀었습니다."; return doc; }
+    }catch(e){ if(!isPwErr(e)) console.warn(e); }
+  }
+  doc = await pwAsk(buf, guess);
+  if(!doc) throw new Error("비밀번호를 풀지 못해 멈췄습니다.");
+  return doc;
+}
+function pwAsk(buf, guess){
+  return new Promise(resolve => {
+    const ov = $("pwOvl");
+    const done = doc => { ov.hidden = true; ov.innerHTML = ""; ov.onclick = null; resolve(doc || null); };
+    ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="PDF 비밀번호" style="max-width:440px"><div class="dlg-h">🔒 PDF 비밀번호가 필요해요<button class="x" type="button" id="pwX" aria-label="닫기">×</button></div>
+      <div class="dlg-b">` + (HAS_DB ? `<p class="sv-q" style="margin:0 0 10px">보험사 PDF는 보통 가입자의 생년월일·주민번호·전화번호로 잠겨 있어요. 고객명을 넣으면 저장된 인적사항으로 풀어 봅니다.</p>
+        <input class="sv-in" type="text" id="pwName" placeholder="고객명" autocomplete="off" maxlength="40"><div class="sv-list" id="pwList"></div>
+        <div class="sv-act"><button type="button" id="pwAuto" style="flex:1">🔓 자동으로 풀기</button></div>
+        <p class="sv-q" style="margin:16px 0 6px;border-top:1px solid var(--line);padding-top:12px">비밀번호를 알고 계시면 직접 입력하세요</p>` : `<p class="sv-q" style="margin:0 0 8px">비밀번호를 입력해 주세요.</p>`) +
+        `<div style="display:flex;gap:8px"><input class="sv-in" type="password" id="pwIn" placeholder="비밀번호" autocomplete="off" style="flex:1;min-width:0"><div class="sv-act" style="margin:0"><button type="button" id="pwGo" class="sec">열기</button></div></div>
+        <div class="sv-msg" id="pwMsg"></div></div></div>`;
+    ov.hidden = false;
+    const msg = (t, k) => { const el = $("pwMsg"); el.className = "sv-msg" + (k ? " " + k : ""); el.textContent = t || ""; };
+    $("pwX").addEventListener("click", () => done(null));
+    ov.onclick = e => { if(e.target === ov) done(null); };
+    const manual = async () => {
+      const pw = $("pwIn").value; if(!pw){ msg("비밀번호를 입력해 주세요.", "err"); return; }
+      msg("여는 중…");
+      try{ done(await pdfOpen(buf, pw)); }catch(e){ msg(isPwErr(e) ? "비밀번호가 맞지 않아요." : "오류: " + (e && e.message ? e.message : e), "err"); }
+    };
+    $("pwGo").addEventListener("click", manual);
+    $("pwIn").addEventListener("keydown", e => { if(e.key === "Enter") manual(); });
+    if(!HAS_DB){ setTimeout(() => $("pwIn").focus(), 50); return; }
+    const nameIn = $("pwName"); nameIn.value = guess || "";
+    const list = () => {
+      const box = $("pwList"), q = nameIn.value.trim().toLowerCase(); box.innerHTML = "";
+      if(!SV.all || !q) return;
+      const counts = {}; SV.all.forEach(c => { const k = svName(c).toLowerCase(); if(k) counts[k] = (counts[k] || 0) + 1; });
+      SV.all.filter(c => svName(c).toLowerCase().indexOf(q) >= 0).slice(0, 15).forEach(c => {
+        const row = document.createElement("div"); row.className = "sv-opt"; const t = svTag(c, counts);
+        row.textContent = svName(c) + (t ? " (" + t + ")" : "");
+        row.addEventListener("click", () => { nameIn.value = svName(c); box.innerHTML = ""; $("pwAuto").focus(); });
+        box.appendChild(row);
+      });
+    };
+    nameIn.addEventListener("input", list);
+    (SV.all ? Promise.resolve() : svLoadAll()).then(list, e => console.warn(e));
+    $("pwAuto").addEventListener("click", async () => {
+      const name = nameIn.value.trim(); if(!name){ msg("고객명을 입력해 주세요.", "err"); return; }
+      const btn = $("pwAuto"); btn.disabled = true; msg("「" + name + "」 고객 정보를 찾는 중…");
+      try{
+        if(!SV.all) await svLoadAll();
+        const r = pwCustCands(name, false);
+        if(!r.n){ msg("「" + name + "」 고객을 찾지 못했어요. 이름을 확인하거나 비밀번호를 직접 입력해 주세요.", "err"); return; }
+        if(!r.cands.length){ msg("「" + name + "」님의 저장된 주민번호·생년월일·전화번호가 없어서 자동으로는 못 풀어요. 비밀번호를 직접 입력해 주세요.", "err"); return; }
+        msg("비밀번호 " + r.cands.length + "개를 하나씩 넣어보는 중…");
+        const doc = await pdfTry(buf, r.cands);
+        if(doc){ pwHow = "「" + name + "」님 인적사항으로 비밀번호를 풀었습니다."; done(doc); return; }
+        msg("자동으로는 못 풀었어요(" + r.cands.length + "개 시도). 비밀번호를 직접 입력해 주세요.", "err");
+      }catch(e){ msg("오류: " + (e && e.message ? e.message : e), "err"); }
+      finally{ const b2 = $("pwAuto"); if(b2) b2.disabled = false; }
+    });
+    setTimeout(() => (nameIn.value ? $("pwAuto") : nameIn).focus(), 50);
+  });
+}
 async function readPdf(file){
-  // 비밀번호가 걸린 PDF는 비밀번호를 물어서 연다(취소하면 멈춘다)
-  const task = pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
-  let pwCancelled = false;
-  task.onPassword = (updatePassword, reason) => {
-    const pw = window.prompt(reason === 2 ? "비밀번호가 맞지 않습니다. 다시 입력해 주세요." : "비밀번호가 걸린 PDF입니다. 비밀번호를 입력해 주세요.");
-    if(pw === null || pw === ""){ pwCancelled = true; updatePassword(""); try{ task.destroy(); }catch(e){} return; }
-    updatePassword(pw);
-  };
-  let doc;
-  try{ doc = await task.promise; }catch(e){ if(pwCancelled) throw new Error("비밀번호 입력을 취소했습니다."); throw e; }
+  const doc = await openPdfSmart(await file.arrayBuffer(), file.name);
   const tables = [], lapsed = []; let customer = null;
   for(let p = 1; p <= doc.numPages; p++){
     const page = await doc.getPage(p), vp = page.getViewport({ scale: 1 }), content = await page.getTextContent();
@@ -919,7 +1020,7 @@ async function loadFile(f){
     S.sample = false; S.fileName = f.name; S.A = analyze(data); S.view = "status"; S.cat = "all"; render();
     const n = data.tables.reduce((s, t) => s + t.dataLines.length, 0);
     const inf = S.A.contracts.reduce((a, c) => a + c.lines.filter(l => l.inferred && l.man).length, 0);
-    $("log").textContent = `${f.name}\n상품 ${data.tables.length}개 · 담보 ${n}줄${data.lapsed.length ? " · 실효/해지 " + data.lapsed.length + "건" : ""}을 읽었습니다.\n특약 이름으로 추정해서 넣은 담보 ${inf}줄(노란 "추정" 표시)\n분류 안 된 담보 ${S.A.unmatched.length}줄` + (S.A.unmatched.length ? " → 진단/상세 › 보장상세 › 「분류 안 됨」에서 확인" : "");
+    $("log").textContent = (pwHow ? pwHow + "\n" : "") + `${f.name}\n상품 ${data.tables.length}개 · 담보 ${n}줄${data.lapsed.length ? " · 실효/해지 " + data.lapsed.length + "건" : ""}을 읽었습니다.\n특약 이름으로 추정해서 넣은 담보 ${inf}줄(노란 "추정" 표시)\n분류 안 된 담보 ${S.A.unmatched.length}줄` + (S.A.unmatched.length ? " → 진단/상세 › 보장상세 › 「분류 안 됨」에서 확인" : "");
   }catch(err){
     $("log").textContent = "PDF를 읽지 못했습니다: " + (err && err.message ? err.message : err);
   }
