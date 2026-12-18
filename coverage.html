@@ -611,7 +611,7 @@ const CLAUSE_ROW_MAP = {
   "허혈성심장질환진단": 19, "급성심근경색진단": 20, "암진단": 11, "암진단(유병자)": 11,
   "소액암진단(유사암진단)": 12, "가족생활배상책임": 40, "일상생활배상책임": 40, "가족일상생활배상책임": 40, "뇌출혈진단": 17,
   "뇌졸중진단": 16, "간병인질병입원일당": 30, "부정맥": 18, "표적항암약물": 14,
-  "상해간병인사용일당": 31, "질병간병인사용일당": 30,
+  "상해간병인사용일당": 31, "질병간병인사용일당": 30, "간병인상해입원일당": 31,
 };
 const TEXT_TAG_MAP = {
   "대질병수술": "N대수술비", "상해간호간병통합": "상해간호통합서비스",
@@ -1104,7 +1104,12 @@ function matchCoverageLines(lines){
     const nameD = normalizeSpace(line.rawName);
     const amountRaw = line.amount;
     if(!nameE && !nameD) continue;
-    const isExcluded = /특정/.test(nameE) || /특정/.test(nameD);
+    // "특정…" 담보는 일반 담보와 합산하지 않는다. 다만 원담보명의 "특정"이 "(특정소액암 … 제외)"처럼
+    // 제외 조건을 적은 괄호 안에만 있으면, 그건 일반 담보에서 일부를 뺀다는 뜻이라 제외하지 않는다.
+    const nameDNoExcl = nameD.replace(/\([^()]*제외[^()]*\)/g, "");
+    // 부정맥 진단비는 표준담보명이 "특정질병진단"으로 나와서, 아래 제외 규칙에 걸려 한 번도 잡히지 않았다.
+    const isArrhythmia = /부정맥/.test(nameD) && !/수술|입원|통원/.test(nameD);
+    const isExcluded = !isArrhythmia && (/특정/.test(nameE) || /특정/.test(nameDNoExcl));
     // 실손의료비는 질병/상해를 나눠서 따로 모은다(마지막에 9/10행에 문구로 기입).
     const silCls = isExcluded ? null : classifySilsonLine(nameE || nameD);
     if(silCls){
@@ -1136,8 +1141,9 @@ function matchCoverageLines(lines){
       } else if(/배상책임/.test(nameE) && !/화재|시설|영업|임대/.test(nameE)){
         targetRow = 40; // 일상생활배상책임 · 가족일상생활배상책임 등 → 일상생활 배상책임 칸
       } else if(nameD){
-        if(nameD.includes("부정맥")) targetRow = CLAUSE_ROW_MAP["부정맥"];
-        else if(nameD.includes("표적항암약물")) targetRow = CLAUSE_ROW_MAP["표적항암약물"];
+        if(isArrhythmia) targetRow = CLAUSE_ROW_MAP["부정맥"];
+        // "치료비_표적항암"처럼 "약물"이 빠진 표기도 표적항암으로 본다(표적항암'방사선'은 다른 담보라 제외)
+        else if(nameD.includes("표적항암") && !/방사선/.test(nameD)) targetRow = CLAUSE_ROW_MAP["표적항암약물"];
         else if(nameD.includes("상해간병인사용일당")) targetRow = CLAUSE_ROW_MAP["상해간병인사용일당"];
         else if(nameD.includes("질병간병인사용일당")) targetRow = CLAUSE_ROW_MAP["질병간병인사용일당"];
       }
@@ -1152,6 +1158,15 @@ function matchCoverageLines(lines){
     if(nameD){
       for(const key of Object.keys(TEXT_TAG_MAP)){
         if(nameD.includes(key)) textTagsSet.add(TEXT_TAG_MAP[key]);
+      }
+    }
+    // 간호·간병통합서비스: 보험사마다 "간호간병통합서비스 상해입원일당", "상해 입원 간호·간병통합…"처럼
+    // 낱말 순서가 달라서 위 표기("상해간호간병통합")로는 안 잡히던 것을 표준담보명까지 같이 본다.
+    {
+      const both = (nameD + " " + nameE).replace(/[\s·ㆍ.]/g, "");
+      if(/간호간병통합/.test(both)){
+        if(/상해/.test(both)) textTagsSet.add(TEXT_TAG_MAP["상해간호간병통합"]);
+        if(/질병/.test(both)) textTagsSet.add(TEXT_TAG_MAP["질병간호간병통합"]);
       }
     }
   }
