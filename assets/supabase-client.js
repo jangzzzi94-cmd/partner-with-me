@@ -888,3 +888,38 @@ async function adminUpdateMarketOrderStatus(id, status){
     }).catch(function(){});
   }catch(e){}
 })();
+
+/* =========================================================================
+   작은 움직임(디자인은 그대로, 움직임만) -- 모든 페이지 공통
+   1) 버튼 눌림: 누르면 살짝 작아졌다가 튕기듯 돌아온다
+   2) 창 열림: 팝업 창이 살짝 커지면서 나타난다
+   3) 마우스 조명: 대시보드 기능 카드 위에 마우스를 올리면 그 자리만 은은하게 밝아진다(PC)
+   - 기기에서 「동작 줄이기」를 켜 두면 전부 꺼진다.
+   - scale 속성만 쓰기 때문에 각 페이지가 transform으로 잡아 둔 위치는 건드리지 않는다.
+   - :where()로 우선순위를 0으로 두어, 페이지마다 따로 정한 스타일이 항상 이긴다.
+   ========================================================================= */
+(function wpMotion(){
+  try{
+    if(window.__wpMotion) return; window.__wpMotion = true;
+    var css = '@media (prefers-reduced-motion: no-preference){' +
+      ':where(button,.feature-card,.cu-btn,[role="button"]):where(:not([draggable="true"])){transition:scale .26s cubic-bezier(.34,1.56,.64,1);}' +
+      ':where(button,.cu-btn,[role="button"]):where(:not(:disabled):not([draggable="true"])):active{scale:.95;transition-duration:.07s;}' +
+      ':where(.feature-card):active{scale:.975;transition-duration:.07s;}' +
+      '@keyframes wpPopIn{from{opacity:0;scale:.95;}to{opacity:1;scale:1;}}' +
+      ':where(.modal-card,.md-card,.cm-card,.dxm-card){animation:wpPopIn .2s cubic-bezier(.2,.85,.3,1.15);}' +
+      '}' +
+      '@media (hover:hover) and (prefers-reduced-motion: no-preference){' +
+      '.feature-card:hover{background-image:radial-gradient(circle 170px at var(--wp-mx,50%) var(--wp-my,50%),rgba(201,162,75,.17),rgba(201,162,75,0) 72%);}' +
+      '}';
+    var st = document.createElement('style'); st.id = 'wpMotionStyle'; st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+    document.addEventListener('pointermove', function(e){
+      if(e.pointerType && e.pointerType !== 'mouse') return;
+      var c = e.target && e.target.closest ? e.target.closest('.feature-card') : null;
+      if(!c) return;
+      var r = c.getBoundingClientRect();
+      c.style.setProperty('--wp-mx', (e.clientX - r.left) + 'px');
+      c.style.setProperty('--wp-my', (e.clientY - r.top) + 'px');
+    }, { passive: true });
+  }catch(e){}
+})();
