@@ -509,9 +509,9 @@
         <div class="ctl-none" id="ctlNone" style="display:none;">올라온 계약이 없어요</div>
       </div>
       <div class="box" id="anBox">
-        <div class="box-head"><div class="fold" style="cursor:default;">📊보장분석📊</div></div>
+        <div class="box-head"><div class="fold" style="cursor:default;">📊보장 한눈에 보기📊</div></div>
         <div id="anList"></div>
-        <div class="cv-none" id="anNone" style="display:none;">저장된 보장분석이 없어요</div>
+        <div class="cv-none" id="anNone" style="display:none;">저장된 보장 한눈에 보기가 없어요</div>
       </div>
     </div>
   </div>
@@ -3008,7 +3008,7 @@ window.WP_JOBS=[["의회의원/고위고무원 및 공공단체 임원","국회�
       var f = ((r && r.data) || []).filter(function(x){ return x && x.name === 'analysis.json'; })[0];
       if(!f){ none.style.display = 'block'; return; }
       var d = String(f.updated_at || f.created_at || '').slice(0, 10).replace(/-/g, '.');
-      box.appendChild(h('button', { type: 'button', class: 'cu-btn', text: '📊 ' + (dispName(c) || '고객') + '님 보장분석 보기' + (d ? ' · ' + d + ' 저장' : ''),
+      box.appendChild(h('button', { type: 'button', class: 'cu-btn', text: '📊 ' + (dispName(c) || '고객') + '님 보장 한눈에 보기' + (d ? ' · ' + d + ' 저장' : ''),
         onclick: function(){ location.href = 'analysis.html?c=' + encodeURIComponent(c.id); } }));
     }catch(e){ console.warn(e); if(my === anSeq) none.style.display = 'block'; }
   }
