@@ -38,7 +38,7 @@
 
   <div id="adminSettingsSectionBody" style="display:none;margin-top:16px;">
     <h3 style="font-size:14px;margin:0 0 6px;color:var(--navy-950);">대시보드 카드 분류 · 순서</h3>
-    <p class="sub" style="margin:0 0 10px;font-size:12.5px;">「업무」「기능」처럼 분류를 만들고 카드를 넣으면, 대시보드에 분류 이름이 제목으로 나오고 그 아래에 카드가 모여서 보입니다. ▲▼로 분류와 카드의 위치를 바꿀 수 있어요.</p>
+    <p class="sub" style="margin:0 0 10px;font-size:12.5px;">「업무」「기능」처럼 분류를 만들고 카드를 넣으면, 대시보드에 분류 이름이 제목으로 나오고 그 아래에 카드가 모여서 보입니다. ▲▼를 누르거나, 카드·분류를 꾹 눌렀다가 끌어서 위치를 바꿀 수 있어요.</p>
     <div id="dashOrderRows">불러오는 중...</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
       <button type="button" class="btn-ghost" id="addDashGroupBtn">＋ 분류 추가</button>
@@ -1553,6 +1553,7 @@ function renderDashOrder(){
   function cardRow(list, i, gi){
     const id = list[i], c = dashCardOf(id); if(!c) return;
     const row = document.createElement("div");
+    row.className = "dash-drag"; row.dataset.card = id;
     row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin:0 0 8px 14px;background:#fff;";
     const label = document.createElement("span");
     label.textContent = c.icon + "  " + c.name;
@@ -1575,6 +1576,7 @@ function renderDashOrder(){
   }
   dashGroups.forEach(function(g, gi){
     const head = document.createElement("div");
+    head.className = "dash-drag"; head.dataset.ghead = String(gi);
     head.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;margin:10px 0 8px;background:var(--navy-50, #eef2f9);";
     const inp = document.createElement("input");
     inp.type = "text"; inp.value = g.name; inp.maxLength = 20; inp.placeholder = "분류 이름"; inp.setAttribute("aria-label", "분류 이름");
@@ -1595,6 +1597,7 @@ function renderDashOrder(){
     if(!g.cards.length){
       const em = document.createElement("div");
       em.textContent = "아직 카드가 없어요. 아래 카드의 분류 칸에서 「" + g.name + "」을(를) 고르면 여기로 들어옵니다.";
+      em.dataset.empty = "1";
       em.style.cssText = "margin:0 0 8px 14px;font-size:12.5px;color:var(--muted);";
       wrap.appendChild(em);
     }
@@ -1602,12 +1605,113 @@ function renderDashOrder(){
   });
   if(dashUngrouped.length || !dashGroups.length){
     const head = document.createElement("div");
+    head.dataset.ghead = "-1";
     head.textContent = dashGroups.length ? "분류 없음 (대시보드에서는 맨 아래 「기타」로 보여요)" : "카드 순서 (분류를 만들지 않으면 지금처럼 제목 없이 보여요)";
     head.style.cssText = "padding:8px 10px;margin:10px 0 8px;font-size:13px;font-weight:700;color:var(--muted);";
     wrap.appendChild(head);
     dashUngrouped.forEach(function(_, i){ cardRow(dashUngrouped, i, -1); });
   }
 }
+/* 꾹 눌러서 끌어 옮기기 -- 카드나 분류 줄을 잠깐(약 0.3초) 누르고 있으면 줄이 살짝 떠오르고, 그대로 끌면 자리가 바뀐다.
+   - 카드: 같은 분류 안에서도, 다른 분류로도 옮길 수 있다(다른 분류의 카드들 사이에 놓으면 그 분류로 들어간다).
+   - 분류: 분류 줄을 끌면 그 안의 카드들과 함께 통째로 위아래로 옮겨진다.
+   - 버튼·입력칸·선택칸 위에서는 끌기가 시작되지 않는다. 손을 떼면 바뀐 순서로 다시 그린다(「저장」을 눌러야 반영). */
+(function(){
+  const wrap = document.getElementById("dashOrderRows");
+  const st = document.createElement("style");
+  st.textContent = "#dashOrderRows .dash-drag{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s,scale .15s,background-color .15s;}" +
+    "#dashOrderRows .dash-drag.pressing{scale:.985;}" +
+    "#dashOrderRows .dash-drag.lifted{position:relative;z-index:5;scale:1.02;box-shadow:0 10px 26px rgba(15,37,69,.22);background:#f3f7ff !important;border-color:var(--navy-600) !important;cursor:grabbing;transition:box-shadow .15s,scale .15s;}" +
+    "#dashOrderRows .dash-drag.lifted-block{opacity:.92;}" +
+    "body.dash-dragging{-webkit-user-select:none;user-select:none;cursor:grabbing;}";
+  document.head.appendChild(st);
+  let d = null;   // { el, id, x, y, timer, on, block:[els], isGroup, moved }
+  const kids = () => Array.from(wrap.children);
+  const isHead = el => el && el.dataset && el.dataset.ghead != null;
+  const isCard = el => el && el.dataset && !!el.dataset.card;
+  function blockOf(head){ const out = [head]; let n = head.nextElementSibling; while(n && !isHead(n)){ out.push(n); n = n.nextElementSibling; } return out; }
+  function slide(el, fromTop){
+    if(!el.animate) return;
+    const dy = fromTop - el.getBoundingClientRect().top;
+    if(Math.abs(dy) > 1) el.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], { duration: 170, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  function cancelPress(){ if(d && !d.on){ clearTimeout(d.timer); d.el.classList.remove("pressing"); d = null; } }
+  function lift(){
+    if(!d) return;
+    d.on = true; d.el.classList.remove("pressing"); d.el.classList.add("lifted");
+    if(d.isGroup){ d.block = blockOf(d.el); d.block.slice(1).forEach(el => el.classList.add("lifted-block")); }
+    document.body.classList.add("dash-dragging");
+    try{ if(navigator.vibrate) navigator.vibrate(12); }catch(e){}
+  }
+  wrap.addEventListener("pointerdown", e => {
+    if(d || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if(e.target.closest("button, select, input, a, textarea")) return;
+    const el = e.target.closest(".dash-drag"); if(!el || el.parentElement !== wrap) return;
+    d = { el: el, id: e.pointerId, x: e.clientX, y: e.clientY, on: false, isGroup: isHead(el), moved: false, block: null };
+    el.classList.add("pressing");
+    d.timer = setTimeout(lift, e.pointerType === "mouse" ? 180 : 320);
+  });
+  document.addEventListener("pointermove", e => {
+    if(!d || e.pointerId !== d.id) return;
+    if(!d.on){ if(Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 9) cancelPress(); return; }
+    e.preventDefault();
+    const y = e.clientY;
+    for(let guard = 0; guard < 60; guard++){
+      if(d.isGroup){
+        // 분류 통째로: 위·아래 분류 덩어리의 가운데를 넘어가면 자리를 바꾼다
+        const block = d.block, first = block[0], last = block[block.length - 1];
+        const prevEnd = first.previousElementSibling, nextStart = last.nextElementSibling;
+        let prevHead = prevEnd; while(prevHead && !isHead(prevHead)) prevHead = prevHead.previousElementSibling;
+        if(prevHead && prevHead.dataset.ghead !== "-1"){
+          const pb = blockOf(prevHead), top = pb[0].getBoundingClientRect().top, bot = pb[pb.length - 1].getBoundingClientRect().bottom;
+          if(y < (top + bot) / 2){ const tops = pb.map(x => x.getBoundingClientRect().top); block.forEach(x => wrap.insertBefore(x, prevHead)); pb.forEach((x, i) => slide(x, tops[i])); d.moved = true; continue; }
+        }
+        if(nextStart && isHead(nextStart) && nextStart.dataset.ghead !== "-1"){
+          const nb = blockOf(nextStart), top = nb[0].getBoundingClientRect().top, bot = nb[nb.length - 1].getBoundingClientRect().bottom;
+          if(y > (top + bot) / 2){ const tops = nb.map(x => x.getBoundingClientRect().top); const after = nb[nb.length - 1].nextElementSibling; block.forEach(x => wrap.insertBefore(x, after)); nb.forEach((x, i) => slide(x, tops[i])); d.moved = true; continue; }
+        }
+      } else {
+        // 카드: 바로 위·아래 줄(카드든 분류 제목이든)의 가운데를 넘어가면 그 줄과 자리를 바꾼다
+        const prev = d.el.previousElementSibling, next = d.el.nextElementSibling;
+        if(prev && !(isHead(prev) && !prev.previousElementSibling)){   // 맨 위 분류 제목보다 위로는 올라가지 않는다
+          const r = prev.getBoundingClientRect();
+          if(y < r.top + r.height / 2){ const t = r.top; wrap.insertBefore(d.el, prev); slide(prev, t); d.moved = true; continue; }
+        }
+        if(next){
+          const r = next.getBoundingClientRect();
+          if(y > r.top + r.height / 2){ const t = r.top; wrap.insertBefore(next, d.el); slide(next, t); d.moved = true; continue; }
+        }
+      }
+      break;
+    }
+    if(y < 80) window.scrollBy(0, -14); else if(y > window.innerHeight - 80) window.scrollBy(0, 14);
+  }, { passive: false });
+  // 끄는 동안에는 화면이 같이 밀리지 않게 한다(휴대폰)
+  document.addEventListener("touchmove", e => { if(d && d.on) e.preventDefault(); }, { passive: false });
+  wrap.addEventListener("contextmenu", e => { if(d) e.preventDefault(); });
+  function end(e){
+    if(!d || (e && e.pointerId !== d.id)) return;
+    if(!d.on){ cancelPress(); return; }
+    const x = d; d = null;
+    document.body.classList.remove("dash-dragging");
+    if(!x.moved){ x.el.classList.remove("lifted"); kids().forEach(el => el.classList.remove("lifted-block")); return; }
+    // 화면에 놓인 순서를 그대로 읽어서 분류·순서를 다시 만든다
+    const old = dashGroups, ng = [], un = []; let cur = null, seen = false;
+    kids().forEach(el => {
+      if(isHead(el)){
+        seen = true;
+        if(el.dataset.ghead === "-1") cur = un;
+        else { const g = old[Number(el.dataset.ghead)]; const n = { name: g.name, cards: [] }; ng.push(n); cur = n.cards; }
+      } else if(isCard(el)){ (seen && cur ? cur : un).push(el.dataset.card); }
+    });
+    dashGroups = ng; dashUngrouped = un;
+    dashChanged(x.isGroup ? "분류 위치를 바꿨어요." : "카드 위치를 바꿨어요.");
+  }
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", e => { if(d && d.on && e.pointerType === "touch") return; end(e); });
+  document.addEventListener("touchend", () => { if(d && d.on) end(null); });
+  document.addEventListener("touchcancel", () => { if(d && d.on) end(null); });
+})();
 async function loadDashboardOrder(){
   await loadDashCards();
   const { data, error } = await supabaseClient.from("site_settings").select("key,value").in("key", [DASH_ORDER_KEY, DASH_GROUPS_KEY]);
