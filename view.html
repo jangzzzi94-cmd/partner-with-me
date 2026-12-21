@@ -7,6 +7,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta property="og:title" content="보장 한눈에 보기">
 <meta property="og:description" content="가입하신 보험의 보장 내용을 한눈에 확인하세요.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://partner-with-me.vercel.app/assets/og-view.png">
+<meta property="og:image:width" content="800">
+<meta property="og:image:height" content="400">
 <meta name="theme-color" content="#2d3038">
 <script>window.WP_VIEWER = 1;</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
@@ -858,7 +862,7 @@ function render(){
   const c = A.customer;
   $("custCard").innerHTML = `<b>${esc(c.name)}</b><small>${c.age != null ? esc(c.age) + "세 · " : ""}${esc(c.sex)}</small>
     <dl><dt>분석일</dt><dd class="num">${A.today.getFullYear()}.${String(A.today.getMonth() + 1).padStart(2, "0")}.${String(A.today.getDate()).padStart(2, "0")}</dd><dt>계약</dt><dd>${A.contracts.length}건</dd></dl>`;
-  $("hello").innerHTML = VIEWER ? `<b>${esc(c.name)}</b>님<br>보장 한눈에 보기` : `<b>${esc(c.name)}</b> 고객님의<br>보장현황`;
+  $("hello").innerHTML = `<b>${esc(c.name)}</b>님<br>보장 한눈에 보기`;
   $("stCnt").innerHTML = `${A.contracts.length}<small>건</small>`;
   $("stLapse").innerHTML = `${A.lapsed.length}<small>건</small>`;
   $("stPrem").innerHTML = `${comma(A.monthly)}<small>원</small>`;

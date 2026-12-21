@@ -858,7 +858,7 @@ function render(){
   const c = A.customer;
   $("custCard").innerHTML = `<b>${esc(c.name)}</b><small>${c.age != null ? esc(c.age) + "세 · " : ""}${esc(c.sex)}</small>
     <dl><dt>분석일</dt><dd class="num">${A.today.getFullYear()}.${String(A.today.getMonth() + 1).padStart(2, "0")}.${String(A.today.getDate()).padStart(2, "0")}</dd><dt>계약</dt><dd>${A.contracts.length}건</dd></dl>`;
-  $("hello").innerHTML = VIEWER ? `<b>${esc(c.name)}</b>님<br>보장 한눈에 보기` : `<b>${esc(c.name)}</b> 고객님의<br>보장현황`;
+  $("hello").innerHTML = `<b>${esc(c.name)}</b>님<br>보장 한눈에 보기`;
   $("stCnt").innerHTML = `${A.contracts.length}<small>건</small>`;
   $("stLapse").innerHTML = `${A.lapsed.length}<small>건</small>`;
   $("stPrem").innerHTML = `${comma(A.monthly)}<small>원</small>`;
