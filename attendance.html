@@ -694,7 +694,15 @@ const DB = {
 DB.loadAll = async function () {
   const jobs = Object.keys(TABLES).map(async col => {
     const T = TABLES[col];
-    const { data, error } = await this.sb.from(T.table).select("*");
+    // 한 번에 최대 1000줄까지만 내려오기 때문에, 기록이 1000줄을 넘으면 나머지(최근 출근 기록 등)가
+    // 통째로 빠져서 "사진을 올렸는데 미등록"으로 보인다. 그래서 1000줄씩 끝까지 나눠서 받는다.
+    let data = [], error = null;
+    for (let from = 0; ; from += 1000) {
+      const res = await this.sb.from(T.table).select("*").order("id", { ascending: true }).range(from, from + 999);
+      if (res.error) { error = res.error; break; }
+      data = data.concat(res.data || []);
+      if (!res.data || res.data.length < 1000) break;
+    }
     if (error) { console.warn("load " + col, error.message); return; }
     const o = {};
     (data || []).forEach(r => { const d = rowToDoc(r); o[d.id] = d; });
