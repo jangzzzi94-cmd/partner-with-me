@@ -923,3 +923,178 @@ async function adminUpdateMarketOrderStatus(id, status){
     }, { passive: true });
   }catch(e){}
 })();
+
+/* =========================================================================
+   왼쪽 메뉴 -- 모든 페이지 공통. 어느 화면에서든 다른 기능으로 바로 갈 수 있다.
+   - 묶음(업무/기능 …)과 순서는 관리자 → 「대시보드 카드 분류 · 순서」에서 정한 값을 그대로 쓴다.
+     (site_settings 의 dashboard_card_groups / dashboard_card_order)
+   - PC(폭 1100px 이상): 왼쪽에 항상 보인다. 맨 아래 「메뉴 접기」로 숨길 수 있고, 숨기면 왼쪽 위 ☰ 로 다시 연다.
+     보이는 동안에는 각 페이지 위쪽의 네이비 줄(대시보드·프로필·로그아웃)은 메뉴와 겹치므로 숨긴다.
+   - 휴대폰·좁은 화면: 왼쪽 위 ☰ 를 누르면 옆에서 나온다.
+   - 로그인 화면 등에는 붙이지 않는다. 로그인이 안 돼 있으면 보이지 않는다.
+   ========================================================================= */
+(function wpSideNav(){
+  try{
+    if(window.__wpSideNav) return; window.__wpSideNav = true;
+    var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    var SKIP = ['', 'index.html', 'login.html', 'signup.html', 'reset-password.html', 'update-password.html', 'email-confirmed.html', 'view.html', 'mobile-app.html'];
+    if(SKIP.indexOf(page) >= 0 || typeof supabaseClient === 'undefined') return;
+    var ITEMS = {
+      history:     { i: '📋', n: '병력정리',        h: 'history.html' },
+      coverage:    { i: '📊', n: '보장분석표',      h: 'coverage.html' },
+      analysis:    { i: '🔎', n: '보장 한눈에 보기', h: 'analysis.html' },
+      family:      { i: '👨‍👩‍👧‍👦', n: '가족보장분석',    h: 'family-coverage.html' },
+      confirm:     { i: '✅', n: '3종확인서',       h: 'confirm-helper.html' },
+      customers:   { i: '👥', n: '고객리스트',      h: 'customers.html' },
+      attendance:  { i: '🗓️', n: '팀 벌금',         h: 'attendance.html' },
+      schedule:    { i: '📅', n: '일정',            h: 'schedule.html' },
+      convenience: { i: '🧰', n: '편의',            h: 'convenience.html' },
+      team:        { i: '🧑‍💼', n: '팀원관리',        h: 'team.html', sm: true }
+    };
+    var DEF = ['history', 'coverage', 'analysis', 'family', 'confirm', 'customers', 'attendance', 'schedule', 'convenience', 'team'];
+    var KEY = 'wp_side_v1', W = 240, WIDE = '(min-width:1100px)';
+    var st = { uid: '', groups: [], order: [], admin: false, sm: false, fold: {}, hidden: false };
+    try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if(j && typeof j === 'object') for(var k in st) if(k in j) st[k] = j[k]; }catch(e){}
+    function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+    var root = document.documentElement, mq = window.matchMedia ? window.matchMedia(WIDE) : { matches: true };
+    function sync(){
+      var on = !!st.uid && mq.matches && !st.hidden;
+      root.classList.toggle('wp-side', !!st.uid);
+      root.classList.toggle('wp-side-on', on);
+      if(on) root.classList.remove('wp-side-open');
+    }
+    var css = '#wpSide{position:fixed;left:0;top:0;bottom:0;width:' + W + 'px;z-index:300;background:#fff;border-right:1px solid #e3e7ef;display:none;flex-direction:column;padding:20px 12px 12px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-102%);transition:transform .22s ease;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;font-size:14.5px;line-height:1.3;color:#3a4660;box-sizing:border-box;text-align:left;}' +
+      '#wpSide *{box-sizing:border-box;}' +
+      'html.wp-side #wpSide{display:flex;}' +
+      'html.wp-side-on #wpSide,html.wp-side-open #wpSide{transform:none;}' +
+      'html.wp-side-open #wpSide{z-index:2100;box-shadow:14px 0 40px rgba(8,16,32,.25);}' +
+      '#wpSide .wps-brand{font-size:19px;font-weight:800;color:#12264a;letter-spacing:-.02em;padding:4px 12px 16px;text-decoration:none;display:block;}' +
+      '#wpSide .wps-brand span{color:#2c4f9c;}' +
+      '#wpSide a.wps-i{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:2px 0;border-radius:12px;color:#3a4660;text-decoration:none;font-weight:500;cursor:pointer;}' +
+      '#wpSide a.wps-i em{font-style:normal;width:22px;text-align:center;flex:none;font-size:16px;}' +
+      '#wpSide a.wps-i span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#wpSide a.wps-i:hover{background:#f1f4f9;}' +
+      '#wpSide a.wps-i.on{background:#12264a;color:#fff;font-weight:700;box-shadow:0 6px 16px rgba(18,38,74,.24);}' +
+      '#wpSide .wps-g{margin-top:12px;}' +
+      '#wpSide .wps-gt{display:flex;align-items:center;width:100%;border:0;background:none;padding:8px 12px 6px;font:inherit;font-size:13.5px;font-weight:800;color:#12264a;cursor:pointer;text-align:left;}' +
+      '#wpSide .wps-gt i{margin-left:auto;font-style:normal;color:#8a94a8;font-size:12px;transition:rotate .18s;}' +
+      '#wpSide .wps-g.fold .wps-gt i{rotate:-90deg;}' +
+      '#wpSide .wps-g.fold .wps-list{display:none;}' +
+      '#wpSide .wps-foot{margin-top:auto;padding-top:10px;}' +
+      '#wpSide .wps-foot::before{content:"";display:block;border-top:1px solid #e3e7ef;margin:10px 4px 8px;}' +
+      '#wpSide .wps-hide{display:none;width:100%;border:0;background:none;font:inherit;font-size:12.5px;color:#8a94a8;padding:8px 12px;text-align:left;cursor:pointer;border-radius:10px;}' +
+      '#wpSide .wps-hide:hover{background:#f1f4f9;color:#3a4660;}' +
+      '#wpSideBtn{position:fixed;left:10px;top:9px;z-index:299;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.28);background:#12264a;color:#fff;font-size:19px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 4px 12px rgba(8,16,32,.25);}' +
+      'html.wp-side:not(.wp-side-on) #wpSideBtn{display:flex;}' +
+      'html.wp-side-open #wpSideBtn{display:none;}' +
+      '#wpSideDim{position:fixed;inset:0;z-index:2090;background:rgba(8,16,32,.45);display:none;}' +
+      'html.wp-side-open #wpSideDim{display:block;}' +
+      'html.wp-side:not(.wp-side-on) .navbar,html.wp-side:not(.wp-side-on) .wpnav,html.wp-side:not(.wp-side-on) .topbar{padding-left:60px;}' +
+      '@media ' + WIDE + '{' +
+        'html.wp-side-on body{padding-left:' + W + 'px;}' +
+        'html.wp-side-on .navbar,html.wp-side-on .wpnav{display:none;}' +
+        'html.wp-side-on #app .nav{left:' + W + 'px;}' +
+        '#wpSide .wps-hide{display:block;}' +
+      '}' +
+      '@media print{#wpSide,#wpSideBtn,#wpSideDim{display:none !important;}html.wp-side-on body{padding-left:0 !important;}}' +
+      '@media (prefers-reduced-motion: reduce){#wpSide{transition:none;}}';
+    var stEl = document.createElement('style'); stEl.id = 'wpSideStyle'; stEl.textContent = css;
+    (document.head || root).appendChild(stEl);
+    sync();
+    var side = null, btn = null, dim = null;
+    function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+    function link(icon, name, href, on){
+      var a = el('a', 'wps-i' + (on ? ' on' : '')); a.href = href;
+      a.appendChild(el('em', '', icon)); a.appendChild(el('span', '', name));
+      if(on) a.setAttribute('aria-current', 'page');
+      return a;
+    }
+    function visible(id){ var it = ITEMS[id]; return !!it && (!it.sm || st.sm); }
+    function build(){
+      if(!document.body) return;
+      if(!side){
+        side = el('aside'); side.id = 'wpSide'; side.setAttribute('aria-label', '메뉴');
+        btn = el('button', '', '☰'); btn.id = 'wpSideBtn'; btn.type = 'button'; btn.setAttribute('aria-label', '메뉴 열기');
+        dim = el('div'); dim.id = 'wpSideDim';
+        document.body.appendChild(dim); document.body.appendChild(side); document.body.appendChild(btn);
+        btn.addEventListener('click', function(){
+          if(mq.matches){ st.hidden = false; save(); sync(); } else root.classList.add('wp-side-open');
+        });
+        dim.addEventListener('click', function(){ root.classList.remove('wp-side-open'); });
+        document.addEventListener('keydown', function(e){ if(e.key === 'Escape') root.classList.remove('wp-side-open'); });
+      }
+      side.innerHTML = '';
+      var brand = el('a', 'wps-brand'); brand.href = 'dashboard.html'; brand.appendChild(document.createTextNode('With ')); brand.appendChild(el('span', '', 'Partners'));
+      side.appendChild(brand);
+      side.appendChild(link('🏠', '대시보드', 'dashboard.html', page === 'dashboard.html'));
+      var used = {}, order = [];
+      (Array.isArray(st.order) ? st.order : []).concat(DEF).forEach(function(id){ if(ITEMS[id] && order.indexOf(id) < 0) order.push(id); });
+      function group(name, ids, plain){
+        ids = ids.filter(visible); if(!ids.length) return;
+        var g = el('div', 'wps-g' + (!plain && st.fold && st.fold[name] ? ' fold' : ''));
+        if(!plain){
+          var t = el('button', 'wps-gt'); t.type = 'button'; t.appendChild(document.createTextNode(name)); t.appendChild(el('i', '', '⌄'));
+          t.setAttribute('aria-expanded', g.classList.contains('fold') ? 'false' : 'true');
+          t.addEventListener('click', function(){
+            var f = !g.classList.contains('fold'); g.classList.toggle('fold', f); t.setAttribute('aria-expanded', f ? 'false' : 'true');
+            st.fold = st.fold || {}; if(f) st.fold[name] = 1; else delete st.fold[name]; save();
+          });
+          g.appendChild(t);
+        }
+        var list = el('div', 'wps-list');
+        ids.forEach(function(id){ var it = ITEMS[id]; list.appendChild(link(it.i, it.n, it.h, page === it.h)); });
+        // 지금 보고 있는 페이지가 접힌 묶음 안에 있으면 펼쳐서 보여 준다
+        if(g.classList.contains('fold') && ids.some(function(id){ return ITEMS[id].h === page; })) g.classList.remove('fold');
+        g.appendChild(list); side.appendChild(g);
+      }
+      var groups = (Array.isArray(st.groups) ? st.groups : []).filter(function(g){ return g && g.name && Array.isArray(g.cards); });
+      groups.forEach(function(g){
+        var ids = []; g.cards.forEach(function(id){ if(ITEMS[id] && !used[id]){ used[id] = true; ids.push(id); } });
+        group(g.name, ids, false);
+      });
+      var rest = order.filter(function(id){ return !used[id]; });
+      group(groups.length ? '기타' : '', rest, !groups.length);
+      if(st.admin){
+        var ga = el('div', 'wps-g'); var ta = el('div', 'wps-gt', '관리'); ta.style.cursor = 'default'; ga.appendChild(ta);
+        ga.appendChild(link('⚙️', '관리자', 'admin.html', page === 'admin.html'));
+        ga.appendChild(link('📑', '당타사한도', 'admin-limits.html', page === 'admin-limits.html'));
+        side.appendChild(ga);
+      }
+      var foot = el('div', 'wps-foot');
+      foot.appendChild(link('👤', '프로필', 'profile.html', page === 'profile.html'));
+      var out = link('↩', '로그아웃', '#', false);
+      out.addEventListener('click', function(e){ e.preventDefault(); try{ localStorage.removeItem(KEY); localStorage.removeItem('covview_last_v1'); }catch(_){} if(typeof logout === 'function') logout(); });
+      foot.appendChild(out);
+      var hide = el('button', 'wps-hide', '« 메뉴 접기'); hide.type = 'button';
+      hide.addEventListener('click', function(){ st.hidden = true; save(); sync(); });
+      foot.appendChild(hide);
+      side.appendChild(foot);
+      var cur = side.querySelector('a.on'); if(cur && cur.scrollIntoView) try{ cur.scrollIntoView({ block: 'nearest' }); }catch(e){}
+    }
+    function start(){
+      if(st.uid) build();
+      supabaseClient.auth.getSession().then(function(res){
+        var s = res && res.data && res.data.session;
+        if(!s){ st.uid = ''; sync(); if(side){ side.remove(); btn.remove(); dim.remove(); side = null; } return; }
+        var changed = st.uid !== s.user.id; st.uid = s.user.id;
+        if(changed){ st.admin = false; st.sm = false; }
+        sync(); build();
+        var jobs = [
+          (typeof getMyProfile === 'function' ? getMyProfile() : Promise.resolve(null)).then(function(p){
+            st.admin = !!p && p.role === 'admin';
+            return (typeof getMyTeamGrade === 'function' ? getMyTeamGrade(p) : Promise.resolve(null)).then(function(g){ st.sm = g === 'SM'; });
+          }, function(){}),
+          supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups']).then(function(r){
+            if(!r || r.error) return;
+            var by = {}; (r.data || []).forEach(function(x){ by[x.key] = x.value; });
+            st.order = Array.isArray(by.dashboard_card_order) ? by.dashboard_card_order : [];
+            st.groups = Array.isArray(by.dashboard_card_groups) ? by.dashboard_card_groups : [];
+          }, function(){})
+        ];
+        Promise.all(jobs).then(function(){ save(); build(); }, function(){ save(); build(); });
+      }, function(){});
+    }
+    if(mq.addEventListener) mq.addEventListener('change', sync); else if(mq.addListener) mq.addListener(sync);
+    if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  }catch(e){ try{ console.warn('side nav', e); }catch(_){} }
+})();
