@@ -933,7 +933,8 @@ async function adminUpdateMarketOrderStatus(id, status){
      내 사진은 프로필 화면에서 올린다(저장소 team-files 의 {내 uid}/profile/avatar.jpg, 본인만 볼 수 있음).
    - 위쪽 줄은 화면을 내려도 맨 위에 붙어 있고, 그 줄 왼쪽의 ☰ 를 누르면 메뉴가 옆에서 나온다(PC·휴대폰 공통).
    - PC(폭 1100px 이상): 왼쪽에 메뉴가 펼쳐져 있다. 화면을 내리면 메뉴는 화면과 함께 올라가고(따라오지 않음),
-     내려간 상태에서는 위쪽 줄의 ☰ 로 메뉴를 연다. 맨 아래 「메뉴 접기」로 아예 숨길 수도 있다.
+     내려간 상태에서는 위쪽 줄의 ☰ 로 메뉴를 연다. 맨 위에서 ☰ 나 「«」를 누르면 메뉴가 접히고,
+     접힌 상태에서는 화면 왼쪽 끝에 마우스를 대면 메뉴가 나왔다가 벗어나면 다시 들어간다(📌 로 다시 고정).
    - 휴대폰·좁은 화면: 메뉴는 숨겨져 있고 ☰ 를 누르면 나온다.
    - 로그인 화면 등에는 붙이지 않는다. 로그인이 안 돼 있으면 보이지 않는다.
    ========================================================================= */
@@ -1049,18 +1050,33 @@ async function adminUpdateMarketOrderStatus(id, status){
       '@media ' + WIDE + '{' +
         /* PC: 메뉴는 왼쪽에 펼쳐 두되 화면과 함께 올라간다(고정 아님). 왼쪽 흰 칸은 본문 배경으로 끝까지 이어 그린다 */
         'html.wp-side-on body{padding-left:' + W + 'px;background-image:linear-gradient(to right,#fff ' + (W - 1) + 'px,#e3e7ef ' + (W - 1) + 'px,#e3e7ef ' + W + 'px,rgba(255,255,255,0) ' + W + 'px);background-repeat:repeat-y;}' +
-        'html.wp-side-on:not(.wp-side-open) #wpSide{position:absolute;bottom:auto;min-height:100vh;overflow:visible;border-right:0;background:transparent;z-index:200;}' +
+        'html.wp-side-on:not(.wp-side-open):not(.wp-side-peek) #wpSide{position:absolute;bottom:auto;min-height:100vh;overflow:visible;border-right:0;background:transparent;z-index:200;}' +
         'html.wp-side-on #wpSideBtn{left:' + (W + 10) + 'px;}' +
         'html.wp-side-on #app .nav{left:' + W + 'px;}' +
         '#wpSide .wps-hide{display:block;}' +
+        'html.wp-side #wpSideEdge{display:block;}' +
       '}' +
       'html.wp-side-open #wpSide{position:fixed;bottom:0;z-index:2100;background:#fff;box-shadow:14px 0 40px rgba(8,16,32,.25);}' +
+      /* PC: 메뉴를 접어 둔 상태에서 화면 왼쪽 끝에 마우스를 대면 메뉴가 옆에서 나오고, 벗어나면 다시 들어간다 */
+      '#wpSideEdge{position:fixed;left:0;top:0;bottom:0;width:10px;z-index:298;display:none;}' +
+      'html.wp-side-peek #wpSide{position:fixed;top:0;bottom:0;min-height:0;overflow-y:auto;transform:none;z-index:2100;background:#fff;border-right:1px solid #e3e7ef;box-shadow:14px 0 40px rgba(8,16,32,.18);}' +
+      '#wpSide .wps-pin{position:absolute;right:10px;top:18px;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#8a94a8;font-size:15px;line-height:1;cursor:pointer;padding:0;}' +
+      '#wpSide .wps-pin:hover{background:#f1f4f9;color:#3a4660;}' +
+      '@media (max-width:1099px){#wpSide .wps-pin{display:none;}}' +
       '@media print{#wpSide,#wpSideBtn,#wpSideDim,#wpMenu{display:none !important;}html.wp-side-on body{padding-left:0 !important;}}' +
       '@media (prefers-reduced-motion: reduce){#wpSide{transition:none;}}';
     var stEl = document.createElement('style'); stEl.id = 'wpSideStyle'; stEl.textContent = css;
     (document.head || root).appendChild(stEl);
     sync();
-    var side = null, btn = null, dim = null;
+    var side = null, btn = null, dim = null, edge = null, peekT = null;
+    function peekOn(){
+      clearTimeout(peekT);
+      if(!mq.matches || root.classList.contains('wp-side-open')) return;
+      if(!st.hidden && (window.scrollY || 0) < 120) return;   // 메뉴가 이미 보이는 상태
+      root.classList.add('wp-side-peek');
+    }
+    function peekOff(){ clearTimeout(peekT); peekT = setTimeout(function(){ root.classList.remove('wp-side-peek'); }, 280); }
+    function setPinned(on){ st.hidden = !on; save(); clearTimeout(peekT); root.classList.remove('wp-side-open'); root.classList.remove('wp-side-peek'); sync(); build(); }
     function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
     function link(icon, name, href, on){
       var a = el('a', 'wps-i' + (on ? ' on' : '')); a.href = href;
@@ -1078,14 +1094,24 @@ async function adminUpdateMarketOrderStatus(id, status){
         document.body.appendChild(dim); document.body.appendChild(side); document.body.appendChild(btn);
         btn.addEventListener('click', function(){
           // PC에서 「메뉴 접기」로 숨겨 둔 상태면 다시 펼치고, 그 밖에는 옆에서 나오는 메뉴를 연다
-          if(mq.matches && st.hidden){ st.hidden = false; save(); sync(); } else root.classList.add('wp-side-open');
+          if(mq.matches && !st.hidden && (window.scrollY || 0) < 120) setPinned(false);
+          else { root.classList.remove('wp-side-peek'); root.classList.add('wp-side-open'); }
         });
         dim.addEventListener('click', function(){ root.classList.remove('wp-side-open'); });
+        edge = el('div'); edge.id = 'wpSideEdge'; edge.setAttribute('aria-hidden', 'true'); document.body.appendChild(edge);
+        edge.addEventListener('mouseenter', peekOn);
+        edge.addEventListener('mouseleave', peekOff);
+        side.addEventListener('mouseenter', function(){ clearTimeout(peekT); });
+        side.addEventListener('mouseleave', function(){ if(root.classList.contains('wp-side-peek')) peekOff(); });
         document.addEventListener('keydown', function(e){ if(e.key === 'Escape') root.classList.remove('wp-side-open'); });
       }
       side.innerHTML = '';
       var brand = el('a', 'wps-brand'); brand.href = 'dashboard.html'; brand.appendChild(document.createTextNode('With ')); brand.appendChild(el('span', '', 'Partners'));
       side.appendChild(brand);
+      var pin = el('button', 'wps-pin', st.hidden ? '📌' : '«'); pin.type = 'button';
+      pin.title = st.hidden ? '메뉴 고정' : '메뉴 접기'; pin.setAttribute('aria-label', pin.title);
+      pin.addEventListener('click', function(){ setPinned(!!st.hidden); });
+      side.appendChild(pin);
       side.appendChild(link('🏠', '대시보드', 'dashboard.html', page === 'dashboard.html'));
       var used = {}, order = [];
       (Array.isArray(st.order) ? st.order : []).concat(DEF).forEach(function(id){ if(ITEMS[id] && order.indexOf(id) < 0) order.push(id); });
@@ -1125,8 +1151,8 @@ async function adminUpdateMarketOrderStatus(id, status){
       var out = link('↩', '로그아웃', '#', false);
       out.addEventListener('click', function(e){ e.preventDefault(); try{ localStorage.removeItem(KEY); localStorage.removeItem('covview_last_v1'); }catch(_){} if(typeof logout === 'function') logout(); });
       foot.appendChild(out);
-      var hide = el('button', 'wps-hide', '« 메뉴 접기'); hide.type = 'button';
-      hide.addEventListener('click', function(){ st.hidden = true; save(); root.classList.remove('wp-side-open'); sync(); });
+      var hide = el('button', 'wps-hide', st.hidden ? '📌 메뉴 고정' : '« 메뉴 접기'); hide.type = 'button';
+      hide.addEventListener('click', function(){ setPinned(!!st.hidden); });
       foot.appendChild(hide);
       side.appendChild(foot);
       var cur = side.querySelector('a.on'); if(cur && cur.scrollIntoView) try{ cur.scrollIntoView({ block: 'nearest' }); }catch(e){}
@@ -1321,7 +1347,7 @@ async function adminUpdateMarketOrderStatus(id, status){
       if(st.uid) build();
       supabaseClient.auth.getSession().then(function(res){
         var s = res && res.data && res.data.session;
-        if(!s){ st.uid = ''; sync(); if(side){ side.remove(); btn.remove(); dim.remove(); side = null; } dropTop(); return; }
+        if(!s){ st.uid = ''; sync(); if(side){ side.remove(); btn.remove(); dim.remove(); if(edge) edge.remove(); side = null; } dropTop(); return; }
         var changed = st.uid !== s.user.id; st.uid = s.user.id;
         if(changed){ st.admin = false; st.sm = false; st.name = ''; st.points = null; st.role = ''; }
         sync(); build();
