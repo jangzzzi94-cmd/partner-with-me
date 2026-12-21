@@ -928,9 +928,10 @@ async function adminUpdateMarketOrderStatus(id, status){
    왼쪽 메뉴 -- 모든 페이지 공통. 어느 화면에서든 다른 기능으로 바로 갈 수 있다.
    - 묶음(업무/기능 …)과 순서는 관리자 → 「대시보드 카드 분류 · 순서」에서 정한 값을 그대로 쓴다.
      (site_settings 의 dashboard_card_groups / dashboard_card_order)
-   - PC(폭 1100px 이상): 왼쪽에 항상 보인다. 맨 아래 「메뉴 접기」로 숨길 수 있고, 숨기면 왼쪽 위 ☰ 로 다시 연다.
-     보이는 동안에는 각 페이지 위쪽의 네이비 줄(대시보드·프로필·로그아웃)은 메뉴와 겹치므로 숨긴다.
-   - 휴대폰·좁은 화면: 왼쪽 위 ☰ 를 누르면 옆에서 나온다.
+   - 위쪽 네이비 줄은 화면을 내려도 맨 위에 붙어 있고, 그 줄 왼쪽의 ☰ 를 누르면 메뉴가 옆에서 나온다(PC·휴대폰 공통).
+   - PC(폭 1100px 이상): 왼쪽에 메뉴가 펼쳐져 있다. 화면을 내리면 메뉴는 화면과 함께 올라가고(따라오지 않음),
+     내려간 상태에서는 위쪽 줄의 ☰ 로 메뉴를 연다. 맨 아래 「메뉴 접기」로 아예 숨길 수도 있다.
+   - 휴대폰·좁은 화면: 메뉴는 숨겨져 있고 ☰ 를 누르면 나온다.
    - 로그인 화면 등에는 붙이지 않는다. 로그인이 안 돼 있으면 보이지 않는다.
    ========================================================================= */
 (function wpSideNav(){
@@ -962,7 +963,7 @@ async function adminUpdateMarketOrderStatus(id, status){
     function measure(){
       try{
         var bar = document.querySelector('.navbar,.wpnav,.topbar'), h = 0;
-        if(bar && !root.classList.contains('wp-side-on') && getComputedStyle(bar).display !== 'none'){
+        if(bar && getComputedStyle(bar).display !== 'none'){
           h = bar.offsetHeight;
           root.style.setProperty('--wp-btn-top', Math.max(4, Math.round((Math.min(h, 64) - 40) / 2)) + 'px');
         }
@@ -973,14 +974,12 @@ async function adminUpdateMarketOrderStatus(id, status){
       var on = !!st.uid && mq.matches && !st.hidden;
       root.classList.toggle('wp-side', !!st.uid);
       root.classList.toggle('wp-side-on', on);
-      if(on) root.classList.remove('wp-side-open');
       measure();
     }
     var css = '#wpSide{position:fixed;left:0;top:0;bottom:0;width:' + W + 'px;z-index:300;background:#fff;border-right:1px solid #e3e7ef;display:none;flex-direction:column;padding:20px 12px 12px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-102%);transition:transform .22s ease;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;font-size:14.5px;line-height:1.3;color:#3a4660;box-sizing:border-box;text-align:left;}' +
       '#wpSide *{box-sizing:border-box;}' +
       'html.wp-side #wpSide{display:flex;}' +
       'html.wp-side-on #wpSide,html.wp-side-open #wpSide{transform:none;}' +
-      'html.wp-side-open #wpSide{z-index:2100;box-shadow:14px 0 40px rgba(8,16,32,.25);}' +
       '#wpSide .wps-brand{font-size:19px;font-weight:800;color:#12264a;letter-spacing:-.02em;padding:4px 12px 16px;text-decoration:none;display:block;}' +
       '#wpSide .wps-brand span{color:#2c4f9c;}' +
       '#wpSide a.wps-i{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:2px 0;border-radius:12px;color:#3a4660;text-decoration:none;font-weight:500;cursor:pointer;}' +
@@ -998,22 +997,27 @@ async function adminUpdateMarketOrderStatus(id, status){
       '#wpSide .wps-hide{display:none;width:100%;border:0;background:none;font:inherit;font-size:12.5px;color:#8a94a8;padding:8px 12px;text-align:left;cursor:pointer;border-radius:10px;}' +
       '#wpSide .wps-hide:hover{background:#f1f4f9;color:#3a4660;}' +
       '#wpSideBtn{position:fixed;left:10px;top:var(--wp-btn-top,8px);z-index:299;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:19px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;}' +
-      /* 메뉴가 안 보일 때(휴대폰·접었을 때)는 위쪽 네이비 줄을 화면 위에 고정하고, ☰ 버튼은 그 줄 안에 둔다 */
-      'html.wp-side:not(.wp-side-on) .navbar,html.wp-side:not(.wp-side-on) .wpnav{position:sticky;top:0;z-index:250;}' +
-      'html.wp-side:not(.wp-side-on) .sheettabs,html.wp-side:not(.wp-side-on) .sch-toolbar,html.wp-side:not(.wp-side-on) .lk-nav{top:var(--wp-top,0px);}' +
+      /* 위쪽 네이비 줄은 항상 화면 위에 고정하고, ☰ 버튼은 그 줄 안에 둔다 */
+      'html.wp-side .navbar,html.wp-side .wpnav{position:sticky;top:0;z-index:250;}' +
+      'html.wp-side .sheettabs,html.wp-side .sch-toolbar,html.wp-side .lk-nav{top:var(--wp-top,0px);}' +
       /* 보장분석표는 휴대폰에서 가로 넘침을 hidden 으로 막는데, 그러면 위쪽 고정이 안 먹는다. 같은 효과의 clip 으로 바꾼다 */
       '@media (max-width:700px){html.wp-pg-coverage,html.wp-pg-coverage body{overflow-x:clip;}}' +
-      'html.wp-side:not(.wp-side-on) #wpSideBtn{display:flex;}' +
+      'html.wp-side #wpSideBtn{display:flex;}' +
       'html.wp-side-open #wpSideBtn{display:none;}' +
       '#wpSideDim{position:fixed;inset:0;z-index:2090;background:rgba(8,16,32,.45);display:none;}' +
       'html.wp-side-open #wpSideDim{display:block;}' +
-      'html.wp-side:not(.wp-side-on) .navbar,html.wp-side:not(.wp-side-on) .wpnav,html.wp-side:not(.wp-side-on) .topbar{padding-left:60px;}' +
+      'html.wp-side .navbar,html.wp-side .wpnav,html.wp-side .topbar{padding-left:60px;}' +
       '@media ' + WIDE + '{' +
-        'html.wp-side-on body{padding-left:' + W + 'px;}' +
-        'html.wp-side-on .navbar,html.wp-side-on .wpnav{display:none;}' +
+        /* PC: 메뉴는 왼쪽에 펼쳐 두되 화면과 함께 올라간다(고정 아님). 왼쪽 흰 칸은 본문 배경으로 끝까지 이어 그린다 */
+        'html.wp-side-on body{padding-left:' + W + 'px;background-image:linear-gradient(to right,#fff ' + (W - 1) + 'px,#e3e7ef ' + (W - 1) + 'px,#e3e7ef ' + W + 'px,rgba(255,255,255,0) ' + W + 'px);background-repeat:repeat-y;}' +
+        'html.wp-side-on:not(.wp-side-open) #wpSide{position:absolute;bottom:auto;min-height:100vh;overflow:visible;border-right:0;background:transparent;z-index:200;}' +
+        'html.wp-side-on .navbar .brand,html.wp-side-on .wpnav .brand{display:none;}' +
+        'html.wp-side-on .navbar,html.wp-side-on .wpnav{justify-content:flex-end;}' +
+        'html.wp-side-on #wpSideBtn{left:' + (W + 10) + 'px;}' +
         'html.wp-side-on #app .nav{left:' + W + 'px;}' +
         '#wpSide .wps-hide{display:block;}' +
       '}' +
+      'html.wp-side-open #wpSide{position:fixed;bottom:0;z-index:2100;background:#fff;box-shadow:14px 0 40px rgba(8,16,32,.25);}' +
       '@media print{#wpSide,#wpSideBtn,#wpSideDim{display:none !important;}html.wp-side-on body{padding-left:0 !important;}}' +
       '@media (prefers-reduced-motion: reduce){#wpSide{transition:none;}}';
     var stEl = document.createElement('style'); stEl.id = 'wpSideStyle'; stEl.textContent = css;
@@ -1036,7 +1040,8 @@ async function adminUpdateMarketOrderStatus(id, status){
         dim = el('div'); dim.id = 'wpSideDim';
         document.body.appendChild(dim); document.body.appendChild(side); document.body.appendChild(btn);
         btn.addEventListener('click', function(){
-          if(mq.matches){ st.hidden = false; save(); sync(); } else root.classList.add('wp-side-open');
+          // PC에서 「메뉴 접기」로 숨겨 둔 상태면 다시 펼치고, 그 밖에는 옆에서 나오는 메뉴를 연다
+          if(mq.matches && st.hidden){ st.hidden = false; save(); sync(); } else root.classList.add('wp-side-open');
         });
         dim.addEventListener('click', function(){ root.classList.remove('wp-side-open'); });
         document.addEventListener('keydown', function(e){ if(e.key === 'Escape') root.classList.remove('wp-side-open'); });
@@ -1084,7 +1089,7 @@ async function adminUpdateMarketOrderStatus(id, status){
       out.addEventListener('click', function(e){ e.preventDefault(); try{ localStorage.removeItem(KEY); localStorage.removeItem('covview_last_v1'); }catch(_){} if(typeof logout === 'function') logout(); });
       foot.appendChild(out);
       var hide = el('button', 'wps-hide', '« 메뉴 접기'); hide.type = 'button';
-      hide.addEventListener('click', function(){ st.hidden = true; save(); sync(); });
+      hide.addEventListener('click', function(){ st.hidden = true; save(); root.classList.remove('wp-side-open'); sync(); });
       foot.appendChild(hide);
       side.appendChild(foot);
       var cur = side.querySelector('a.on'); if(cur && cur.scrollIntoView) try{ cur.scrollIntoView({ block: 'nearest' }); }catch(e){}
