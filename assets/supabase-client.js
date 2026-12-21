@@ -957,11 +957,24 @@ async function adminUpdateMarketOrderStatus(id, status){
     try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if(j && typeof j === 'object') for(var k in st) if(k in j) st[k] = j[k]; }catch(e){}
     function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
     var root = document.documentElement, mq = window.matchMedia ? window.matchMedia(WIDE) : { matches: true };
+    root.classList.add('wp-pg-' + page.replace(/\.html$/, '').replace(/[^a-z0-9-]/g, ''));
+    // 고정된 위쪽 줄의 높이를 재서, 그 아래에 붙는 것들(시트 탭 등)의 위치와 ☰ 버튼의 세로 위치를 맞춘다
+    function measure(){
+      try{
+        var bar = document.querySelector('.navbar,.wpnav,.topbar'), h = 0;
+        if(bar && !root.classList.contains('wp-side-on') && getComputedStyle(bar).display !== 'none'){
+          h = bar.offsetHeight;
+          root.style.setProperty('--wp-btn-top', Math.max(4, Math.round((Math.min(h, 64) - 40) / 2)) + 'px');
+        }
+        root.style.setProperty('--wp-top', (bar && bar.className.indexOf('topbar') < 0 ? h : 0) + 'px');
+      }catch(e){}
+    }
     function sync(){
       var on = !!st.uid && mq.matches && !st.hidden;
       root.classList.toggle('wp-side', !!st.uid);
       root.classList.toggle('wp-side-on', on);
       if(on) root.classList.remove('wp-side-open');
+      measure();
     }
     var css = '#wpSide{position:fixed;left:0;top:0;bottom:0;width:' + W + 'px;z-index:300;background:#fff;border-right:1px solid #e3e7ef;display:none;flex-direction:column;padding:20px 12px 12px;overflow-y:auto;overscroll-behavior:contain;transform:translateX(-102%);transition:transform .22s ease;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;font-size:14.5px;line-height:1.3;color:#3a4660;box-sizing:border-box;text-align:left;}' +
       '#wpSide *{box-sizing:border-box;}' +
@@ -984,7 +997,12 @@ async function adminUpdateMarketOrderStatus(id, status){
       '#wpSide .wps-foot::before{content:"";display:block;border-top:1px solid #e3e7ef;margin:10px 4px 8px;}' +
       '#wpSide .wps-hide{display:none;width:100%;border:0;background:none;font:inherit;font-size:12.5px;color:#8a94a8;padding:8px 12px;text-align:left;cursor:pointer;border-radius:10px;}' +
       '#wpSide .wps-hide:hover{background:#f1f4f9;color:#3a4660;}' +
-      '#wpSideBtn{position:fixed;left:10px;top:9px;z-index:299;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.28);background:#12264a;color:#fff;font-size:19px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:0 4px 12px rgba(8,16,32,.25);}' +
+      '#wpSideBtn{position:fixed;left:10px;top:var(--wp-btn-top,8px);z-index:299;width:40px;height:40px;border-radius:11px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:19px;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;}' +
+      /* 메뉴가 안 보일 때(휴대폰·접었을 때)는 위쪽 네이비 줄을 화면 위에 고정하고, ☰ 버튼은 그 줄 안에 둔다 */
+      'html.wp-side:not(.wp-side-on) .navbar,html.wp-side:not(.wp-side-on) .wpnav{position:sticky;top:0;z-index:250;}' +
+      'html.wp-side:not(.wp-side-on) .sheettabs,html.wp-side:not(.wp-side-on) .sch-toolbar,html.wp-side:not(.wp-side-on) .lk-nav{top:var(--wp-top,0px);}' +
+      /* 보장분석표는 휴대폰에서 가로 넘침을 hidden 으로 막는데, 그러면 위쪽 고정이 안 먹는다. 같은 효과의 clip 으로 바꾼다 */
+      '@media (max-width:700px){html.wp-pg-coverage,html.wp-pg-coverage body{overflow-x:clip;}}' +
       'html.wp-side:not(.wp-side-on) #wpSideBtn{display:flex;}' +
       'html.wp-side-open #wpSideBtn{display:none;}' +
       '#wpSideDim{position:fixed;inset:0;z-index:2090;background:rgba(8,16,32,.45);display:none;}' +
@@ -1070,6 +1088,7 @@ async function adminUpdateMarketOrderStatus(id, status){
       foot.appendChild(hide);
       side.appendChild(foot);
       var cur = side.querySelector('a.on'); if(cur && cur.scrollIntoView) try{ cur.scrollIntoView({ block: 'nearest' }); }catch(e){}
+      measure();
     }
     function start(){
       if(st.uid) build();
@@ -1095,6 +1114,9 @@ async function adminUpdateMarketOrderStatus(id, status){
       }, function(){});
     }
     if(mq.addEventListener) mq.addEventListener('change', sync); else if(mq.addListener) mq.addListener(sync);
+    window.addEventListener('resize', measure);
+    window.addEventListener('load', measure);
+    setTimeout(measure, 800);
     if(document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   }catch(e){ try{ console.warn('side nav', e); }catch(_){} }
 })();
