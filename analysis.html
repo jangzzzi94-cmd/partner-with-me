@@ -172,7 +172,9 @@ body.set-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing;}
 .ibody{padding:0 14px 10px;}
 .amts{display:flex;justify-content:space-between;font-size:13.5px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap;gap:4px 16px;}
 .amts b{font-size:14.5px;}
-.src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:8px 0;border-top:1px solid var(--line);font-size:13px;}
+.src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:8px 6px;margin:0 -6px;border:0;border-top:1px solid var(--line);font-size:13px;width:calc(100% + 12px);background:none;text-align:left;border-radius:8px;cursor:pointer;}
+.src:hover{background:var(--soft);}
+.src:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;}
 .src .raw{color:var(--muted);text-align:right;font-size:12.5px;overflow-wrap:anywhere;}
 .src .amt{color:var(--lack);font-weight:800;text-align:right;}
 .empty{color:var(--muted);font-size:13px;padding:10px 0;}
@@ -1103,11 +1105,11 @@ function itemHTML(it){
   const d = it.def;
   if(d.info){ // 합산·판정 없이 담보별 금액만
     return `<details class="item"${S.openAll ? " open" : ""}><summary><span class="nm">${esc(d.name)}</span><span class="badge none">금액만 표시</span></summary>
-      <div class="ibody">` + it.src.map(s => `<div class="src"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
-      <div><div class="raw">${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></div>`).join("") + `</div></details>`;
+      <div class="ibody">` + it.src.map(s => `<button class="src" type="button" data-contract="${s.c.id}" title="이 상품의 담보 보기"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
+      <div><div class="raw">${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></button>`).join("") + `</div></details>`;
   }
-  const src = it.src.map(s => `<div class="src"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
-    <div><div class="raw">${s.l.inferred ? '<span class="badge guess">추정</span>' : ""}${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></div>`).join("");
+  const src = it.src.map(s => `<button class="src" type="button" data-contract="${s.c.id}" title="이 상품의 담보 보기"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
+    <div><div class="raw">${s.l.inferred ? '<span class="badge guess">추정</span>' : ""}${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></button>`).join("");
   return `<details class="item"${S.openAll ? " open" : ""}><summary><span class="nm">${esc(d.name)}</span>
     ${it.status !== "ok" ? `<span class="short num">부족금액 : ${fmtMan(it.short)}</span>` : ""}<span class="badge ${it.status}">${ST[it.status]}</span></summary>
     <div class="ibody"><div class="amts"><span>권장금액 : <b class="num">${fmtMan(it.rec)}</b>${CFG.rec[d.k] != null ? " (직접 설정)" : d.guess && !VIEWER ? " (임시값)" : ""}</span><span>가입금액 : <b class="num">${fmtMan(it.have)}</b>${d.agg === "max" && it.src.length > 1 ? " (가장 큰 종 기준)" : ""}</span></div>
