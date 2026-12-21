@@ -31,6 +31,8 @@
     '#wpDock{--wpd-navy:#0f2545;font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;}',
     '#wpDock .wpd-tab{position:fixed;right:0;top:38%;z-index:9990;background:var(--wpd-navy);color:#fff;border:none;border-radius:12px 0 0 12px;padding:14px 9px;cursor:pointer;box-shadow:-4px 4px 14px rgba(15,37,69,.25);display:flex;flex-direction:column;align-items:center;gap:8px;font-family:inherit;transition:right .25s;}',
     '#wpDock .wpd-tab:hover{background:#1b3a66;}',
+    '#wpDock .wpd-tab{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .15s,box-shadow .15s,opacity .15s;}',
+    '#wpDock .wpd-tab.drag{transform:scale(1.08);transform-origin:right center;opacity:.88;box-shadow:-8px 8px 22px rgba(15,37,69,.4);cursor:grabbing;}',
     '#wpDock .wpd-tab .tx{writing-mode:vertical-rl;letter-spacing:2px;font-size:13.5px;font-weight:800;}',
     '#wpDock .wpd-tab .dot{width:9px;height:9px;border-radius:50%;background:#facc15;box-shadow:0 0 0 2px rgba(255,255,255,.35);}',
     '#wpDock .wpd-tab .dot.ok{background:#22c55e;}',
@@ -209,7 +211,49 @@
         '<div class="wpd-ft"><a href="attendance.html">팀벌금 화면에서 자세히 보기 →</a></div>' +
       '</div>';
     document.body.appendChild(root);
-    root.querySelector('.wpd-tab').addEventListener('click', function(){
+    var tab = root.querySelector('.wpd-tab');
+    /* 꾹 누르면(약 0.35초) 버튼이 살짝 커지고, 그대로 위아래로 끌어 위치를 바꿀 수 있다. 위치는 이 기기에 기억한다. */
+    var POSKEY = 'wp_dock_pos_v1', dg = null, justDragged = false;
+    function clampTop(y){ var h = tab.offsetHeight || 90; return Math.max(64, Math.min((window.innerHeight || 600) - h - 12, y)); }
+    function applyPos(){
+      try{
+        var r = parseFloat(localStorage.getItem(POSKEY));
+        if(!(r >= 0 && r <= 1)) return;
+        tab.style.top = clampTop(Math.round(r * (window.innerHeight || 600) - (tab.offsetHeight || 90) / 2)) + 'px'; tab.style.bottom = 'auto';
+      }catch(e){}
+    }
+    function endDrag(saveIt){
+      if(!dg) return; clearTimeout(dg.t);
+      if(dg.on){
+        tab.classList.remove('drag'); justDragged = true; setTimeout(function(){ justDragged = false; }, 400);
+        if(saveIt){ try{ var b = tab.getBoundingClientRect(); localStorage.setItem(POSKEY, String(((b.top + b.height / 2) / (window.innerHeight || 600)).toFixed(4))); }catch(e){} }
+      }
+      try{ tab.releasePointerCapture(dg.id); }catch(e){}
+      dg = null;
+    }
+    tab.addEventListener('pointerdown', function(e){
+      if(e.button > 0 || root.classList.contains('open')) return;
+      var b = tab.getBoundingClientRect();
+      dg = { id: e.pointerId, x: e.clientX, y: e.clientY, off: e.clientY - b.top, on: false, t: 0 };
+      dg.t = setTimeout(function(){
+        if(!dg) return; dg.on = true; tab.classList.add('drag');
+        try{ tab.setPointerCapture(dg.id); }catch(_){}
+        try{ if(navigator.vibrate) navigator.vibrate(15); }catch(_){}
+      }, e.pointerType === 'mouse' ? 250 : 350);
+    });
+    tab.addEventListener('pointermove', function(e){
+      if(!dg || e.pointerId !== dg.id) return;
+      if(!dg.on){ if(Math.abs(e.clientX - dg.x) > 10 || Math.abs(e.clientY - dg.y) > 10) endDrag(false); return; }
+      e.preventDefault();
+      tab.style.top = clampTop(e.clientY - dg.off) + 'px'; tab.style.bottom = 'auto';
+    });
+    tab.addEventListener('pointerup', function(){ endDrag(true); });
+    tab.addEventListener('pointercancel', function(){ endDrag(true); });
+    tab.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    window.addEventListener('resize', applyPos);
+    applyPos();
+    tab.addEventListener('click', function(e){
+      if(justDragged){ e.preventDefault(); return; }
       var open = !root.classList.contains('open');
       root.classList.toggle('open', open);
       if(open) refresh(); // 열 때마다 최신 상태로(다른 탭·휴대폰에서 체크했을 수 있음)
