@@ -125,8 +125,15 @@ button.ccard:hover{border-color:var(--muted);}
 .set-h{font-size:17px;margin:0;}
 .mini{border:1px solid var(--line);background:var(--surface);border-radius:6px;font-size:11.5px;font-weight:500;color:var(--muted);padding:2px 8px;margin-left:6px;}
 .set-list{border:1px solid var(--line);border-radius:10px;overflow:hidden;}
-.set-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(110px,auto);align-items:center;gap:6px 14px;padding:9px 12px;border-top:1px solid var(--line);}
+.set-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto minmax(110px,auto);background:var(--surface);align-items:center;gap:6px 14px;padding:9px 12px;border-top:1px solid var(--line);}
 .set-row:first-child{border-top:0;}
+.set-grip{display:flex;flex-direction:column;justify-content:center;gap:4px;width:30px;height:34px;padding:0 6px;cursor:grab;touch-action:none;border-radius:6px;-webkit-tap-highlight-color:transparent;}
+.set-grip i{display:block;height:2px;border-radius:2px;background:var(--muted);}
+.set-grip:hover i,.set-grip:focus-visible i{background:var(--ink);}
+.set-grip:focus-visible{outline:2px solid var(--gold);}
+.set-row.dragging{position:relative;z-index:3;box-shadow:0 8px 22px rgba(10,12,18,.22);border-radius:8px;border-top-color:transparent;}
+.set-row.dragging .set-grip{cursor:grabbing;}
+body.set-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing;}
 .set-row.off .set-on span,.set-row.off .set-rec,.set-row.off .set-view{opacity:.45;}
 .set-on{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0;}
 .set-on input{accent-color:var(--accent);width:17px;height:17px;flex:none;}
@@ -257,7 +264,7 @@ td.r,th.r{text-align:right;white-space:nowrap;}
   .item > summary{flex-wrap:wrap;gap:4px 8px;padding:10px 12px;} .item > summary .nm{flex:1 1 100%;}
   .ccard{grid-template-columns:1fr;} .cc-r{border-left:0;border-top:1px solid var(--line);}
   .cright b{display:inline;margin-right:8px;}
-  .set-row{grid-template-columns:1fr;} .set-view{text-align:left;}
+  .set-row{grid-template-columns:30px minmax(0,1fr);} .set-row > .set-grip{grid-row:1 / span 3;align-self:center;} .set-row > :not(.set-grip){grid-column:2;} .set-view{text-align:left;}
 }
 .wpnav{display:flex;align-items:center;justify-content:space-between;gap:12px;height:46px;padding:0 max(18px,env(safe-area-inset-right,0px)) 0 max(18px,env(safe-area-inset-left,0px));background:#0a1a30;color:#fff;}
 .wpnav a{color:#fff;text-decoration:none;font-size:13.5px;opacity:.9;}
@@ -700,9 +707,62 @@ async function readPdf(file){
 
 /* ===================== 설정 (담보별 표시 여부 · 권장금액) — 이 브라우저에만 저장 ===================== */
 const CFG_KEY = "covview_cfg_v1";
-let CFG = { hide: {}, rec: {} };
-try{ const j = JSON.parse(localStorage.getItem(CFG_KEY) || "null"); if(j && typeof j === "object") CFG = { hide: j.hide || {}, rec: j.rec || {} }; }catch(e){}
-function saveCfg(){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){} }
+// hide: 표시 끈 담보, rec: 직접 정한 권장금액(만원), order: 보장 그룹별 담보 순서(직접 바꾼 그룹만)
+function cfgNorm(j){
+  const o = { hide: {}, rec: {}, order: {} };
+  if(j && typeof j === "object"){
+    if(j.hide && typeof j.hide === "object") o.hide = j.hide;
+    if(j.rec && typeof j.rec === "object") o.rec = j.rec;
+    if(j.order && typeof j.order === "object") Object.keys(j.order).forEach(c => { if(Array.isArray(j.order[c])) o.order[c] = j.order[c].filter(k => typeof k === "string"); });
+  }
+  return o;
+}
+let CFG = cfgNorm(null);
+try{ CFG = cfgNorm(JSON.parse(localStorage.getItem(CFG_KEY) || "null")); }catch(e){}
+let cfgTouched = false;
+function saveCfg(){ cfgTouched = true; try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){} cfgPush(); }
+// 기본 순서(직접 바꾸지 않은 그룹). 여기 없는 그룹은 담보 정의 순서 그대로.
+const DEFAULT_ORDER = {
+  cancer: ["ca_gen", "ca_small", "ca_total"],
+  surgery: ["sg_dis", "sg_inj", "sg_cancer", "sg_jong_dis", "sg_jong_inj", "sg_brain", "sg_heart"],
+};
+// 그 그룹의 담보를 화면에 보일 순서대로. 순서 목록에 없는 담보(나중에 추가된 것)는 뒤에 붙는다.
+function orderedItems(c){
+  const ord = (CFG.order && CFG.order[c]) || DEFAULT_ORDER[c] || [];
+  const pos = k => { const i = ord.indexOf(k); return i < 0 ? 1000 : i; };
+  return CATS[c].items.map((d, i) => [d, i]).sort((a, b) => (pos(a[0].k) - pos(b[0].k)) || (a[1] - b[1])).map(x => x[0]);
+}
+/* 회원별 설정 저장: 로그인돼 있으면 저장소 team-files 의 {내 uid}/bohan/settings.json 에도 저장해서
+   어느 기기에서 들어와도 그 회원의 설정(표시 담보·권장금액·순서)이 그대로 나온다. 로그인이 없으면 이 브라우저에만 저장. */
+const CFG_REMOTE = { BUCKET: "team-files", FILE: "bohan/settings.json" };
+let cfgPushTimer = null;
+function cfgPush(){
+  if(typeof HAS_DB === "undefined" || !HAS_DB || VIEWER) return;
+  clearTimeout(cfgPushTimer);
+  cfgPushTimer = setTimeout(async () => {
+    try{
+      const { data: { session } } = await supabaseClient.auth.getSession(); if(!session) return;
+      const path = session.user.id + "/" + CFG_REMOTE.FILE, st = supabaseClient.storage.from(CFG_REMOTE.BUCKET);
+      try{ await st.remove([path]); }catch(e){}
+      const up = await st.upload(path, new Blob([JSON.stringify({ v: 1, saved_at: new Date().toISOString(), cfg: CFG })], { type: "application/json" }), { contentType: "application/json", upsert: false, cacheControl: "0" });
+      if(up.error) console.warn("설정 저장 실패:", up.error);
+    }catch(e){ console.warn("설정 저장 실패:", e); }
+  }, 700);
+}
+async function cfgPull(){
+  if(!HAS_DB || VIEWER) return;
+  try{
+    const { data: { session } } = await supabaseClient.auth.getSession(); if(!session) return;
+    const su = await supabaseClient.storage.from(CFG_REMOTE.BUCKET).createSignedUrl(session.user.id + "/" + CFG_REMOTE.FILE, 60);
+    if(su.error || !su.data || !su.data.signedUrl) return;       // 아직 저장한 적 없음 → 지금 값 그대로
+    const r = await fetch(su.data.signedUrl, { cache: "no-store" }); if(!r.ok) return;
+    const j = await r.json();
+    if(!j || !j.cfg || cfgTouched) return;                        // 불러오는 사이에 사용자가 바꿨으면 그쪽이 우선
+    CFG = cfgNorm(j.cfg);
+    try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){}
+    reanalyze(); render();
+  }catch(e){ console.warn("설정 불러오기 실패:", e); }
+}
 function recOf(def){ const v = CFG.rec[def.k]; return (typeof v === "number" && isFinite(v) && v >= 0) ? v : def.rec; }
 function isShown(def){ return !CFG.hide[def.k]; }
 
@@ -737,7 +797,7 @@ function analyze(data){
   });
   const cats = {};
   CAT_ORDER.forEach(c => {
-    const all = CATS[c].items.filter(isShown).map(d => items[d.k]);   // 설정에서 끈 담보는 진단·건수에서 뺀다
+    const all = orderedItems(c).filter(isShown).map(d => items[d.k]);   // 설정에서 끈 담보는 진단·건수에서 뺀다
     const list = all.filter(x => !x.def.info || x.src.length);          // 금액만 나열하는 담보는 가입한 게 있을 때만 보인다
     const judged = list.filter(x => !x.def.info);
     const have = judged.reduce((s, x) => s + Math.min(x.have, x.rec), 0), rec = judged.reduce((s, x) => s + x.rec, 0);
@@ -892,6 +952,70 @@ function countUpStats(A){
     if(k < 1) requestAnimationFrame(step);
   })(t0);
 }
+/* 설정에서 담보 순서 바꾸기: 줄 세 개(≡)를 잡고 끌면 그 그룹 안에서 자리가 바뀐다.
+   끄는 동안 다른 담보는 미리 비켜 주고, 손을 떼면 그 순서가 저장된다. 키보드는 손잡이에서 위·아래 화살표. */
+(function(){
+  let d = null;   // { row, list, id, lastY }
+  const rowsOf = list => Array.from(list.children).filter(el => el.classList.contains("set-row"));
+  function slide(el, fromTop){
+    if(!MOTION_OK || !el.animate) return;
+    const dy = fromTop - el.getBoundingClientRect().top;
+    if(Math.abs(dy) > 1) el.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+  function commit(list){
+    const c = list.dataset.setcat; if(!c) return;
+    CFG.order = CFG.order || {}; CFG.order[c] = rowsOf(list).map(el => el.dataset.key);
+    saveCfg(); reanalyze();
+  }
+  document.addEventListener("pointerdown", e => {
+    const g = e.target.closest && e.target.closest(".set-grip"); if(!g || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const row = g.closest(".set-row"), list = row && row.parentElement; if(!list) return;
+    e.preventDefault();
+    d = { row, list, id: e.pointerId, lastY: e.clientY, grabY: e.clientY, startTop: row.getBoundingClientRect().top, shift: 0, moved: false };
+    try{ g.setPointerCapture(e.pointerId); }catch(_){}
+    row.classList.add("dragging"); document.body.classList.add("set-dragging");
+  });
+  document.addEventListener("pointermove", e => {
+    if(!d || e.pointerId !== d.id) return;
+    e.preventDefault();
+    d.lastY = e.clientY;
+    // 이웃 담보의 가운데를 넘어가면 자리를 바꾼다(이웃은 미끄러지며 비켜 준다)
+    for(let guard = 0; guard < 40; guard++){
+      const prev = d.row.previousElementSibling, next = d.row.nextElementSibling;
+      d.row.style.transform = "";
+      const r = d.row.getBoundingClientRect();
+      if(prev && prev.classList.contains("set-row") && e.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2){
+        const t = prev.getBoundingClientRect().top; d.list.insertBefore(d.row, prev); slide(prev, t); d.moved = true; continue;
+      }
+      if(next && next.classList.contains("set-row") && e.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2){
+        const t = next.getBoundingClientRect().top; d.list.insertBefore(next, d.row); slide(next, t); d.moved = true; continue;
+      }
+      // 끄는 줄은 손가락을 따라오되 그룹 밖으로는 나가지 않는다
+      const lr = d.list.getBoundingClientRect(), want = e.clientY - d.grabY + d.startTop;
+      const top = Math.max(lr.top, Math.min(lr.bottom - r.height, want));
+      d.row.style.transform = "translateY(" + (top - r.top) + "px)";
+      break;
+    }
+    if(e.clientY < 70) window.scrollBy(0, -14); else if(e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+  }, { passive: false });
+  function end(e){
+    if(!d || (e && e.pointerId !== d.id)) return;
+    const x = d; d = null;
+    x.row.style.transform = ""; x.row.classList.remove("dragging"); document.body.classList.remove("set-dragging");
+    if(x.moved) commit(x.list);
+  }
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+  document.addEventListener("keydown", e => {
+    const g = e.target.closest && e.target.closest(".set-grip"); if(!g || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    const row = g.closest(".set-row"), list = row.parentElement, sib = e.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling;
+    if(!sib || !sib.classList.contains("set-row")) return;
+    e.preventDefault();
+    const t1 = row.getBoundingClientRect().top, t2 = sib.getBoundingClientRect().top;
+    if(e.key === "ArrowUp") list.insertBefore(row, sib); else list.insertBefore(sib, row);
+    slide(row, t1); slide(sib, t2); commit(list); g.focus();
+  });
+})();
 // 정렬을 바꾸면 각 계약 카드가 새 자리로 미끄러져 간다
 function sortWithMotion(change){
   const before = {}; document.querySelectorAll("#view .ccard[data-contract]").forEach(el => { before[el.dataset.contract] = el.getBoundingClientRect().top; });
@@ -1016,18 +1140,18 @@ function viewDiag(A){
     <div class="opts"><label><input type="checkbox" id="optGap"${S.onlyGap ? " checked" : ""}> 부족/미가입만 보기</label><label><input type="checkbox" id="optOpen"${S.openAll ? " checked" : ""}> 모두 펼치기</label></div>` + body;
 }
 function viewSettings(A){
-  let h = `<div class="set-top"><div><h2 class="set-h">설정</h2><p class="sub" style="margin:2px 0 0">진단/상세에 표시할 담보를 고르고, 담보마다 권장금액을 바꿀 수 있습니다. 바꾸면 바로 반영되고 이 브라우저에 저장됩니다.</p></div>
+  let h = `<div class="set-top"><div><h2 class="set-h">설정</h2><p class="sub" style="margin:2px 0 0">진단/상세에 표시할 담보를 고르고, 담보마다 권장금액을 바꿀 수 있습니다. 왼쪽 줄 세 개(≡)를 끌면 순서가 바뀝니다. 바꾸면 바로 반영되고 저장됩니다.</p></div>
     <button class="chip" type="button" data-act="cfg-reset">처음 값으로 되돌리기</button></div>`;
   GROUPS.forEach(g => g.cats.forEach(c => {
-    h += `<div class="catname">${esc(CATS[c].name)} <button class="mini" type="button" data-cfgall="${c}" data-on="1">모두 표시</button><button class="mini" type="button" data-cfgall="${c}" data-on="0">모두 숨김</button></div><div class="set-list">` +
-      CATS[c].items.map(d => {
+    h += `<div class="catname">${esc(CATS[c].name)} <button class="mini" type="button" data-cfgall="${c}" data-on="1">모두 표시</button><button class="mini" type="button" data-cfgall="${c}" data-on="0">모두 숨김</button></div><div class="set-list" data-setcat="${c}">` +
+      orderedItems(c).map(d => {
         const on = isShown(d), cur = recOf(d), changed = CFG.rec[d.k] != null && CFG.rec[d.k] !== d.rec;
-        return `<div class="set-row${on ? "" : " off"}"><label class="set-on"><input type="checkbox" id="cfg-on-${d.k}" data-cfgon="${d.k}"${on ? " checked" : ""}> <span>${esc(d.name)}</span></label>
+        return `<div class="set-row${on ? "" : " off"}" data-key="${d.k}"><span class="set-grip" role="button" tabindex="0" aria-label="${esc(d.name)} 순서 바꾸기 (끌어서 이동, 키보드는 위·아래 화살표)" title="끌어서 순서 바꾸기"><i></i><i></i><i></i></span><label class="set-on"><input type="checkbox" id="cfg-on-${d.k}" data-cfgon="${d.k}"${on ? " checked" : ""}> <span>${esc(d.name)}</span></label>
           ${d.info ? `<span class="set-rec">권장금액 없음</span><span class="set-view">담보별 금액만 표시</span>` : `<label class="set-rec" for="cfg-rec-${d.k}">권장금액 <input type="number" inputmode="numeric" min="0" step="1" id="cfg-rec-${d.k}" data-cfgrec="${d.k}" value="${cur}"> 만원</label>
           <span class="set-view num">${fmtMan(cur)}${changed ? " · 기본 " + fmtMan(d.rec) : d.guess ? " · 임시값" : ""}</span>`}</div>`;
       }).join("") + `</div>`;
   }));
-  return h + `<p class="note">권장금액은 만원 단위로 적습니다(1억 = 10000). 표시를 끈 담보는 진단 칸, 보장상세, 미가입·부족·충분 건수에서 빠집니다. 설정은 지금 쓰는 이 브라우저에만 저장돼서, 다른 기기에서는 다시 설정해야 합니다.</p>`;
+  return h + `<p class="note">권장금액은 만원 단위로 적습니다(1억 = 10000). 표시를 끈 담보는 진단 칸, 보장상세, 미가입·부족·충분 건수에서 빠집니다. ${HAS_DB ? "설정은 회원마다 따로 저장돼서, 다른 기기에서 로그인해도 그대로 나옵니다." : "설정은 지금 쓰는 이 브라우저에만 저장됩니다."}</p>`;
 }
 function reanalyze(){ if(S.A) S.A = analyze(S.A.data); }
 function openContract(id, kind){
@@ -1096,7 +1220,7 @@ document.addEventListener("click", e => {
   else if(t.dataset.kind){ openContract(Number(t.dataset.id), t.dataset.kind); histPush(true); }
   else if(t.dataset.act === "close"){ userCloseOvl(); }
   else if(t.id === "btnClear"){ closeOvl(); S.A = null; S.share = null; S.fileName = ""; S.view = "status"; S.sub = "diag"; S.cat = "all"; S.onlyGap = false; lastClear(); $("log").textContent = ""; render(); histPush(true); }
-  else if(t.dataset.act === "cfg-reset"){ CFG = { hide: {}, rec: {} }; saveCfg(); reanalyze(); render(); }
+  else if(t.dataset.act === "cfg-reset"){ CFG = cfgNorm(null); saveCfg(); reanalyze(); render(); }
   else if(t.dataset.cfgall){ CATS[t.dataset.cfgall].items.forEach(d => { if(t.dataset.on === "1") delete CFG.hide[d.k]; else CFG.hide[d.k] = true; }); saveCfg(); reanalyze(); render(); }
   else if(t.dataset.act === "gap"){ S.view = "diag"; S.sub = "detail"; S.cat = "all"; S.onlyGap = true; render(); histPush(); }
 });
@@ -1279,7 +1403,7 @@ async function shareMake(){
   const keep = S.share && S.share.uid === uid ? S.share : null;
   const id = keep ? keep.id : shareRand();
   const path = uid + "/" + SHARE.DIR + "/" + id + ".json";
-  const payload = { v: 1, saved_at: new Date().toISOString(), data: S.A.data, cfg: { hide: CFG.hide || {}, rec: CFG.rec || {} } };
+  const payload = { v: 1, saved_at: new Date().toISOString(), data: S.A.data, cfg: CFG };
   const st = supabaseClient.storage.from(SHARE.BUCKET);
   try{ await st.remove([path]); }catch(e){}
   const up = await st.upload(path, new Blob([JSON.stringify(payload)], { type: "application/json" }), { contentType: "application/json", upsert: false, cacheControl: "0" });
@@ -1343,7 +1467,7 @@ async function viewerLoad(){
     if(!r.ok) throw new Error("gone");
     const o = await r.json();
     if(!o || !o.data || !Array.isArray(o.data.tables)) throw new Error("bad data");
-    if(o.cfg && typeof o.cfg === "object") CFG = { hide: o.cfg.hide || {}, rec: o.cfg.rec || {} };
+    if(o.cfg && typeof o.cfg === "object") CFG = cfgNorm(o.cfg);
     S.A = analyze(o.data); S.view = "status"; S.countUp = true; S.viewMsg = "";
     document.title = shareTitle();
     render(); histPush(true);
@@ -1388,6 +1512,7 @@ if(VIEWER){
   render();
   histPush(true);
   svInitFromUrl();
+  cfgPull();
 }
 </script>
 <script>
