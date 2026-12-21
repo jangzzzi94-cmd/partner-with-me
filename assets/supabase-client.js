@@ -1366,6 +1366,12 @@ async function adminUpdateMarketOrderStatus(id, status){
         ];
         Promise.all(jobs).then(function(){ save(); build(); }, function(){ save(); build(); });
         avCheck();
+        // 일마감 버튼(오른쪽)을 직접 넣지 않은 화면에도 붙인다. 팀 벌금 화면은 자체 일마감이 있어 제외.
+        try{
+          if(page !== 'attendance.html' && !window.__wpClosingDock && !document.querySelector('script[src*="closing-dock"]')){
+            var ds = document.createElement('script'); ds.src = 'assets/closing-dock.js'; ds.async = true; document.body.appendChild(ds);
+          }
+        }catch(e){}
         if(page === 'dashboard.html' && location.hash === '#rules') setTimeout(function(){ var rb = document.getElementById('showRulesBtn'); if(rb) rb.click(); }, 700);
       }, function(){});
     }

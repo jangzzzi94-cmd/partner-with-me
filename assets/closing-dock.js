@@ -1,5 +1,5 @@
 /* =========================================================================
-   📋 일마감 도크 — PC 화면 오른쪽에 항상 붙어 있는 버튼.
+   📋 일마감 도크 — 화면 오른쪽에 항상 붙어 있는 버튼(PC·휴대폰 공통).
    누르면 오른쪽에서 창이 열려, 팀벌금(attendance.html)의 "오늘 일마감 체크리스트"를
    어느 페이지에서든 보고 체크·저장할 수 있다. 본인 것만 보인다.
 
@@ -10,7 +10,8 @@
    인정 시간 안에 저장하면 closingSavedAt이 찍혀서 일마감 완료로 인정된다(팀벌금과 같은 규칙).
 
    필요: assets/supabase-client.js (supabaseClient, updateMyAttendanceChecklist)
-   휴대폰·앱(폭 760px 이하)에서는 숨긴다. 팀벌금 화면 자체에서는 붙이지 않는다.
+   휴대폰·앱(폭 760px 이하)에서도 오른쪽 아래에 작은 버튼으로 붙고, 누르면 창이 화면 가득 열린다.
+   팀벌금 화면 자체에서는 붙이지 않는다. 이 파일을 직접 넣지 않은 화면에는 supabase-client.js 가 대신 불러온다.
    ========================================================================= */
 (function(){
   if(window.__wpClosingDock) return;
@@ -69,7 +70,8 @@
     '#wpDock .empty{font-size:13px;color:#64748b;line-height:1.7;text-align:center;padding:18px 6px;}',
     '#wpDock .wpd-ft{padding:10px 16px 16px;border-top:1px solid #e5e9f0;font-size:12.5px;}',
     '#wpDock .wpd-ft a{color:#2b6fd6;text-decoration:none;font-weight:700;}',
-    '@media (max-width:760px){#wpDock{display:none !important;}}',
+    /* 휴대폰·앱: 오른쪽 끝에 작은 버튼으로 붙이고, 누르면 창이 화면 가득 열린다 */
+    '@media (max-width:760px){#wpDock .wpd-tab{top:auto;bottom:calc(96px + env(safe-area-inset-bottom,0px));padding:10px 6px;gap:6px;border-radius:10px 0 0 10px;opacity:.94;}#wpDock .wpd-tab .tx{font-size:12px;letter-spacing:1px;}#wpDock .wpd-pnl{width:100%;max-width:100vw;padding-bottom:env(safe-area-inset-bottom,0px);}#wpDock.open .wpd-tab{display:none;}#wpDock .wpd-hd .x{font-size:28px;padding:4px 10px;}#wpDock .ck{padding:10px 4px;font-size:15px;}#wpDock .ck .bx{width:24px;height:24px;}}',
     '@media print{#wpDock{display:none !important;}}'
   ].join('\n');
 
