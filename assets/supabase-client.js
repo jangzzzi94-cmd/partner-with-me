@@ -909,7 +909,7 @@ async function adminUpdateMarketOrderStatus(id, status){
       ':where(.modal-card,.md-card,.cm-card,.dxm-card){animation:wpPopIn .2s cubic-bezier(.2,.85,.3,1.15);}' +
       '}' +
       '@media (hover:hover) and (prefers-reduced-motion: no-preference){' +
-      '.feature-card:hover{background-image:radial-gradient(circle 170px at var(--wp-mx,50%) var(--wp-my,50%),rgba(201,162,75,.17),rgba(201,162,75,0) 72%);}' +
+      '.feature-card:hover{background-image:radial-gradient(circle 170px at var(--wp-mx,50%) var(--wp-my,50%),rgba(28,58,110,.11),rgba(28,58,110,0) 72%);}' +
       '}';
     var st = document.createElement('style'); st.id = 'wpMotionStyle'; st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
