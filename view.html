@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>보장 한눈에 보기</title>
-<meta name="robots" content="noindex,nofollow">
 <meta property="og:title" content="보장 한눈에 보기">
 <meta property="og:description" content="가입하신 보험의 보장 내용을 한눈에 확인하세요.">
 <meta property="og:type" content="website">
@@ -1425,7 +1424,7 @@ async function shareMake(){
   }
   S.share = { uid, id, token, exp }; lastSave();
   const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
-  return { url: base + "view.html#p=" + uid + "/" + id + "&t=" + encodeURIComponent(token), days: Math.max(1, Math.round((exp - now) / 86400000)) };
+  return { url: base + "view.html?v=3#p=" + uid + "/" + id + "&t=" + encodeURIComponent(token), days: Math.max(1, Math.round((exp - now) / 86400000)) };
 }
 async function copyText(t){
   try{ if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(t); return true; } }catch(e){}

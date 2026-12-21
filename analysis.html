@@ -1421,7 +1421,7 @@ async function shareMake(){
   }
   S.share = { uid, id, token, exp }; lastSave();
   const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
-  return { url: base + "view.html#p=" + uid + "/" + id + "&t=" + encodeURIComponent(token), days: Math.max(1, Math.round((exp - now) / 86400000)) };
+  return { url: base + "view.html?v=3#p=" + uid + "/" + id + "&t=" + encodeURIComponent(token), days: Math.max(1, Math.round((exp - now) / 86400000)) };
 }
 async function copyText(t){
   try{ if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(t); return true; } }catch(e){}
