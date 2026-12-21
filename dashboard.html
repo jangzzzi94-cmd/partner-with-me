@@ -150,24 +150,6 @@ try{ new MutationObserver(function(){ window.__syncDashGroups(); }).observe(docu
 try{ fetch('analysis.html', { method: 'HEAD', cache: 'no-store' }).then(function(r){ if(r.ok){ var c = document.getElementById('analysisCard'); if(c) c.style.display = ''; } }, function(){}); }catch(e){}
 </script>
 
-<div style="margin-top:36px;">
-<h2 style="font-size:18px;color:var(--navy-950);margin:0 0 14px;">포인트 순위</h2>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;">
-  <div class="auth-card" style="max-width:100%;padding:24px 22px;">
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
-      <h3 style="font-size:15px;margin:0 0 4px;color:var(--navy-950);">🏆 누적 포인트 순위</h3>
-      <button type="button" class="btn-ghost" id="showCumulativeRewardBtn" style="flex:none;font-size:12px;padding:6px 10px;">🎁 누적포인트 상품</button>
-    </div>
-    <p class="sub" style="margin:0 0 12px;font-size:12.5px;">여태까지 쌓은 포인트(사용한 포인트도 포함) 기준입니다. 5위까지 바로 보이고, 스크롤하면 전체 회원을 볼 수 있습니다.</p>
-    <div id="cumulativeRankingList" style="max-height:224px;overflow-y:auto;">불러오는 중...</div>
-  </div>
-  <div class="auth-card" style="max-width:100%;padding:24px 22px;">
-    <h3 style="font-size:15px;margin:0 0 4px;color:var(--navy-950);">💰 현재 포인트 순위</h3>
-    <p class="sub" style="margin:0 0 12px;font-size:12.5px;">지금 보유하고 있는 포인트 기준입니다. 5위까지 바로 보이고, 스크롤하면 전체 회원을 볼 수 있습니다.</p>
-    <div id="currentRankingList" style="max-height:224px;overflow-y:auto;">불러오는 중...</div>
-  </div>
-</div>
-</div>
 </div>
 
 <div id="ruleModalOverlay" class="modal-overlay" style="display:none">
@@ -178,18 +160,6 @@ try{ fetch('analysis.html', { method: 'HEAD', cache: 'no-store' }).then(function
     </div>
     <div class="modal-body">
       <div id="ruleModalRows">불러오는 중...</div>
-    </div>
-  </div>
-</div>
-
-<div id="cumulativeRewardModalOverlay" class="modal-overlay" style="display:none">
-  <div class="modal-card" style="max-width:480px;">
-    <div class="modal-header">
-      <h2>누적포인트 상품</h2>
-      <button type="button" class="modal-close" id="cumulativeRewardModalClose" aria-label="닫기">&times;</button>
-    </div>
-    <div class="modal-body">
-      <div id="cumulativeRewardModalContent" style="white-space:pre-wrap;font-size:14px;line-height:1.6;color:var(--navy-950);">불러오는 중...</div>
     </div>
   </div>
 </div>
@@ -314,100 +284,6 @@ document.getElementById('ruleModalClose').addEventListener('click', closeRuleMod
 document.getElementById('ruleModalOverlay').addEventListener('click', function(e){
   if(e.target === this) closeRuleModal();
 });
-
-// "누적포인트 상품" 버튼 -- 누적 포인트 순위 카드 안에 있으며, 관리자가 admin.html에서
-// 적어둔 안내 문구(특정 누적 포인트를 달성하면 무엇을 주는지)를 그대로 보여준다.
-async function openCumulativeRewardModal(){
-  document.getElementById('cumulativeRewardModalOverlay').style.display = 'flex';
-  const wrap = document.getElementById('cumulativeRewardModalContent');
-  wrap.textContent = '불러오는 중...';
-  let content = '';
-  try{
-    if(typeof getCumulativeRewardInfo === 'function'){
-      content = await getCumulativeRewardInfo();
-    }
-  }catch(e){
-    console.error('누적포인트 상품 안내 불러오기 실패', e);
-  }
-  wrap.textContent = content && content.trim() ? content : '등록된 안내가 없습니다.';
-}
-function closeCumulativeRewardModal(){
-  document.getElementById('cumulativeRewardModalOverlay').style.display = 'none';
-}
-document.getElementById('showCumulativeRewardBtn').addEventListener('click', openCumulativeRewardModal);
-document.getElementById('cumulativeRewardModalClose').addEventListener('click', closeCumulativeRewardModal);
-document.getElementById('cumulativeRewardModalOverlay').addEventListener('click', function(e){
-  if(e.target === this) closeCumulativeRewardModal();
-});
-
-function renderRankingRows(containerId, rows, valueKey){
-  const wrap = document.getElementById(containerId);
-  wrap.innerHTML = '';
-  if(!rows || rows.length === 0){
-    wrap.textContent = '표시할 순위가 없습니다.';
-    return;
-  }
-  rows.forEach(function(row, idx){
-    const item = document.createElement('div');
-    item.style.display = 'flex';
-    item.style.alignItems = 'center';
-    item.style.justifyContent = 'space-between';
-    item.style.gap = '10px';
-    item.style.padding = '9px 2px';
-    item.style.borderBottom = '1px solid var(--line)';
-    item.style.fontSize = '13.5px';
-
-    const left = document.createElement('div');
-    left.style.display = 'flex';
-    left.style.alignItems = 'center';
-    left.style.gap = '10px';
-
-    const rankSpan = document.createElement('span');
-    rankSpan.style.fontWeight = '700';
-    rankSpan.style.color = (idx < 3) ? 'var(--navy-900)' : 'var(--muted)';
-    rankSpan.style.minWidth = '26px';
-    rankSpan.textContent = (idx + 1) + '위';
-
-    const nameSpan = document.createElement('span');
-    // 1~3등은 별명 앞에 금/은/동 메달 이모지를 붙여 한눈에 띄게 한다.
-    const RANK_MEDALS = ['🥇', '🥈', '🥉'];
-    if(idx < 3){
-      const medal = document.createElement('span');
-      medal.textContent = RANK_MEDALS[idx];
-      medal.style.marginRight = '4px';
-      nameSpan.appendChild(medal);
-    }
-    nameSpan.appendChild(document.createTextNode(row.nickname));
-
-    left.appendChild(rankSpan);
-    left.appendChild(nameSpan);
-
-    const valueSpan = document.createElement('span');
-    valueSpan.style.fontWeight = '600';
-    valueSpan.style.color = 'var(--navy-700)';
-    valueSpan.textContent = (row[valueKey] || 0).toLocaleString() + 'P';
-
-    item.appendChild(left);
-    item.appendChild(valueSpan);
-    wrap.appendChild(item);
-  });
-}
-
-async function loadRankings(){
-  let rows = [];
-  try{
-    if(typeof getPointRankings === 'function'){
-      rows = await getPointRankings();
-    }
-  }catch(e){
-    console.error('포인트 순위 불러오기 실패', e);
-  }
-  const cumulative = (rows || []).slice().sort(function(a,b){ return (b.cumulative_points||0) - (a.cumulative_points||0); });
-  const current = (rows || []).slice().sort(function(a,b){ return (b.points||0) - (a.points||0); });
-  renderRankingRows('cumulativeRankingList', cumulative, 'cumulative_points');
-  renderRankingRows('currentRankingList', current, 'points');
-}
-loadRankings();
 
 document.getElementById('logoutLink').addEventListener('click', async (e)=>{
   e.preventDefault();
