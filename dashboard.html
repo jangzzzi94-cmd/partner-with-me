@@ -20,6 +20,8 @@
   .feature-card{padding:20px 20px;}
   .feature-card .icon{margin-bottom:8px;font-size:26px;}
   .feature-card h3{margin:0;}
+  .dash-group{margin-bottom:26px;}
+  .dash-group-title{font-size:15px;font-weight:800;color:var(--navy-950);margin:0 0 12px;padding-left:10px;border-left:4px solid var(--navy-700);line-height:1.2;}
   @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
   @media (max-width:640px){.navbar{padding:14px 16px;gap:10px;}.navbar nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;}.navbar nav a{margin-left:0;font-size:13.5px;}}
   @media (max-width:640px){.card-grid{grid-template-columns:1fr 1fr;gap:10px;}.feature-card{padding:16px 14px;}.feature-card h3{font-size:15px;}}
@@ -35,7 +37,7 @@
 <p class="sub">이용하실 기능을 선택해주세요</p>
 <p class="sub" id="pointsLine" style="display:none"></p>
 <button type="button" class="btn-ghost" id="showRulesBtn" style="margin-bottom:24px;">📌 이용 규칙 보기</button>
-<div class="card-grid">
+<div class="card-grid" id="dashMainGrid">
 <a href="history.html" class="feature-card" data-card-id="history" id="historyCard">
 <div class="icon">📋</div>
 <h3>병력정리</h3>
@@ -90,7 +92,7 @@
 /* 관리자가 정한 카드 순서 -- 마지막으로 받은 순서를 기억해 두었다가 먼저 적용(깜빡임 방지), 서버 값은 아래에서 받아 갱신 */
 window.__applyDashOrder = function(order){
   try{
-    var grid = document.querySelector('.card-grid');
+    var grid = document.getElementById('dashMainGrid') || document.querySelector('.card-grid');
     if(!grid || !order || !order.length) return;
     var cards = [].slice.call(grid.querySelectorAll('.feature-card[data-card-id]'));
     var orig = {}; cards.forEach(function(c, i){ orig[c.getAttribute('data-card-id')] = i; });
@@ -101,6 +103,49 @@ window.__applyDashOrder = function(order){
   }catch(e){}
 };
 try{ window.__applyDashOrder(JSON.parse(localStorage.getItem('wp_dash_order_v1') || 'null')); }catch(e){}
+/* 관리자가 정한 분류(업무/기능 …): 분류 이름을 제목으로 두고 그 아래에 카드를 모아서 보여 준다.
+   groups = [{ name, cards:[카드 id] }]. 분류에 없는 카드는 맨 아래 「기타」. 분류가 없으면 예전처럼 한 덩어리로 보인다.
+   보이는 카드가 하나도 없는 분류(예: SM에게만 보이는 카드뿐인 분류)는 제목도 숨긴다. */
+window.__applyDashGroups = function(groups){
+  try{
+    var first = document.getElementById('dashMainGrid'); if(!first) return;
+    var host = document.getElementById('dashGroupHost');
+    var cards = [].slice.call(document.querySelectorAll('.feature-card[data-card-id]'));
+    var byId = {}; cards.forEach(function(c){ byId[c.getAttribute('data-card-id')] = c; });
+    groups = (Array.isArray(groups) ? groups : []).filter(function(g){ return g && g.name && Array.isArray(g.cards); });
+    if(!groups.length){
+      if(host){ cards.forEach(function(c){ first.appendChild(c); }); host.remove(); first.style.display = ''; }
+      return;
+    }
+    if(!host){ host = document.createElement('div'); host.id = 'dashGroupHost'; first.parentNode.insertBefore(host, first); }
+    host.innerHTML = '';
+    var used = {};
+    function section(name, list){
+      if(!list.length) return;
+      var sec = document.createElement('section'); sec.className = 'dash-group';
+      var h = document.createElement('h2'); h.className = 'dash-group-title'; h.textContent = name;
+      var grid = document.createElement('div'); grid.className = 'card-grid';
+      list.forEach(function(c){ grid.appendChild(c); });
+      sec.appendChild(h); sec.appendChild(grid); host.appendChild(sec);
+    }
+    groups.forEach(function(g){
+      var list = [];
+      g.cards.forEach(function(id){ if(byId[id] && !used[id]){ used[id] = true; list.push(byId[id]); } });
+      section(g.name, list);
+    });
+    section('기타', cards.filter(function(c){ return !used[c.getAttribute('data-card-id')]; }));
+    first.style.display = 'none';
+    window.__syncDashGroups();
+  }catch(e){}
+};
+window.__syncDashGroups = function(){
+  [].forEach.call(document.querySelectorAll('#dashGroupHost .dash-group'), function(sec){
+    var any = [].some.call(sec.querySelectorAll('.feature-card'), function(c){ return c.style.display !== 'none'; });
+    sec.style.display = any ? '' : 'none';
+  });
+};
+try{ window.__applyDashGroups(JSON.parse(localStorage.getItem('wp_dash_groups_v1') || 'null')); }catch(e){}
+try{ new MutationObserver(function(){ window.__syncDashGroups(); }).observe(document.querySelector('.dash-wrap'), { subtree: true, attributes: true, attributeFilter: ['style'] }); }catch(e){}
 /* 보장분석 카드: analysis.html 이 사이트에 올라와 있을 때만 보인다(파일이 없으면 숨김 유지) */
 try{ fetch('analysis.html', { method: 'HEAD', cache: 'no-store' }).then(function(r){ if(r.ok){ var c = document.getElementById('analysisCard'); if(c) c.style.display = ''; } }, function(){}); }catch(e){}
 </script>
@@ -379,11 +424,16 @@ try{ var ua0 = navigator.userAgent || ''; if(/Android|iPhone|iPad|iPod/i.test(ua
 <script>
 (function(){
   try{
-    supabaseClient.from('site_settings').select('value').eq('key', 'dashboard_card_order').maybeSingle().then(function(res){
-      var v = res && res.data && res.data.value;
+    supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups']).then(function(res){
+      var by = {}; ((res && res.data) || []).forEach(function(r){ by[r.key] = r.value; });
+      var v = by.dashboard_card_order, g = by.dashboard_card_groups;
       if(Array.isArray(v) && v.length){
         window.__applyDashOrder(v);
         try{ localStorage.setItem('wp_dash_order_v1', JSON.stringify(v)); }catch(e){}
+      }
+      if(res && !res.error){
+        window.__applyDashGroups(Array.isArray(g) ? g : []);
+        try{ localStorage.setItem('wp_dash_groups_v1', JSON.stringify(Array.isArray(g) ? g : [])); }catch(e){}
       }
     }, function(){});
   }catch(e){}
