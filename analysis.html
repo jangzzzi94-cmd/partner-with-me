@@ -1184,7 +1184,7 @@ function lastRestore(){
   try{
     const o = JSON.parse(localStorage.getItem(LAST_KEY) || "null");
     if(!o || !o.data || !Array.isArray(o.data.tables) || !o.data.tables.length) return false;
-    S.fileName = o.fileName || ""; S.A = analyze(o.data); S.share = (o.share && o.share.id && o.share.token) ? o.share : null;
+    S.fileName = o.fileName || ""; S.A = analyze(o.data); S.share = (o.share && (o.share.sid || (o.share.id && o.share.token))) ? o.share : null;
     if(["status", "contracts", "diag", "settings"].indexOf(o.view) >= 0) S.view = o.view;
     if(o.sub === "diag" || o.sub === "detail") S.sub = o.sub;
     if(o.cat === "all" || o.cat === "unmatched" || CATS[o.cat]) S.cat = o.cat;
@@ -1393,22 +1393,36 @@ async function svSave(customer, newName){
    - 받은 사람은 로그인 없이 그 링크의 내용만 본다. 다른 고객 것이나 사이트의 다른 화면은 볼 수 없다.
    - 같은 내용에서 다시 누르면 같은 링크를 그대로 쓰고(내용은 최신으로 다시 올림), 새 PDF를 올리면 새 링크가 된다. */
 const STORE_URL = "https://njtibtadrzayerkpevep.supabase.co";
+const STORE_KEY = "sb_publishable_uL6-M0dJ5m1EXFNl0cWkqw_QTHTj-DC";   // 사이트가 원래 공개로 쓰는 키(로그인 없는 조회용)
 const SHARE = { BUCKET: "team-files", DIR: "bohan", TRY_SECONDS: [31536000, 15552000, 2592000, 604800] };
 function shareTitle(){ const n = S.A && S.A.customer && S.A.customer.name; return (n ? n + "님 " : "") + "보장 한눈에 보기"; }
+function shareShortId(){ const ab = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789", a = new Uint8Array(14); (window.crypto || window.msCrypto).getRandomValues(a); return Array.from(a, x => ab[x % ab.length]).join(""); }
 function shareRand(){ const a = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(a); return Array.from(a, x => x.toString(16).padStart(2, "0")).join(""); }
 async function shareMake(){
   const { data: { session } } = await supabaseClient.auth.getSession();
   if(!session) throw new Error("로그인이 필요해요");
   const uid = session.user.id, now = Date.now();
   const keep = S.share && S.share.uid === uid ? S.share : null;
-  const id = keep ? keep.id : shareRand();
+  const base0 = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
+  const body0 = { v: 1, saved_at: new Date().toISOString(), data: S.A.data, cfg: CFG };
+  // 1) 짧은 링크: shared_views 표에 저장하고 view.html?s={짧은 id} 로 보낸다(표가 아직 없으면 2)번 긴 링크로 넘어간다)
+  try{
+    const sid = (keep && keep.sid) || shareShortId(), exp1 = new Date(now + 365 * 86400000).toISOString();
+    const up1 = await supabaseClient.from("shared_views").upsert({ id: sid, title: shareTitle(), payload: body0, updated_at: new Date().toISOString(), expires_at: exp1 });
+    if(!up1.error){
+      S.share = Object.assign({}, keep || {}, { uid, sid }); lastSave();
+      return { url: base0 + "view.html?s=" + sid, days: 365 };
+    }
+    console.warn("짧은 링크를 못 만들어 긴 링크로 만듭니다:", up1.error);
+  }catch(e){ console.warn(e); }
+  const id = keep && keep.id ? keep.id : shareRand();
   const path = uid + "/" + SHARE.DIR + "/" + id + ".json";
   const payload = { v: 1, saved_at: new Date().toISOString(), data: S.A.data, cfg: CFG };
   const st = supabaseClient.storage.from(SHARE.BUCKET);
   try{ await st.remove([path]); }catch(e){}
   const up = await st.upload(path, new Blob([JSON.stringify(payload)], { type: "application/json" }), { contentType: "application/json", upsert: false, cacheControl: "0" });
   if(up.error) throw up.error;
-  let token = keep && keep.exp - now > 30 * 86400000 ? keep.token : "", exp = keep ? keep.exp : 0;
+  let token = keep && keep.token && keep.exp - now > 30 * 86400000 ? keep.token : "", exp = keep && keep.exp ? keep.exp : 0;
   if(!token){
     let lastErr = null;
     for(const sec of SHARE.TRY_SECONDS){
@@ -1447,6 +1461,7 @@ function shareOpen(){
     $("shUrl").addEventListener("focus", e => e.target.select());
     $("shCopy").addEventListener("click", async () => { msg(await copyText(r.url) ? "링크를 복사했어요." : "복사하지 못했어요. 위 주소를 길게 눌러 복사해 주세요.", "ok"); });
     $("shKakao").addEventListener("click", async () => {
+      try{ if(window.AndroidAutoFill && typeof window.AndroidAutoFill.shareText === "function"){ window.AndroidAutoFill.shareText(shareTitle(), text); return; } }catch(e){}
       if(navigator.share){
         try{ await navigator.share({ title: shareTitle(), text: shareTitle(), url: r.url }); return; }
         catch(e){ if(e && e.name === "AbortError") return; }
@@ -1459,13 +1474,22 @@ function shareOpen(){
 async function viewerLoad(){
   S.viewMsg = "불러오는 중…"; render();
   try{
-    const h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
-    const p = h.get("p") || "", t = h.get("t") || "";
-    if(!/^[0-9a-f-]{20,}\/[0-9a-f]{16,}$/i.test(p) || !t) throw new Error("bad link");
-    const [uid, id] = p.split("/");
-    const r = await fetch(STORE_URL + "/storage/v1/object/sign/" + SHARE.BUCKET + "/" + uid + "/" + SHARE.DIR + "/" + id + ".json?token=" + encodeURIComponent(t), { cache: "no-store" });
-    if(!r.ok) throw new Error("gone");
-    const o = await r.json();
+    const sid = new URLSearchParams(location.search).get("s") || "";
+    let o = null;
+    if(sid){   // 짧은 링크
+      if(!/^[A-Za-z0-9]{10,40}$/.test(sid)) throw new Error("bad link");
+      const r = await fetch(STORE_URL + "/rest/v1/rpc/get_shared_view", { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", apikey: STORE_KEY, Authorization: "Bearer " + STORE_KEY }, body: JSON.stringify({ p_id: sid }) });
+      if(!r.ok) throw new Error("gone");
+      o = await r.json();
+    } else {   // 예전 긴 링크(#p=…&t=…)
+      const h = new URLSearchParams((location.hash || "").replace(/^#/, ""));
+      const p = h.get("p") || "", t = h.get("t") || "";
+      if(!/^[0-9a-f-]{20,}\/[0-9a-f]{16,}$/i.test(p) || !t) throw new Error("bad link");
+      const [uid, id] = p.split("/");
+      const r = await fetch(STORE_URL + "/storage/v1/object/sign/" + SHARE.BUCKET + "/" + uid + "/" + SHARE.DIR + "/" + id + ".json?token=" + encodeURIComponent(t), { cache: "no-store" });
+      if(!r.ok) throw new Error("gone");
+      o = await r.json();
+    }
     if(!o || !o.data || !Array.isArray(o.data.tables)) throw new Error("bad data");
     if(o.cfg && typeof o.cfg === "object") CFG = cfgNorm(o.cfg);
     S.A = analyze(o.data); S.view = "status"; S.countUp = true; S.viewMsg = "";
