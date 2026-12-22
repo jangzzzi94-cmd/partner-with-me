@@ -954,9 +954,10 @@ async function adminUpdateMarketOrderStatus(id, status){
       attendance:  { i: '🗓️', n: '팀 벌금',         h: 'attendance.html' },
       schedule:    { i: '📅', n: '일정',            h: 'schedule.html' },
       convenience: { i: '🧰', n: '편의',            h: 'convenience.html' },
+      games:       { i: '🎮', n: '게임',            h: 'games.html' },
       team:        { i: '🧑‍💼', n: '팀원관리',        h: 'team.html', sm: true }
     };
-    var DEF = ['history', 'coverage', 'analysis', 'family', 'confirm', 'customers', 'attendance', 'schedule', 'convenience', 'team'];
+    var DEF = ['history', 'coverage', 'analysis', 'family', 'confirm', 'customers', 'attendance', 'schedule', 'convenience', 'games', 'team'];
     var KEY = 'wp_side_v1', W = 240, WIDE = '(min-width:1100px)';
     var st = { uid: '', groups: [], order: [], admin: false, sm: false, fold: {}, hidden: false, name: '', points: null, role: '', off: [] };
     try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if(j && typeof j === 'object') for(var k in st) if(k in j) st[k] = j[k]; }catch(e){}
@@ -1376,6 +1377,7 @@ async function adminUpdateMarketOrderStatus(id, status){
             if(gotProfile && gotSettings && !st.admin){
               var here = ''; for(var id in ITEMS) if(ITEMS[id].h === page) here = id;
               if(page === 'jmarket.html') here = 'market';
+              if(/^game-/.test(page)) here = 'games';
               if(here && isOff(here)) location.replace('dashboard.html');
             }
           }catch(e){}
