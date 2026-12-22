@@ -661,6 +661,7 @@ const EXTRA_ITEMS = [
   [108,"치매","중증 치매진단"], [109,"치매","경증 치매진단"],
   [110,"입원비(일당)","질병 간호·간병통합서비스"], [111,"입원비(일당)","상해 간호·간병통합서비스"],
   [112,"배상책임","민사소송 법률비용"], [113,"화상/골절/깁스","치아보존치료비"],
+  [114,"입원비(일당)","응급실내원비"],
 ];
 const COV_DEATH_GEN = 101;
 // [그룹, [[번호, 이름]...]] — 「넣을 수 있는 담보」 목록(원래 담보 + 새 담보)
@@ -1332,6 +1333,8 @@ function matchCoverageLines(lines){
         else if(/^상해간호[·ㆍ.\-]?간병통합/.test(nNoSp)) targetRow = 111;
         else if(/민사소송/.test(nr)) targetRow = 112;
         else if(/치아.{0,4}(보존|충전|크라운)|충전치료|크라운치료/.test(nr)) targetRow = 113;
+        // 응급실내원비: "응급"으로 내원했을 때 받는 금액만 넣는다. "(비응급)" 담보는 조건이 달라 더하지 않는다("(비응급제외)"는 응급 담보라 포함).
+        else if(/응급실내원/.test(rawNoSp) && !/비응급/.test(rawNoSp.replace(/비응급제외/g, ""))) targetRow = 114;
       }
       if(targetRow>0){
         const amt = parseAmountToManwon(amountRaw);
