@@ -252,7 +252,7 @@
     const end = G.phase === "end";
     send("state", { code: G.code, title: G.title, hostUid: G.hostUid, phase: G.phase, day: G.day, endAt: G.endAt, practice: G.practice, winner: G.winner, log: G.log.slice(-40), now: Date.now(),
       voted: Object.keys(G.votes).length, acted: Object.keys(G.night).filter(k=> k !== "kill").length + Object.keys(G.night.kill || {}).length,
-      players: G.players.map(p=>({ uid: p.uid, name: p.name, alive: p.alive, word: p.word || "", role: end ? p.role : "" })) });
+      players: G.players.map(p=>({ uid: p.uid, name: p.name, alive: p.alive, word: p.word || "", role: end ? p.role : "", bot: !!p.bot })) });
     saveHost(); announceRoom();
   }
   function pushPriv(p){
@@ -294,7 +294,36 @@
     if(ph === "night"){ G.day++; G.night = { kill: {} }; logAdd(G.day + "번째 밤이 됐어요."); }
     if(ph === "day"){ logAdd(G.day + "번째 낮이에요. 이야기를 나눠 보세요."); }
     if(ph === "vote"){ G.votes = {}; logAdd("투표를 시작합니다."); }
-    pushState();
+    pushState(); botsMove();
+  }
+  /* ---------------- 방장: 봇(혼자 테스트용) ----------------
+     사람이 모자랄 때 방장이 봇을 넣어 혼자서도 한 판을 끝까지 돌려 볼 수 있다.
+     봇은 방장 브라우저 안에서만 움직인다: 밤에는 아무나 고르고, 낮에는 한마디 하고, 투표는 아무에게나 한다. */
+  const BOT_LINES = ["저는 설계사예요, 믿어 주세요.", "어젯밤에 좀 수상한 분이 있었어요.", "일단 지켜보죠.", "조사관님 계시면 알려 주세요!", "저 아니에요 진짜로요.", "말이 없는 분이 의심돼요."];
+  function addBots(){
+    let k = 1;
+    while(G.players.length < MIN){ while(G.players.some(p=> p.uid === "bot-" + k)) k++; G.players.push({ uid: "bot-" + k, name: "봇" + k, alive: true, role: "", word: "", bot: true }); }
+    logAdd("봇을 넣어 " + G.players.length + "명을 채웠어요. (혼자 테스트용)"); pushState();
+  }
+  function removeBots(){ G.players = G.players.filter(p=> !p.bot); logAdd("봇을 모두 뺐어요."); pushState(); }
+  function botsMove(){
+    const ph = G.phase, day = G.day, still = ()=> isHost && G && G.phase === ph && G.day === day;
+    const rnd = list => list[Math.floor(Math.random() * list.length)];
+    alive().filter(p=> p.bot).forEach(b=>{
+      const wait = 1500 + Math.random() * 3500;
+      if(ph === "night" && NIGHT_KIND[b.role]) setTimeout(()=>{
+        if(!still() || !b.alive) return;
+        const kind = NIGHT_KIND[b.role];
+        const pool = alive().filter(t=> kind === "kill" ? t.role !== "mafia" : kind === "cop" ? t.uid !== b.uid : t.uid !== G.lastDoc);
+        if(pool.length) hostAct({ uid: b.uid, kind, target: rnd(pool).uid });
+      }, wait);
+      if(ph === "day" && Math.random() < 0.5) setTimeout(()=>{ if(still() && b.alive) send("chat", { name: b.name, text: rnd(BOT_LINES) }); }, wait * 2);
+      if(ph === "vote") setTimeout(()=>{
+        if(!still() || !b.alive) return;
+        const pool = alive().filter(t=> t.uid !== b.uid);
+        hostVote({ uid: b.uid, target: Math.random() < 0.2 || !pool.length ? "skip" : rnd(pool).uid });
+      }, wait * 1.5);
+    });
   }
   function nightDone(){
     const a = alive();
@@ -421,7 +450,7 @@
       if(kind === "kill" && (mate || mine)) can = false;
       if(kind === "cop" && mine) can = false;
       if(kind === "vote" && mine) can = false;
-      const marks = (p.uid === s.hostUid ? '<span class="mk b">방장</span>' : "") + (mate && s.phase !== "end" ? '<span class="mk">사기단</span>' : "");
+      const marks = (p.uid === s.hostUid ? '<span class="mk b">방장</span>' : "") + (p.bot ? '<span class="mk b">봇</span>' : "") + (mate && s.phase !== "end" ? '<span class="mk">사기단</span>' : "");
       const sub = (mine ? "나" : "") + (s.phase === "end" && p.role ? (mine ? " · " : "") + ROLE[p.role].n : "") + (!p.alive ? (mine || s.phase === "end" ? " · " : "") + "나감" : "") + (p.word ? "<br>“" + esc(p.word) + "”" : "");
       const inner = '<span class="nm">' + esc(p.name) + '</span><small>' + (sub || "&nbsp;") + '</small>' + marks;
       return can ? '<button type="button" class="gm-p' + (myPick === p.uid ? " sel" : "") + '" data-pick="' + esc(p.uid) + '">' + inner + '</button>' : '<div class="gm-p' + (p.alive ? "" : " dead") + (s.phase === "end" && p.role === "mafia" ? " sel" : "") + '">' + inner + '</div>';
@@ -444,7 +473,9 @@
       let h = "";
       if(s.phase === "lobby"){
         h = '<button class="gm-btn pri" type="button" data-host="start"' + (n >= MIN ? "" : " disabled") + '>게임 시작 (' + n + '명)</button>' +
-            '<button class="gm-btn" type="button" data-host="practice"' + (n >= PRACTICE_MIN ? "" : " disabled") + '>연습 판 시작 (4명부터)</button>';
+            '<button class="gm-btn" type="button" data-host="practice"' + (n >= PRACTICE_MIN ? "" : " disabled") + '>연습 판 시작 (4명부터)</button>' +
+            (n < MIN ? '<button class="gm-btn" type="button" data-host="bots">🤖 봇으로 8명 채우기 (혼자 테스트)</button>' : "") +
+            (s.players.some(p=> p.bot) ? '<button class="gm-btn" type="button" data-host="nobots">봇 빼기</button>' : "");
         $("hostNote").textContent = n < MIN ? "정식 게임은 " + MIN + "명부터예요. 지금 " + n + "명. 사람이 모자라면 연습 판으로 규칙을 익혀 볼 수 있어요." : "준비됐으면 시작하세요. 시작한 뒤에는 새로 들어온 사람은 구경만 할 수 있어요.";
       } else if(s.phase === "end"){ h = '<button class="gm-btn pri" type="button" data-host="again">같은 사람들과 한 판 더</button>'; $("hostNote").textContent = ""; }
       else { h = '<button class="gm-btn" type="button" data-host="next">다음 단계로 넘기기</button><button class="gm-btn red" type="button" data-host="stop">이번 판 그만하기</button>'; $("hostNote").textContent = "시간이 끝나거나 모두가 고르면 자동으로 넘어가요. 방장이 나가면 방이 닫힙니다."; }
@@ -496,6 +527,7 @@
     const b = e.target.closest("[data-host]"); if(!b || !isHost || !G) return;
     const k = b.dataset.host;
     if(k === "start") startGame(false); else if(k === "practice") startGame(true); else if(k === "next") advance();
+    else if(k === "bots") addBots(); else if(k === "nobots") removeBots();
     else if(k === "again") backToLobby(); else if(k === "stop"){ if(confirm("이번 판을 그만하고 대기 화면으로 돌아갈까요?")) backToLobby(); }
   });
 
