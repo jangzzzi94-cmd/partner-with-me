@@ -24,6 +24,7 @@ h2{font-size:16px;margin:0 0 10px;}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px;}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
 input[type=file]{padding:8px;border:1px dashed var(--line);border-radius:8px;background:#fafbfd;flex:1;min-width:260px;}
+@media (min-width:701px){.act-row > button{flex:none;white-space:nowrap;}.act-row > input[type=file]{min-width:180px;}}
 input[type=text],input[type=number],input[type=password]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;}
 button{background:var(--amber);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;cursor:pointer;}
 button:disabled{opacity:.5;cursor:not-allowed;}
@@ -4654,8 +4655,12 @@ function buildCancelDocxBlob(bodyLines, fax){
    보장분석표(전)/(후) 넓게 보기 -- 페이지 전체 스크롤 + 구분~계약자 줄 고정
    ========================================================================= */
 function updateCovVw(){
-  document.documentElement.style.setProperty("--vw", Math.floor(document.documentElement.clientWidth) + "px");
+  // 왼쪽 메뉴가 펼쳐져 있으면 본문이 그만큼 오른쪽으로 밀리므로, 보이는 폭에서 그 폭을 뺀다(안 빼면 오른쪽 버튼이 잘린다)
+  let pad = 0; try{ pad = parseFloat(getComputedStyle(document.body).paddingLeft) || 0; }catch(e){}
+  document.documentElement.style.setProperty("--vw", Math.max(320, Math.floor(document.documentElement.clientWidth - pad)) + "px");
 }
+// 왼쪽 메뉴를 접거나 펼치면(html 의 클래스가 바뀜) 폭을 다시 잰다
+try{ new MutationObserver(()=> updateCovVw()).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] }); }catch(e){}
 function setCovWide(sheet){
   const wide = sheet === "before" || sheet === "after";
   document.documentElement.classList.toggle("cov-wide", wide);
