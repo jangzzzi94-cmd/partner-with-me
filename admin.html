@@ -38,11 +38,11 @@
 
   <div id="adminSettingsSectionBody" style="display:none;margin-top:16px;">
     <h3 style="font-size:14px;margin:0 0 6px;color:var(--navy-950);">대시보드 카드 분류 · 순서</h3>
-    <p class="sub" style="margin:0 0 10px;font-size:12.5px;">「업무」「기능」처럼 분류를 만들고 카드를 넣으면, 대시보드에 분류 이름이 제목으로 나오고 그 아래에 카드가 모여서 보입니다. ▲▼를 누르거나, 카드·분류를 꾹 눌렀다가 끌어서 위치를 바꿀 수 있어요.</p>
+    <p class="sub" style="margin:0 0 10px;font-size:12.5px;">「업무」「기능」처럼 분류를 만들고 카드를 넣으면, 대시보드에 분류 이름이 제목으로 나오고 그 아래에 카드가 모여서 보입니다. ▲▼를 누르거나, 카드·분류를 꾹 눌렀다가 끌어서 위치를 바꿀 수 있어요. 「숨김」에 체크하면 회원의 대시보드와 메뉴에서 그 기능이 빠집니다. <b>바꾸면 따로 저장을 누르지 않아도 바로 저장됩니다.</b></p>
     <div id="dashOrderRows">불러오는 중...</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
       <button type="button" class="btn-ghost" id="addDashGroupBtn">＋ 분류 추가</button>
-      <button type="button" class="btn-primary" id="saveDashOrderBtn" style="width:auto;padding:10px 18px;">저장</button>
+      <button type="button" class="btn-primary" id="saveDashOrderBtn" style="display:none;width:auto;padding:10px 18px;">저장</button>
       <button type="button" class="btn-ghost" id="resetDashOrderBtn">분류 없이 기본 순서로</button>
     </div>
     <div class="msg" id="dashOrderMsg"></div>
@@ -1544,7 +1544,40 @@ function dashFlatOrder(){
   dashGroups.forEach(function(g){ out = out.concat(g.cards); });
   return out.concat(dashUngrouped);
 }
-function dashChanged(text){ renderDashOrder(); dashOrderMsg((text || "바꿨어요.") + " 「저장」을 눌러야 대시보드에 반영됩니다.", true); }
+/* 바꾸면 바로 저장한다(저장 버튼을 누를 필요 없음). 연달아 바꾸면 마지막 것만 모아서 한 번에 저장하고,
+   저장 중에 또 바꾸면 끝난 뒤 한 번 더 저장한다. */
+let dashSaveTimer = null, dashSaving = false, dashDirty = false, dashLastText = "";
+async function dashSaveNow(){
+  dashOrder = dashFlatOrder();
+  const now = new Date().toISOString();
+  const { error } = await supabaseClient.from("site_settings").upsert([
+    { key: DASH_ORDER_KEY, value: dashOrder, updated_at: now },
+    { key: DASH_GROUPS_KEY, value: dashGroups.map(function(g){ return { name: g.name, cards: g.cards.slice() }; }), updated_at: now },
+    { key: DASH_HIDDEN_KEY, value: Array.from(dashHidden), updated_at: now }
+  ], { onConflict: "key" });
+  if(error) throw error;
+}
+async function dashAutoSaveRun(){
+  if(dashSaving){ dashDirty = true; return; }
+  dashSaving = true; dashDirty = false;
+  const text = dashLastText;
+  try{
+    await dashSaveNow();
+    if(!dashDirty) dashOrderMsg((text ? text + " " : "") + "저장했어요. 회원 화면에 바로 반영됩니다.", true);
+  }catch(err){
+    console.error(err);
+    dashOrderMsg("저장에 실패했어요: " + (err && err.message ? err.message : err) + " (화면에는 바뀐 대로 보이지만 회원에게는 반영되지 않았습니다)", false);
+  }finally{
+    dashSaving = false;
+    if(dashDirty) dashAutoSaveRun();
+  }
+}
+function dashAutoSave(text){
+  dashLastText = text || "";
+  dashOrderMsg((text ? text + " " : "") + "저장하는 중...", true);
+  clearTimeout(dashSaveTimer); dashSaveTimer = setTimeout(dashAutoSaveRun, 350);
+}
+function dashChanged(text){ renderDashOrder(); dashAutoSave(text || "바꿨어요."); }
 function dashBtn(text, label, disabled, fn){
   const b = document.createElement("button");
   b.type = "button"; b.className = "btn-ghost"; b.textContent = text; b.setAttribute("aria-label", label);
@@ -1574,13 +1607,16 @@ function renderDashOrder(){
       dashChanged("「" + c.name + "」의 분류를 바꿨어요.");
     });
     const hid = dashHidden.has(id);
-    if(hid){ row.style.background = "#f4f5f8"; label.style.opacity = ".5"; label.textContent = c.icon + "  " + c.name + "  (숨김)"; }
-    const hb = dashBtn(hid ? "🙈 숨김" : "👁 보임", c.name + (hid ? " 다시 보이기" : " 숨기기"), false, function(){
-      if(dashHidden.has(id)) dashHidden.delete(id); else dashHidden.add(id);
-      dashChanged(dashHidden.has(id) ? "「" + c.name + "」을(를) 숨겼어요. 저장하면 회원에게 안 보입니다." : "「" + c.name + "」을(를) 다시 보이게 했어요.");
+    if(hid){ row.style.background = "#f4f5f8"; label.style.opacity = ".5"; }
+    const hb = document.createElement("label");
+    hb.style.cssText = "display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;padding:4px 6px;color:" + (hid ? "#b91c1c" : "var(--ink-soft, #55617a)") + ";";
+    const hc = document.createElement("input");
+    hc.type = "checkbox"; hc.checked = hid; hc.style.cssText = "width:16px;height:16px;margin:0;cursor:pointer;"; hc.setAttribute("aria-label", c.name + " 숨김");
+    hc.addEventListener("change", function(){
+      if(hc.checked) dashHidden.add(id); else dashHidden.delete(id);
+      dashChanged(hc.checked ? "「" + c.name + "」을(를) 숨겼어요." : "「" + c.name + "」을(를) 다시 보이게 했어요.");
     });
-    hb.title = hid ? "눌러서 다시 보이게" : "눌러서 회원에게 숨기기";
-    if(hid) hb.style.cssText += "background:#fee2e2;color:#b91c1c;border-color:#fecaca;";
+    hb.appendChild(hc); hb.appendChild(document.createTextNode("숨김"));
     row.appendChild(label); row.appendChild(hb); row.appendChild(sel);
     row.appendChild(dashBtn("▲", c.name + " 위로", i === 0, function(){ const t = list[i - 1]; list[i - 1] = list[i]; list[i] = t; dashChanged("순서를 바꿨어요."); }));
     row.appendChild(dashBtn("▼", c.name + " 아래로", i === list.length - 1, function(){ const t = list[i + 1]; list[i + 1] = list[i]; list[i] = t; dashChanged("순서를 바꿨어요."); }));
@@ -1746,30 +1782,11 @@ document.getElementById("addDashGroupBtn").addEventListener("click", function(){
   dashGroups.push({ name: name, cards: [] });
   dashChanged("「" + name + "」 분류를 만들었어요. 카드의 분류 칸에서 골라 넣어 주세요.");
 });
-document.getElementById("saveDashOrderBtn").addEventListener("click", async function(){
-  const btn = this;
-  btn.disabled = true;
-  try{
-    dashOrder = dashFlatOrder();
-    const now = new Date().toISOString();
-    const { error } = await supabaseClient.from("site_settings").upsert([
-      { key: DASH_ORDER_KEY, value: dashOrder, updated_at: now },
-      { key: DASH_GROUPS_KEY, value: dashGroups.map(function(g){ return { name: g.name, cards: g.cards.slice() }; }), updated_at: now },
-      { key: DASH_HIDDEN_KEY, value: Array.from(dashHidden), updated_at: now }
-    ], { onConflict: "key" });
-    if(error) throw error;
-    dashOrderMsg("저장했어요. 회원들의 대시보드에 바로 반영됩니다.", true);
-  }catch(err){
-    console.error(err);
-    dashOrderMsg("저장에 실패했어요: " + (err && err.message ? err.message : err), false);
-  }finally{
-    btn.disabled = false;
-  }
-});
+document.getElementById("saveDashOrderBtn").addEventListener("click", function(){ dashAutoSave(""); });
 document.getElementById("resetDashOrderBtn").addEventListener("click", function(){
   normalizeDashGroups(null, null);
   renderDashOrder();
-  dashOrderMsg("분류를 모두 없애고 기본 순서로 되돌렸어요. 「저장」을 눌러야 반영됩니다.", true);
+  dashAutoSave("분류를 모두 없애고 기본 순서로 되돌렸어요.");
 });
 normalizeDashGroups(null, null);
 renderDashOrder();
