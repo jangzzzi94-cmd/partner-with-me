@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>보험사기 조사단 | With Partners</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  .gm-wrap{max-width:980px;margin:0 auto;padding:24px 16px 80px;}
+  .gm-wrap h1{font-size:22px;margin:0 0 4px;color:var(--navy-950);}
+  .gm-sub{color:#6b7689;margin:0 0 16px;font-size:14px;}
+  .gm-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;}
+  .gm-card h2{font-size:15px;margin:0 0 10px;color:var(--navy-950);}
+  .gm-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .gm-btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;color:var(--navy-950);}
+  .gm-btn:hover{background:#f1f4f9;}
+  .gm-btn.pri{background:#12264a;border-color:#12264a;color:#fff;}
+  .gm-btn.red{background:#b91c1c;border-color:#b91c1c;color:#fff;}
+  .gm-btn:disabled{opacity:.45;cursor:default;}
+  .gm-btn.sm{padding:6px 10px;font-size:13px;border-radius:8px;}
+  .gm-in{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;min-width:0;}
+  .gm-room{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;}
+  .gm-room b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .gm-tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:#eef3ff;color:#2c4f9c;white-space:nowrap;}
+  .gm-tag.r{background:#fee2e2;color:#b91c1c;}.gm-tag.g{background:#e8f6ee;color:#17683c;}.gm-tag.n{background:#f1f4f9;color:#6b7689;}
+  .gm-phase{border-radius:16px;padding:16px;margin-bottom:14px;color:#fff;background:#12264a;}
+  .gm-phase.night{background:linear-gradient(135deg,#0b1730,#27305e);}
+  .gm-phase.day{background:linear-gradient(135deg,#1f5fbf,#4f8fe6);}
+  .gm-phase.vote{background:linear-gradient(135deg,#9a3412,#d9772b);}
+  .gm-phase.end{background:linear-gradient(135deg,#17683c,#2fa568);}
+  .gm-phase .t{font-size:19px;font-weight:800;}
+  .gm-phase .d{opacity:.9;font-size:13.5px;margin-top:4px;line-height:1.5;}
+  .gm-phase .clock{float:right;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .gm-me{border:2px solid #12264a;border-radius:16px;padding:14px 16px;margin-bottom:14px;background:#fff;}
+  .gm-me .role{font-size:18px;font-weight:800;color:var(--navy-950);}
+  .gm-me .how{font-size:13.5px;color:#4a566b;margin-top:4px;line-height:1.55;}
+  .gm-me.bad{border-color:#b91c1c;}.gm-me.bad .role{color:#b91c1c;}
+  .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;}
+  .gm-p{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;text-align:left;font:inherit;position:relative;min-height:62px;}
+  button.gm-p{cursor:pointer;}button.gm-p:hover{border-color:#2c4f9c;}
+  .gm-p.sel{border-color:#12264a;box-shadow:0 0 0 2px #12264a inset;}
+  .gm-p.dead{opacity:.45;background:#f4f5f8;}
+  .gm-p .nm{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .gm-p small{color:#6b7689;font-size:12px;display:block;margin-top:2px;line-height:1.4;}
+  .gm-p .mk{position:absolute;right:8px;top:8px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#fee2e2;color:#b91c1c;}
+  .gm-p .mk.b{background:#eef3ff;color:#2c4f9c;}
+  .gm-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px;}
+  @media (max-width:760px){.gm-two{grid-template-columns:1fr;}}
+  .gm-log{max-height:230px;overflow:auto;font-size:13.5px;line-height:1.6;}
+  .gm-log div{padding:3px 0;border-bottom:1px dashed #eef1f6;}
+  .gm-chat{height:230px;overflow:auto;font-size:13.5px;line-height:1.5;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fafbfd;}
+  .gm-chat .m b{color:var(--navy-950);} .gm-chat .m.s{color:#b91c1c;} .gm-chat .m.w{color:#6b7689;font-style:italic;}
+  .gm-rules{font-size:13.5px;line-height:1.7;color:#4a566b;}
+  .gm-rules b{color:var(--navy-950);}
+  .gm-note{font-size:12.5px;color:#8a94a8;margin-top:8px;}
+  [hidden]{display:none !important;}
+</style>
+</head>
+<body>
+<div class="navbar">
+<a href="dashboard.html" class="brand">With <span>Partners</span></a>
+<nav><a href="games.html">게임</a><a href="dashboard.html">대시보드</a><a href="#" id="logoutLink">로그아웃</a></nav>
+</div>
+
+<div class="gm-wrap">
+  <!-- ============ 대기실(방 목록) ============ -->
+  <div id="viewLobby">
+    <h1>🕵️ 보험사기 조사단</h1>
+    <p class="gm-sub">우리 팀 안에 숨어든 보험사기단을 찾아내는 마피아 게임이에요. 8~15명이 같이 합니다.</p>
+    <div class="gm-card">
+      <h2>방 만들기</h2>
+      <div class="gm-row">
+        <input class="gm-in" id="roomTitle" maxlength="20" placeholder="방 이름 (예: 3팀 한판)" style="flex:1;">
+        <button class="gm-btn pri" id="btnCreate" type="button">방 만들기</button>
+      </div>
+    </div>
+    <div class="gm-card">
+      <h2>열려 있는 방</h2>
+      <div id="roomList"><div class="gm-note">불러오는 중...</div></div>
+      <div class="gm-row" style="margin-top:12px;">
+        <input class="gm-in" id="joinCode" maxlength="5" placeholder="방 번호 5자리" inputmode="numeric" style="width:150px;">
+        <button class="gm-btn" id="btnJoinCode" type="button">번호로 들어가기</button>
+      </div>
+    </div>
+    <div class="gm-card gm-rules">
+      <h2>게임 방법</h2>
+      <b>설계사 팀</b>과 <b>사기단</b>으로 나뉘어요. 밤에는 각자 맡은 일을 하고, 낮에는 이야기를 나눈 뒤 투표로 한 명을 내보냅니다.<br>
+      · <b>사기단</b> — 서로 누군지 알아요. 밤마다 한 명의 계약을 「강제 해지」시켜 내보냅니다. 밤에는 사기단끼리만 이야기할 수 있어요.<br>
+      · <b>조사관</b> — 밤마다 한 명을 조사해서 사기단인지 알아냅니다.<br>
+      · <b>보상팀장</b> — 밤마다 한 명을 「보장」합니다. 그 사람이 지목되면 해지가 무효가 돼요. 같은 사람을 두 밤 연속으로는 못 지켜요.<br>
+      · <b>이중계약자</b> (10명 이상일 때) — 설계사 팀이에요. 밤에 지목돼도 딱 한 번은 버팁니다.<br>
+      · <b>설계사</b> — 특별한 능력은 없지만 낮 투표의 주인공이에요.<br>
+      <b>우리만의 규칙</b>: 내보내진 사람의 정체는 게임이 끝날 때까지 공개되지 않아요. 대신 나간 사람은 「마지막 한마디」를 딱 한 번 남길 수 있습니다. 투표에서 동점이거나 「기권」이 가장 많으면 아무도 나가지 않아요.<br>
+      <b>이기는 조건</b>: 사기단을 모두 내보내면 설계사 팀 승리, 사기단 수가 나머지와 같아지면 사기단 승리.
+    </div>
+  </div>
+
+  <!-- ============ 방 안 ============ -->
+  <div id="viewRoom" hidden>
+    <div class="gm-row" style="margin-bottom:10px;">
+      <h1 id="roomName" style="flex:1;margin:0;">방</h1>
+      <span class="gm-tag n" id="roomCode"></span>
+      <button class="gm-btn sm" id="btnLeave" type="button">나가기</button>
+    </div>
+    <div class="gm-phase" id="phaseBox"><span class="clock" id="clock"></span><div class="t" id="phaseTitle"></div><div class="d" id="phaseDesc"></div></div>
+    <div class="gm-me" id="meBox" hidden><div class="role" id="meRole"></div><div class="how" id="meHow"></div></div>
+    <div class="gm-card" id="hostBox" hidden>
+      <h2>방장 메뉴</h2>
+      <div class="gm-row" id="hostBtns"></div>
+      <div class="gm-note" id="hostNote"></div>
+    </div>
+    <div class="gm-card">
+      <h2 id="playersTitle">참가자</h2>
+      <div class="gm-grid" id="players"></div>
+      <div class="gm-row" id="actRow" style="margin-top:12px;" hidden></div>
+      <div class="gm-note" id="actNote"></div>
+    </div>
+    <div class="gm-two">
+      <div class="gm-card">
+        <h2 id="chatTitle">대화</h2>
+        <div class="gm-chat" id="chat"></div>
+        <div class="gm-row" style="margin-top:8px;">
+          <input class="gm-in" id="chatIn" maxlength="120" placeholder="메시지" style="flex:1;">
+          <button class="gm-btn" id="chatSend" type="button">보내기</button>
+        </div>
+        <div class="gm-note" id="chatNote"></div>
+      </div>
+      <div class="gm-card">
+        <h2>진행 기록</h2>
+        <div class="gm-log" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/supabase-client.js"></script>
+<script>
+/* =========================================================================
+   보험사기 조사단 (마피아 게임)
+   · 서버에 표를 만들지 않고 Supabase Realtime(방송 + 접속자 목록)만 쓴다.
+   · 방장의 브라우저가 게임을 진행한다(역할 배정·밤 결과·투표 집계). 방장이 나가면 그 판은 끝난다.
+   · 채널: "wp-game-lobby"(열려 있는 방 목록), "wp-mafia-{방번호}"(방 하나)
+   · 메시지: state(방장→모두, 공개 상태) / priv(방장→한 명, 내 역할·조사 결과) /
+             hello·act·vote·word·leave(참가자→방장) / chat·mchat(대화, 사기단 밤 대화)
+   · 친한 팀원끼리 하는 게임이라, 역할 정보는 "받는 사람" 표시만 붙여 방송한다(개발자 도구로 들여다보면 보일 수 있음).
+   ========================================================================= */
+(async ()=>{
+  const session = await requireLogin(); if(!session) return;
+  document.getElementById("logoutLink").addEventListener("click", e=>{ e.preventDefault(); logout(); });
+  const profile = await getMyProfile().catch(()=>null);
+  const ME = { uid: session.user.id, name: String((profile && (profile.nickname || profile.name)) || (session.user.email || "").split("@")[0] || "팀원").slice(0, 12), admin: !!profile && profile.role === "admin" };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const MIN = 8, MAX = 15, PRACTICE_MIN = 4;
+  const T = { role: 12, night: 45, dawn: 8, day: 120, vote: 40, result: 8 };       // 단계별 시간(초)
+  const ROLE = {
+    mafia:  { n: "사기단", bad: true, how: "밤마다 한 명을 골라 계약을 「강제 해지」시키세요. 사기단끼리 가장 많이 고른 사람이 대상이 됩니다. 낮에는 평범한 설계사인 척하세요." },
+    cop:    { n: "조사관", how: "밤마다 한 명을 조사하면 그 사람이 사기단인지 알 수 있어요. 결과는 나만 봅니다." },
+    doc:    { n: "보상팀장", how: "밤마다 한 명을 「보장」하세요. 그 사람이 지목되면 해지가 무효가 됩니다. 나 자신도 되지만, 같은 사람을 두 밤 연속으로는 못 지켜요." },
+    double: { n: "이중계약자", how: "설계사 팀이에요. 밤에 지목돼도 딱 한 번은 버팁니다. 밤에는 할 일이 없어요." },
+    agent:  { n: "설계사", how: "특별한 능력은 없어요. 낮에 대화를 잘 듣고 투표로 사기단을 찾아내세요." },
+  };
+  const NIGHT_KIND = { mafia: "kill", cop: "cop", doc: "doc" };
+  const ACT_LABEL = { kill: "강제 해지할 사람", cop: "조사할 사람", doc: "보장할 사람" };
+
+  let lobbyCh = null, ch = null, code = "", isHost = false;
+  let PUB = null;                    // 공개 상태(방장이 보낸 것)
+  let PRIV = { role: "", mates: [], cop: [], shield: false };
+  let G = null;                      // 방장만: 전체 상태(역할 포함)
+  let myPick = "", lastHostSeen = 0, tick = null, hostBeat = null, rooms = {};
+  const HOSTKEY = "wp_mafia_host_v1";
+
+  /* ---------------- 대기실: 열려 있는 방 목록 ---------------- */
+  function drawRooms(){
+    const list = Object.values(rooms).filter(r=> r && r.code).sort((a, b)=> (a.t || 0) - (b.t || 0));
+    $("roomList").innerHTML = list.length ? list.map(r=> '<div class="gm-room"><b>' + esc(r.title) + '</b><span class="gm-tag n">방장 ' + esc(r.host) + '</span><span class="gm-tag ' + (r.started ? "r" : "g") + '">' + (r.started ? "게임 중" : (r.count + "/" + MAX + "명")) + '</span><button class="gm-btn sm" type="button" data-join="' + esc(r.code) + '">' + (r.started ? "구경하기" : "들어가기") + '</button></div>').join("")
+      : '<div class="gm-note">아직 열려 있는 방이 없어요. 방을 만들어 보세요.</div>';
+  }
+  function openLobby(){
+    lobbyCh = supabaseClient.channel("wp-game-lobby", { config: { presence: { key: ME.uid } } });
+    lobbyCh.on("presence", { event: "sync" }, ()=>{
+      rooms = {}; const st = lobbyCh.presenceState();
+      Object.keys(st).forEach(k=> (st[k] || []).forEach(m=>{ if(m && m.room && m.room.code) rooms[m.room.code] = m.room; }));
+      drawRooms();
+    });
+    lobbyCh.subscribe(st=>{ if(st === "SUBSCRIBED"){ drawRooms(); announceRoom(); } });
+  }
+  function announceRoom(){
+    if(!lobbyCh) return;
+    try{
+      if(isHost && G) lobbyCh.track({ room: { code, title: G.title, host: ME.name, count: G.players.length, started: G.phase !== "lobby", t: G.t0 } });
+      else lobbyCh.untrack();
+    }catch(e){}
+  }
+  $("roomList").addEventListener("click", e=>{ const b = e.target.closest("[data-join]"); if(b) enterRoom(b.dataset.join, false); });
+  $("btnJoinCode").addEventListener("click", ()=>{ const c = $("joinCode").value.replace(/\D/g, ""); if(c.length === 5) enterRoom(c, false); else alert("방 번호 5자리를 적어 주세요."); });
+  $("btnCreate").addEventListener("click", ()=>{
+    const c = String(10000 + Math.floor(Math.random() * 90000));
+    G = { code: c, title: ($("roomTitle").value.trim() || (ME.name + "의 방")).slice(0, 20), hostUid: ME.uid, phase: "lobby", day: 0, endAt: 0, players: [], night: {}, lastDoc: "", votes: {}, log: [], t0: Date.now(), practice: false, winner: "" };
+    enterRoom(c, true);
+  });
+
+  /* ---------------- 방 들어가기 / 나가기 ---------------- */
+  function send(event, payload){ if(ch) ch.send({ type: "broadcast", event, payload: payload || {} }); }
+  function enterRoom(c, host){
+    code = c; isHost = host; PUB = null; PRIV = { role: "", mates: [], cop: [], shield: false }; myPick = ""; lastHostSeen = Date.now();
+    $("viewLobby").hidden = true; $("viewRoom").hidden = false; $("chat").innerHTML = ""; $("roomCode").textContent = "방 번호 " + c;
+    try{ history.replaceState(null, "", "#" + c); }catch(e){}
+    ch = supabaseClient.channel("wp-mafia-" + c, { config: { broadcast: { self: true }, presence: { key: ME.uid } } });
+    ch.on("broadcast", { event: "state" }, m=> onState(m.payload))
+      .on("broadcast", { event: "priv" }, m=>{ if(m.payload && m.payload.to === ME.uid){ PRIV = m.payload; draw(); } })
+      .on("broadcast", { event: "chat" }, m=> onChat(m.payload, false))
+      .on("broadcast", { event: "mchat" }, m=> onChat(m.payload, true))
+      .on("broadcast", { event: "bye" }, ()=>{ if(!isHost){ alert("방장이 방을 닫았어요."); leaveRoom(); } })
+      .on("broadcast", { event: "hello" }, m=> isHost && hostHello(m.payload))
+      .on("broadcast", { event: "act" }, m=> isHost && hostAct(m.payload))
+      .on("broadcast", { event: "vote" }, m=> isHost && hostVote(m.payload))
+      .on("broadcast", { event: "word" }, m=> isHost && hostWord(m.payload))
+      .on("broadcast", { event: "leave" }, m=> isHost && hostLeave(m.payload))
+      .on("presence", { event: "leave" }, ({ key })=>{ if(isHost && G && G.phase === "lobby") hostLeave({ uid: key }); });
+    ch.subscribe(st=>{
+      if(st !== "SUBSCRIBED") return;
+      ch.track({ uid: ME.uid, name: ME.name });
+      if(isHost){ hostHello({ uid: ME.uid, name: ME.name }); saveHost(); announceRoom(); }
+      else send("hello", { uid: ME.uid, name: ME.name });
+    });
+    clearInterval(tick); tick = setInterval(onTick, 500);
+    if(isHost){ clearInterval(hostBeat); hostBeat = setInterval(()=> pushState(), 3000); }
+    draw();
+  }
+  function leaveRoom(){
+    try{ if(isHost) send("bye", {}); else send("leave", { uid: ME.uid }); }catch(e){}
+    clearInterval(tick); clearInterval(hostBeat);
+    const old = ch; ch = null; setTimeout(()=>{ try{ if(old) supabaseClient.removeChannel(old); }catch(e){} }, 300);
+    if(isHost){ try{ sessionStorage.removeItem(HOSTKEY); }catch(e){} }
+    G = null; isHost = false; PUB = null; code = ""; announceRoom();
+    try{ history.replaceState(null, "", location.pathname); }catch(e){}
+    $("viewRoom").hidden = true; $("viewLobby").hidden = false;
+  }
+  $("btnLeave").addEventListener("click", ()=>{ if(!isHost || confirm("방장이 나가면 방이 닫혀요. 나갈까요?")) leaveRoom(); });
+  window.addEventListener("pagehide", ()=>{ try{ if(ch && !isHost) send("leave", { uid: ME.uid }); }catch(e){} });
+
+  /* ---------------- 방장: 게임 진행 ---------------- */
+  function saveHost(){ try{ if(isHost && G) sessionStorage.setItem(HOSTKEY, JSON.stringify(G)); }catch(e){} }
+  function logAdd(text){ G.log.push({ t: Date.now(), text }); if(G.log.length > 80) G.log.shift(); }
+  function alive(){ return G.players.filter(p=> p.alive); }
+  function pOf(uid){ return G.players.find(p=> p.uid === uid); }
+  function pushState(){
+    if(!isHost || !G) return;
+    const end = G.phase === "end";
+    send("state", { code: G.code, title: G.title, hostUid: G.hostUid, phase: G.phase, day: G.day, endAt: G.endAt, practice: G.practice, winner: G.winner, log: G.log.slice(-40), now: Date.now(),
+      voted: Object.keys(G.votes).length, acted: Object.keys(G.night).filter(k=> k !== "kill").length + Object.keys(G.night.kill || {}).length,
+      players: G.players.map(p=>({ uid: p.uid, name: p.name, alive: p.alive, word: p.word || "", role: end ? p.role : "" })) });
+    saveHost(); announceRoom();
+  }
+  function pushPriv(p){
+    if(!p.role) return;
+    const mates = p.role === "mafia" ? G.players.filter(x=> x.role === "mafia" && x.uid !== p.uid).map(x=> x.name) : [];
+    send("priv", { to: p.uid, role: p.role, mates, cop: p.cop || [], shield: p.role === "double" && !p.shieldUsed });
+  }
+  function hostHello(m){
+    if(!m || !m.uid || !G) return;
+    let p = pOf(m.uid);
+    if(!p){
+      if(G.phase !== "lobby" || G.players.length >= MAX){ pushState(); return; }   // 게임 중이거나 꽉 찼으면 구경만
+      p = { uid: m.uid, name: String(m.name || "팀원").slice(0, 12), alive: true, role: "", word: "" };
+      // 같은 이름이 있으면 뒤에 숫자를 붙여 구분한다
+      let n = 2, base = p.name; while(G.players.some(x=> x.name === p.name)) p.name = base + n++;
+      G.players.push(p); logAdd(p.name + "님이 들어왔어요.");
+    }
+    pushState(); pushPriv(p);
+  }
+  function hostLeave(m){
+    if(!m || !G) return; const p = pOf(m.uid); if(!p || p.uid === G.hostUid) return;
+    if(G.phase === "lobby"){ G.players = G.players.filter(x=> x.uid !== p.uid); logAdd(p.name + "님이 나갔어요."); pushState(); }
+  }
+  function startGame(practice){
+    const n = G.players.length;
+    if(n < (practice ? PRACTICE_MIN : MIN)){ alert((practice ? PRACTICE_MIN : MIN) + "명 이상이어야 시작할 수 있어요."); return; }
+    G.practice = !!practice; G.day = 0; G.winner = ""; G.lastDoc = ""; G.log = [];
+    const mafia = n <= 5 ? 1 : n <= 9 ? 2 : n <= 12 ? 3 : 4;
+    const roles = []; for(let i = 0; i < mafia; i++) roles.push("mafia");
+    roles.push("cop", "doc"); if(n >= 10) roles.push("double");
+    while(roles.length < n) roles.push("agent");
+    for(let i = roles.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const t = roles[i]; roles[i] = roles[j]; roles[j] = t; }
+    G.players.forEach((p, i)=>{ p.role = roles[i]; p.alive = true; p.word = ""; p.wordUsed = false; p.cop = []; p.shieldUsed = false; });
+    logAdd("게임을 시작합니다. 참가자 " + n + "명 · 사기단 " + mafia + "명" + (practice ? " (연습 판)" : ""));
+    setPhase("role"); G.players.forEach(pushPriv);
+  }
+  function setPhase(ph){
+    G.phase = ph; G.endAt = T[ph] ? Date.now() + T[ph] * 1000 : 0;
+    if(ph === "night"){ G.day++; G.night = { kill: {} }; logAdd(G.day + "번째 밤이 됐어요."); }
+    if(ph === "day"){ logAdd(G.day + "번째 낮이에요. 이야기를 나눠 보세요."); }
+    if(ph === "vote"){ G.votes = {}; logAdd("투표를 시작합니다."); }
+    pushState();
+  }
+  function nightDone(){
+    const a = alive();
+    const maf = a.filter(p=> p.role === "mafia"), cop = a.find(p=> p.role === "cop"), doc = a.find(p=> p.role === "doc");
+    return maf.every(p=> G.night.kill[p.uid]) && (!cop || G.night.cop) && (!doc || G.night.doc);
+  }
+  function hostAct(m){
+    if(!m || !G || G.phase !== "night") return; const p = pOf(m.uid), t = pOf(m.target);
+    if(!p || !p.alive || !t || !t.alive || NIGHT_KIND[p.role] !== m.kind) return;
+    if(m.kind === "kill"){ if(t.role === "mafia") return; G.night.kill[p.uid] = t.uid; }
+    if(m.kind === "cop"){ if(t.uid === p.uid) return; G.night.cop = t.uid; }
+    if(m.kind === "doc"){ if(t.uid === G.lastDoc) return; G.night.doc = t.uid; }
+    pushState(); if(nightDone()) advance();
+  }
+  function hostVote(m){
+    if(!m || !G || G.phase !== "vote") return; const p = pOf(m.uid);
+    if(!p || !p.alive) return;
+    if(m.target !== "skip"){ const t = pOf(m.target); if(!t || !t.alive) return; }
+    G.votes[p.uid] = m.target; pushState();
+    if(alive().every(x=> G.votes[x.uid])) advance();
+  }
+  function hostWord(m){
+    if(!m || !G) return; const p = pOf(m.uid);
+    if(!p || p.alive || p.wordUsed || G.phase === "end") return;
+    const text = String(m.text || "").replace(/\s+/g, " ").trim().slice(0, 60); if(!text) return;
+    p.word = text; p.wordUsed = true; logAdd("💬 " + p.name + "님의 마지막 한마디: “" + text + "”"); pushState();
+  }
+  function checkWin(){
+    const a = alive(), maf = a.filter(p=> p.role === "mafia").length;
+    if(maf === 0) G.winner = "agent"; else if(maf >= a.length - maf) G.winner = "mafia";
+    if(!G.winner) return false;
+    logAdd(G.winner === "agent" ? "🎉 사기단을 모두 찾아냈어요. 설계사 팀 승리!" : "💀 사기단이 팀을 장악했어요. 사기단 승리!");
+    G.phase = "end"; G.endAt = 0; pushState(); return true;
+  }
+  function resolveNight(){
+    // 사기단이 가장 많이 고른 사람(동점이면 그 가운데 무작위)
+    const cnt = {}; Object.values(G.night.kill || {}).forEach(t=>{ cnt[t] = (cnt[t] || 0) + 1; });
+    const top = Math.max(0, ...Object.values(cnt)), cand = Object.keys(cnt).filter(k=> cnt[k] === top);
+    const target = cand.length ? pOf(cand[Math.floor(Math.random() * cand.length)]) : null;
+    const cop = alive().find(p=> p.role === "cop");
+    if(cop && G.night.cop){ const t = pOf(G.night.cop); if(t){ cop.cop.push({ name: t.name, bad: t.role === "mafia", day: G.day }); pushPriv(cop); } }
+    G.lastDoc = G.night.doc || "";
+    if(!target){ logAdd("조용한 밤이었어요. 아무 일도 일어나지 않았습니다."); return; }
+    if(G.night.doc === target.uid){ logAdd("🛡 누군가의 계약이 해지될 뻔했지만, 보상팀장이 지켜냈어요."); return; }
+    if(target.role === "double" && !target.shieldUsed){ target.shieldUsed = true; pushPriv(target); logAdd("🛡 누군가의 계약이 해지될 뻔했지만, 다른 계약이 하나 더 있어 버텨냈어요."); return; }
+    target.alive = false; logAdd("📄 " + target.name + "님의 계약이 밤사이 강제 해지됐어요. (정체는 끝날 때 공개됩니다)");
+  }
+  function resolveVote(){
+    const cnt = {}; alive().forEach(p=>{ const v = G.votes[p.uid] || "skip"; cnt[v] = (cnt[v] || 0) + 1; });
+    const top = Math.max(0, ...Object.values(cnt)), cand = Object.keys(cnt).filter(k=> cnt[k] === top);
+    const sum = Object.keys(cnt).filter(k=> k !== "skip").map(k=> pOf(k).name + " " + cnt[k] + "표").concat(cnt.skip ? ["기권 " + cnt.skip + "표"] : []).join(", ");
+    logAdd("투표 결과 — " + (sum || "표가 없어요"));
+    if(cand.length !== 1 || cand[0] === "skip"){ logAdd("동점이거나 기권이 가장 많아서 아무도 나가지 않았어요."); return; }
+    const t = pOf(cand[0]); t.alive = false; logAdd("🗳 " + t.name + "님이 투표로 나가게 됐어요. (정체는 끝날 때 공개됩니다)");
+  }
+  function advance(){
+    if(!isHost || !G) return;
+    const ph = G.phase;
+    if(ph === "role") setPhase("night");
+    else if(ph === "night"){ resolveNight(); if(!checkWin()) setPhase("dawn"); }
+    else if(ph === "dawn") setPhase("day");
+    else if(ph === "day") setPhase("vote");
+    else if(ph === "vote"){ resolveVote(); if(!checkWin()) setPhase("result"); }
+    else if(ph === "result") setPhase("night");
+  }
+  function backToLobby(){
+    G.phase = "lobby"; G.endAt = 0; G.day = 0; G.winner = ""; G.night = {}; G.votes = {};
+    G.players.forEach(p=>{ p.role = ""; p.alive = true; p.word = ""; }); G.log = []; logAdd("새 판을 준비합니다.");
+    pushState(); G.players.forEach(p=> send("priv", { to: p.uid, role: "", mates: [], cop: [], shield: false }));
+  }
+
+  /* ---------------- 모두: 상태 받기·그리기 ---------------- */
+  let skew = 0;   // 방장 시계와 내 시계의 차이(남은 시간 표시용)
+  function onState(s){
+    if(!s || s.code !== code) return;
+    lastHostSeen = Date.now(); skew = Date.now() - (s.now || Date.now());
+    const changed = !PUB || PUB.phase !== s.phase || PUB.day !== s.day;
+    PUB = s; if(changed) myPick = "";
+    draw();
+  }
+  function onTick(){
+    if(isHost && G && G.endAt && Date.now() >= G.endAt) advance();
+    if(PUB && PUB.endAt){ const left = Math.max(0, Math.ceil((PUB.endAt + skew - Date.now()) / 1000)); $("clock").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); }
+    else $("clock").textContent = "";
+    if(!isHost && ch && Date.now() - lastHostSeen > 15000){ $("phaseTitle").textContent = "방장을 기다리는 중..."; $("phaseDesc").textContent = "방장과 연결이 끊겼어요. 잠시 뒤에도 그대로면 나갔다가 다시 들어와 주세요."; if(Date.now() - lastHostSeen > 20000 && !PUB) $("phaseDesc").textContent = "이 번호의 방을 찾지 못했어요. 방 번호를 확인해 주세요."; }
+  }
+  function me(){ return PUB ? PUB.players.find(p=> p.uid === ME.uid) : null; }
+  function draw(){
+    if(!code) return;
+    const s = PUB, box = $("phaseBox");
+    if(!s){ $("roomName").textContent = "들어가는 중..."; $("phaseTitle").textContent = "방에 들어가는 중..."; $("phaseDesc").textContent = ""; $("players").innerHTML = ""; $("meBox").hidden = true; $("hostBox").hidden = true; $("actRow").hidden = true; return; }
+    const m = me(), role = PRIV.role, playing = s.phase !== "lobby" && s.phase !== "end";
+    $("roomName").textContent = s.title;
+    const n = s.players.length, aliveN = s.players.filter(p=> p.alive).length;
+    const PH = {
+      lobby: ["대기 중 · " + n + "/" + MAX + "명", "8명이 모이면 방장이 시작할 수 있어요. 방 번호를 팀원에게 알려 주세요.", ""],
+      role: ["역할을 확인하세요", "아래 상자에 내 역할이 보여요. 다른 사람에게 보여 주지 마세요.", "night"],
+      night: [s.day + "번째 밤", role && NIGHT_KIND[role] && m && m.alive ? "지금 내 차례예요. 아래에서 한 명을 고르세요." : "밤이에요. 능력이 있는 사람들이 움직이고 있어요...", "night"],
+      dawn: ["아침이 밝았어요", "밤사이 일어난 일을 진행 기록에서 확인하세요.", "day"],
+      day: [s.day + "번째 낮 · 토론", "누가 사기단일지 이야기를 나눠 보세요. 시간이 끝나면 투표합니다.", "day"],
+      vote: ["투표", "내보낼 사람을 한 명 고르세요. 모르겠으면 기권해도 돼요. (" + (s.voted || 0) + "/" + aliveN + "명 투표)", "vote"],
+      result: ["투표 결과", "진행 기록에서 결과를 확인하세요. 곧 밤이 됩니다.", "vote"],
+      end: [s.winner === "agent" ? "🎉 설계사 팀 승리!" : "💀 사기단 승리!", "모든 사람의 정체가 공개됐어요.", "end"],
+    }[s.phase] || ["", "", ""];
+    $("phaseTitle").textContent = PH[0]; $("phaseDesc").textContent = PH[1]; box.className = "gm-phase " + PH[2];
+    // 내 역할
+    const meBox = $("meBox");
+    if(role && s.phase !== "lobby"){
+      meBox.hidden = false; meBox.className = "gm-me" + (ROLE[role].bad ? " bad" : "");
+      $("meRole").textContent = "내 역할: " + ROLE[role].n + (m && !m.alive ? " (나감)" : "");
+      let how = esc(ROLE[role].how);
+      if(role === "mafia") how += "<br><b>같은 사기단:</b> " + (PRIV.mates.length ? PRIV.mates.map(esc).join(", ") : "나 혼자예요");
+      if(role === "cop" && PRIV.cop.length) how += "<br><b>조사 결과:</b> " + PRIV.cop.map(c=> esc(c.name) + " → " + (c.bad ? "<b style='color:#b91c1c'>사기단</b>" : "사기단 아님")).join(" · ");
+      if(role === "double") how += "<br><b>버티기:</b> " + (PRIV.shield ? "아직 한 번 남았어요" : "이미 썼어요");
+      $("meHow").innerHTML = how;
+    } else if(playing && !m){ meBox.hidden = false; meBox.className = "gm-me"; $("meRole").textContent = "구경 중"; $("meHow").textContent = "게임이 이미 시작돼서 이번 판은 구경만 할 수 있어요. 다음 판부터 같이 해요."; }
+    else meBox.hidden = true;
+    // 참가자
+    const kind = (s.phase === "night" && m && m.alive) ? NIGHT_KIND[role] : (s.phase === "vote" && m && m.alive ? "vote" : "");
+    $("playersTitle").textContent = "참가자 " + n + "명" + (playing ? " · 남은 사람 " + aliveN + "명" : "");
+    $("players").innerHTML = s.players.map(p=>{
+      const mine = p.uid === ME.uid, mate = role === "mafia" && PRIV.mates.indexOf(p.name) >= 0;
+      let can = !!kind && p.alive;
+      if(kind === "kill" && (mate || mine)) can = false;
+      if(kind === "cop" && mine) can = false;
+      if(kind === "vote" && mine) can = false;
+      const marks = (p.uid === s.hostUid ? '<span class="mk b">방장</span>' : "") + (mate && s.phase !== "end" ? '<span class="mk">사기단</span>' : "");
+      const sub = (mine ? "나" : "") + (s.phase === "end" && p.role ? (mine ? " · " : "") + ROLE[p.role].n : "") + (!p.alive ? (mine || s.phase === "end" ? " · " : "") + "나감" : "") + (p.word ? "<br>“" + esc(p.word) + "”" : "");
+      const inner = '<span class="nm">' + esc(p.name) + '</span><small>' + (sub || "&nbsp;") + '</small>' + marks;
+      return can ? '<button type="button" class="gm-p' + (myPick === p.uid ? " sel" : "") + '" data-pick="' + esc(p.uid) + '">' + inner + '</button>' : '<div class="gm-p' + (p.alive ? "" : " dead") + (s.phase === "end" && p.role === "mafia" ? " sel" : "") + '">' + inner + '</div>';
+    }).join("");
+    // 내가 할 일
+    // (3초마다 상태가 다시 오므로, 내용이 그대로면 다시 그리지 않는다 — 적던 글자가 지워지지 않게)
+    const row = $("actRow"); let rowHtml = "", note = "";
+    if(kind){
+      const lab = kind === "vote" ? "내보낼 사람" : ACT_LABEL[kind];
+      rowHtml = '<button class="gm-btn pri" type="button" id="btnAct"' + (myPick ? "" : " disabled") + '>' + (myPick && myPick !== "skip" ? esc((s.players.find(p=> p.uid === myPick) || {}).name || "") + " — " : "") + lab + ' 확정</button>' + (kind === "vote" ? '<button class="gm-btn" type="button" id="btnSkip">기권</button>' : "");
+      note = kind === "doc" ? "같은 사람을 두 밤 연속으로는 보장할 수 없어요." : kind === "kill" ? "사기단끼리 가장 많이 고른 사람이 대상이 돼요. 확정 전까지 바꿀 수 있어요." : "확정한 뒤에도 시간이 끝나기 전까지 다시 고를 수 있어요.";
+    } else if(m && !m.alive && playing && !m.word){
+      rowHtml = '<input class="gm-in" id="wordIn" maxlength="60" placeholder="마지막 한마디 (한 번만 남길 수 있어요)" style="flex:1;"><button class="gm-btn" type="button" id="btnWord">남기기</button>';
+    }
+    const sig = s.phase + "|" + s.day + "|" + rowHtml;
+    if(row.dataset.sig !== sig){ row.dataset.sig = sig; row.innerHTML = rowHtml; row.hidden = !rowHtml; $("actNote").textContent = note; }
+    // 방장 메뉴
+    const hb = $("hostBox"); hb.hidden = !isHost;
+    if(isHost){
+      let h = "";
+      if(s.phase === "lobby"){
+        h = '<button class="gm-btn pri" type="button" data-host="start"' + (n >= MIN ? "" : " disabled") + '>게임 시작 (' + n + '명)</button>' +
+            '<button class="gm-btn" type="button" data-host="practice"' + (n >= PRACTICE_MIN ? "" : " disabled") + '>연습 판 시작 (4명부터)</button>';
+        $("hostNote").textContent = n < MIN ? "정식 게임은 " + MIN + "명부터예요. 지금 " + n + "명. 사람이 모자라면 연습 판으로 규칙을 익혀 볼 수 있어요." : "준비됐으면 시작하세요. 시작한 뒤에는 새로 들어온 사람은 구경만 할 수 있어요.";
+      } else if(s.phase === "end"){ h = '<button class="gm-btn pri" type="button" data-host="again">같은 사람들과 한 판 더</button>'; $("hostNote").textContent = ""; }
+      else { h = '<button class="gm-btn" type="button" data-host="next">다음 단계로 넘기기</button><button class="gm-btn red" type="button" data-host="stop">이번 판 그만하기</button>'; $("hostNote").textContent = "시간이 끝나거나 모두가 고르면 자동으로 넘어가요. 방장이 나가면 방이 닫힙니다."; }
+      $("hostBtns").innerHTML = h;
+    }
+    // 대화
+    const canChat = chatMode();
+    $("chatTitle").textContent = canChat === "m" ? "사기단끼리 대화 (다른 사람은 못 봐요)" : "대화";
+    $("chatIn").disabled = !canChat; $("chatSend").disabled = !canChat;
+    $("chatNote").textContent = canChat ? "" : (m && !m.alive && playing ? "나간 사람은 대화할 수 없어요. 대신 「마지막 한마디」를 한 번 남길 수 있어요." : (s.phase === "night" ? "밤에는 사기단만 이야기할 수 있어요." : (playing && !m ? "구경 중에는 대화할 수 없어요." : "")));
+    $("log").innerHTML = (s.log || []).slice().reverse().map(l=> "<div>" + esc(l.text) + "</div>").join("");
+  }
+  // "a" = 모두와 대화, "m" = 사기단끼리, "" = 못 함
+  function chatMode(){
+    const s = PUB, m = me(); if(!s) return "";
+    if(s.phase === "lobby" || s.phase === "end") return "a";
+    if(!m || !m.alive) return "";
+    if(s.phase === "night") return PRIV.role === "mafia" ? "m" : "";
+    if(s.phase === "role") return "";
+    return "a";
+  }
+  function onChat(p, secret){
+    if(!p || !p.text) return;
+    if(secret && PRIV.role !== "mafia") return;
+    const box = $("chat"), d = document.createElement("div"); d.className = "m" + (secret ? " s" : "");
+    d.innerHTML = "<b>" + esc(p.name) + "</b> " + esc(p.text); box.appendChild(d);
+    while(box.children.length > 200) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+  function sendChat(){
+    const mode = chatMode(), i = $("chatIn"), text = i.value.replace(/\s+/g, " ").trim().slice(0, 120);
+    if(!mode || !text) return; const m = me();
+    send(mode === "m" ? "mchat" : "chat", { name: (m && m.name) || ME.name, text }); i.value = "";
+  }
+  $("chatSend").addEventListener("click", sendChat);
+  $("chatIn").addEventListener("keydown", e=>{ if(e.key === "Enter" && !e.isComposing) sendChat(); });
+  $("players").addEventListener("click", e=>{ const b = e.target.closest("[data-pick]"); if(!b) return; myPick = b.dataset.pick; draw(); });
+  $("actRow").addEventListener("click", e=>{
+    const b = e.target.closest("button"); if(!b || !PUB) return;
+    if(b.id === "btnWord"){ const t = $("wordIn").value.trim(); if(t) send("word", { uid: ME.uid, text: t }); return; }
+    if(PUB.phase === "vote"){
+      const target = b.id === "btnSkip" ? "skip" : myPick; if(!target) return;
+      send("vote", { uid: ME.uid, target }); $("actNote").textContent = "투표했어요. 시간이 끝나기 전까지 바꿀 수 있어요.";
+    } else if(PUB.phase === "night" && myPick){
+      send("act", { uid: ME.uid, kind: NIGHT_KIND[PRIV.role], target: myPick }); $("actNote").textContent = "골랐어요. 다른 사람들을 기다리는 중...";
+    }
+  });
+  $("hostBtns").addEventListener("click", e=>{
+    const b = e.target.closest("[data-host]"); if(!b || !isHost || !G) return;
+    const k = b.dataset.host;
+    if(k === "start") startGame(false); else if(k === "practice") startGame(true); else if(k === "next") advance();
+    else if(k === "again") backToLobby(); else if(k === "stop"){ if(confirm("이번 판을 그만하고 대기 화면으로 돌아갈까요?")) backToLobby(); }
+  });
+
+  /* ---------------- 시작 ---------------- */
+  openLobby();
+  // 방장이 새로고침했으면 하던 판을 이어서, 주소에 방 번호가 있으면 그 방으로
+  let restored = null; try{ restored = JSON.parse(sessionStorage.getItem(HOSTKEY) || "null"); }catch(e){}
+  const hashCode = (location.hash || "").replace(/\D/g, "");
+  if(restored && restored.hostUid === ME.uid && restored.code && (!hashCode || hashCode === restored.code)){ G = restored; enterRoom(G.code, true); }
+  else if(hashCode.length === 5) enterRoom(hashCode, false);
+})();
+</script>
+</body>
+</html>
