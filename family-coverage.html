@@ -433,6 +433,7 @@ let familyCoverageCost = 1000; // 1회 PDF 저장당 차감 포인트. 관리자
 (async ()=>{
   const session = await requireLogin(); // 세션 없으면 여기서 login.html로 리다이렉트되고 아래 코드는 실행되지 않음
   if(!session) return;
+  try{ loadViewerTemplate(session.user.id); }catch(e){ console.warn(e); } // 내 보장분석표 구성(담보 순서)을 불러온다(기다리지 않는다)
   const myProfile = await getMyProfile();
   freeUnlimited = !!myProfile && (myProfile.role === 'admin' || myProfile.role === 'gold');
   if(!freeUnlimited){
@@ -482,7 +483,101 @@ function fmt(n){
   return Math.round(n).toLocaleString('ko-KR');
 }
 
+/* ---------------------------------------------------------------------
+   담보 맞추기 — 회원마다 보장분석표 구성(줄·순서)이 달라도 같은 담보끼리 맞춘다.
+   · 「보장분석표 수정」으로 구성을 바꾼 엑셀에는 숨김 시트(_wp_layout)에 "어느 줄이 어떤 담보인지"가 적혀 있다.
+     그 표를 보고 보장분석표(전)·(후) 시트의 상품 칸을 직접 더한다(수식 계산값에 기대지 않는다).
+   · 예전 엑셀(원래 양식)은 지금까지처럼 "3-1. 보장차이" 시트의 정해진 칸을 읽는다.
+   · 담보 열쇠: 정해진 담보는 번호("k11"), 회원이 직접 만든 담보는 이름("n:이름")으로 맞춘다.
+   --------------------------------------------------------------------- */
+// 예전 양식의 "3-1. 보장차이" 줄 → 담보 번호
+const OLD_DIFF_KEYS = { 9:11, 10:12, 11:13, 12:14, 14:15, 16:18, 17:19, 19:21, 20:22, 21:23, 22:24, 23:25, 24:26, 25:27, 27:34, 28:35 };
+function coverKey(id, name){ id = Number(id); return (id >= 100000) ? ('n:' + String(name || '').replace(/\s+/g, '')) : ('k' + id); }
+let viewerNames = {};   // 연 회원의 구성에 있는 담보 이름(열쇠 → 이름)
+let viewerTemplate = null; // 이 화면을 연 회원의 구성(보장차이 화면에 고른 담보·순서). 없으면 첫 파일 기준.
+function sumProductCells(ws, row){
+  if(!ws || !ws['!ref'] || !row) return undefined;
+  const last = XLSX.utils.decode_range(ws['!ref']).e.c; let sum = 0, has = false;
+  for(let c = 4; c <= last; c++){ // E열부터가 상품 칸
+    const cell = ws[XLSX.utils.encode_cell({ r: row - 1, c })]; if(!cell || cell.v == null || cell.v === '') continue;
+    if(typeof cell.v === 'number'){ sum += cell.v; has = true; continue; }
+    const t = String(cell.v).replace(/[원,\s]/g, '');
+    if(/^-?\d+(\.\d+)?$/.test(t)){ sum += Number(t); has = true; }
+  }
+  return has ? sum : undefined;
+}
+function parseLayoutWorkbook(workbook, info, fileName){
+  const wsB = workbook.Sheets['보장분석표(전)'], wsA = workbook.Sheets['보장분석표(후)'];
+  if(!wsB || !wsA || !info || !Array.isArray(info.rows)) return null;
+  const name = cellText(wsB, 'C2') || fileName.replace(/\.xlsx$/i, '');
+  const before = sumProductCells(wsB, 7), after = sumProductCells(wsA, 7);
+  const byKey = {}, labelOf = {};
+  info.rows.forEach(r => {
+    const key = coverKey(r.id, r.name); labelOf[r.id] = r.name;
+    byKey[key] = { before: sumProductCells(wsB, r.row), after: sumProductCells(wsA, r.row), label: r.name, group: r.group || '' };
+  });
+  // 그 회원 구성에는 없어서 표에 안 나왔지만 엑셀에 보관해 둔 담보(정해진 담보만)도 금액을 읽어 둔다
+  try{
+    const meta = workbook.Sheets['_wp_layout'], ex = JSON.parse(cellText(meta, 'A2') || 'null') || {};
+    const add = (list, side) => (Array.isArray(list) ? list : []).forEach(o => Object.keys(o || {}).forEach(id => {
+      if(Number(id) >= 100000) return; const n = Number(o[id]); if(!Number.isFinite(n)) return;
+      const key = coverKey(id, ''); const cur = byKey[key] || (byKey[key] = { before: undefined, after: undefined, label: '', hidden: true });
+      if(cur.hidden) cur[side] = (cur[side] || 0) + n;
+    }));
+    add(ex.before, 'before'); add(ex.after, 'after');
+  }catch(e){}
+  // 그 엑셀을 만든 회원이 보장차이 화면에 고른 묶음(왼쪽 표 → 오른쪽 표 순서). 없으면 전체 줄을 분류대로.
+  let groups = [];
+  const d = info.diff || {};
+  [].concat(d.left || [], d.right || []).forEach(g => { if(g && Array.isArray(g.ids) && g.ids.length) groups.push({ name: g.title || '', ids: g.ids }); });
+  if(!groups.length){
+    info.rows.forEach(r => { let g = groups[groups.length - 1]; if(!g || g.name !== (r.group || '')){ g = { name: r.group || '', ids: [] }; groups.push(g); } g.ids.push(r.id); });
+  }
+  const sections = groups.map(g => ({ name: g.name, items: g.ids.filter(id => labelOf[id] != null).map(id => {
+    const key = coverKey(id, labelOf[id]); return { key, label: labelOf[id], before: byKey[key].before, after: byKey[key].after };
+  }) })).filter(sec => sec.items.length);
+  if(before === undefined && after === undefined) return { fileName, name, error: '보험료 데이터를 읽을 수 없습니다. 시트 형식을 확인해주세요.' };
+  const b = before || 0, a = after || 0;
+  return { fileName, name, before: b, after: a, diff: b - a, pct: b > 0 ? ((b - a) / b * 100) : 0, sections, byKey };
+}
+// 화면에 보여 줄 담보 목록: 연 회원의 구성(있으면) 또는 첫 파일의 구성 + 다른 파일에만 있는 담보(「그 밖의 담보」)
+function buildTemplate(valid){
+  const base = (viewerTemplate && viewerTemplate.length) ? viewerTemplate : itemTemplate;
+  if(!base) return null;
+  const out = base.map(sec => ({ name: sec.name, items: sec.items.slice(), src: sec }));
+  const seen = new Set(); out.forEach(sec => sec.items.forEach(it => { if(it.key) seen.add(it.key); }));
+  const extra = [];
+  valid.forEach(p => (p.sections || []).forEach(sec => sec.items.forEach(it => { if(it.key && !seen.has(it.key)){ seen.add(it.key); extra.push({ key: it.key, label: viewerNames[it.key] || it.label }); } })));
+  if(extra.length) out.push({ name: '그 밖의 담보', items: extra, src: null });
+  return out;
+}
+async function loadViewerTemplate(uid){
+  try{
+    const st = supabaseClient.storage.from('team-files');
+    const su = await st.createSignedUrl(uid + '/coverage/layout.json', 60);
+    if(su.error || !su.data || !su.data.signedUrl) return;
+    const r = await fetch(su.data.signedUrl, { cache: 'no-store' }); if(!r.ok) return;
+    const L = await r.json(); if(!L || !Array.isArray(L.rows) || !L.diff) return;
+    const nameOf = {}; L.rows.forEach(x => { if(x && x.t === 'i'){ nameOf[Number(x.id)] = String(x.name || ''); viewerNames[coverKey(x.id, x.name)] = String(x.name || ''); } });
+    const secs = []; let cur = null;
+    [].concat(L.diff.left || [], L.diff.right || []).forEach(x => {
+      if(!x) return;
+      if(x.t === 'g'){ cur = { name: String(x.title || ''), items: [] }; secs.push(cur); return; }
+      const id = Number(x.id); if(nameOf[id] == null) return;
+      if(!cur){ cur = { name: '', items: [] }; secs.push(cur); }
+      cur.items.push({ key: coverKey(id, nameOf[id]), label: nameOf[id] });
+    });
+    viewerTemplate = secs.filter(sec => sec.items.length);
+    if(people.length) render();
+  }catch(e){ console.warn('내 보장분석표 구성 불러오기 실패(첫 파일 기준으로 표시):', e); }
+}
+
 function parseWorkbookForPerson(workbook, fileName){
+  // 「보장분석표 수정」으로 구성을 바꾼 엑셀: 숨김 표를 보고 줄을 찾는다
+  try{
+    const meta = workbook.Sheets['_wp_layout'];
+    if(meta){ const info = JSON.parse(cellText(meta, 'A1') || 'null'); const r = parseLayoutWorkbook(workbook, info, fileName); if(r) return r; }
+  }catch(e){ console.warn('숨김 구성 표 읽기 실패(예전 방식으로 읽음):', e); }
   const sheetName = workbook.SheetNames.find(n => n.includes(SHEET_KEYWORD));
   if(!sheetName){
     return { fileName, name: fileName, error: `"3-1. 보장차이" 시트를 찾을 수 없습니다.` };
@@ -503,6 +598,7 @@ function parseWorkbookForPerson(workbook, fileName){
       const av = cellVal(ws, 'F'+r);
       return {
         row: r,
+        key: OLD_DIFF_KEYS[r] ? ('k' + OLD_DIFF_KEYS[r]) : undefined,
         label,
         before: (bv === undefined) ? undefined : Number(bv),
         after:  (av === undefined) ? undefined : Number(av),
@@ -512,16 +608,29 @@ function parseWorkbookForPerson(workbook, fileName){
   });
 
   if(before === null && after === null){
+    // 내려받은 엑셀을 한 번도 엑셀에서 열어 저장하지 않으면 수식 계산값이 없어서 여기로 온다.
+    // 그럴 때는 보장분석표(전)·(후) 시트의 상품 칸을 직접 더해서 읽는다(원래 양식: 담보 번호 = 줄 번호).
+    try{
+      const wsB = workbook.Sheets['보장분석표(전)'];
+      if(wsB){
+        const rows = []; for(let r = 11; r <= 44; r++){ rows.push({ id: r, row: r, name: cellText(wsB, 'C' + r) || '', group: '' }); }
+        const info = { rows, diff: { left: [ { title: '암', ids: [11,12,13,14] }, { title: '뇌', ids: [15] }, { title: '심장', ids: [18,19] }, { title: '수술', ids: [21,22,23,24,25,26,27] }, { title: '후유 장해', ids: [34,35] } ], right: [] } };
+        const direct = parseLayoutWorkbook(workbook, info, fileName);
+        if(direct && !direct.error) return direct;
+      }
+    }catch(e){ console.warn(e); }
     return { fileName, name, error: '보험료 데이터를 읽을 수 없습니다. 시트 형식을 확인해주세요.' };
   }
 
   const b = before || 0, a = after || 0;
+  const byKey = {};
+  sections.forEach(sec => sec.items.forEach(it => { if(it.key) byKey[it.key] = { before: it.before, after: it.after, label: it.label }; }));
   return {
     fileName, name,
     before: b, after: a,
     diff: b - a,
     pct: b > 0 ? ((b-a)/b*100) : 0,
-    sections,
+    sections, byKey,
   };
 }
 
@@ -795,7 +904,8 @@ function renderDetailTable(valid){
   premiumRow += '</tr>';
 
   let bodyRows = '';
-  itemTemplate.forEach(sec => {
+  const template = buildTemplate(valid) || itemTemplate;
+  template.forEach(sec => {
     sec.items.forEach((item, idx) => {
       bodyRows += '<tr>';
       if(idx === 0){
@@ -803,8 +913,10 @@ function renderDetailTable(valid){
       }
       bodyRows += `<td class="item-cell">${escapeHtml(item.label)}</td>`;
       valid.forEach(p => {
-        const secForP = p.sections.find(s => s.name === sec.name) || p.sections[itemTemplate.indexOf(sec)];
-        const it = secForP ? secForP.items[idx] : undefined;
+        // 담보 열쇠가 있으면 열쇠로(구성이 달라도 같은 담보끼리), 없으면 예전처럼 자리로 맞춘다
+        let it;
+        if(item.key && p.byKey){ it = p.byKey[item.key]; }
+        else { const src = sec.src || sec; const secForP = p.sections.find(s => s.name === src.name) || p.sections[itemTemplate.indexOf(src)]; it = secForP ? secForP.items[idx] : undefined; }
         const bv = it ? it.before : undefined;
         const av = it ? it.after : undefined;
         bodyRows += `<td class="num col-before ${bv===undefined?'dim':''}">${bv===undefined?'-':fmt(bv)}</td>`;
@@ -860,7 +972,7 @@ async function downloadPDF(){
 const dropzone = document.getElementById('dropzone');
 const fileInput = document.getElementById('fileInput');
 
-fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value=''; });
+fileInput.addEventListener('change', e => { handleFiles(Array.from(e.target.files || [])); fileInput.value=''; }); // 목록을 먼저 복사해 둔다(입력칸을 비우면 고른 파일 목록도 같이 비워질 수 있음)
 
 ['dragenter','dragover'].forEach(evt=>{
   dropzone.addEventListener(evt, e=>{ e.preventDefault(); dropzone.classList.add('dragover'); });

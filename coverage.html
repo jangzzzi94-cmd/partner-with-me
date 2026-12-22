@@ -620,7 +620,7 @@ const TEXT_TAG_MAP = {
   "중입자": "중입자방사선", "창상봉합술": "창상봉합술",
 };
 // [row, groupLabel(B), itemLabel(C)] -- groupLabel만 병합 표시(첫 행에만 노출)
-const ROW_DEFS = [
+const BASE_ROW_DEFS = [
   [9,"실비","실손의료비 입원"],[10,"","실손의료비 통원"],
   [11,"암","일반암 진단비"],[12,"","유사암 진단비"],[13,"","항암방사선약물"],[14,"","표적항암치료비"],
   [15,"뇌혈관 질환","뇌혈관 진단비"],[16,"","뇌졸중 진단비"],[17,"","뇌출혈 진단비"],
@@ -636,6 +636,8 @@ const ROW_DEFS = [
 ];
 // row 45(기타)는 금액이 아니라 텍스트이므로 숫자 합산 대상에서 제외하고 텍스트 그대로 다룬다.
 const TEXT_ROWS = new Set([45]);
+// 화면·엑셀이 실제로 쓰는 줄 목록. 기본은 원래 37줄이고, 회원이 「보장분석표 수정」으로 구성을 바꾸면 그 구성으로 바뀐다.
+let ROW_DEFS = BASE_ROW_DEFS.slice();
 // 마스터/보장분석표(후)의 담보 금액 칸은 숫자뿐 아니라 텍스트도 입력할 수 있다(예: "미가입",
 // "무제한" 등 메모성 텍스트). 합산/한도 계산에서는 순수 숫자로 해석되는 값만 그 값 그대로,
 // 텍스트가 섞여 있으면 0으로 취급한다.
@@ -643,6 +645,148 @@ function numOrZero(v){
   if(v === null || v === undefined || v === "") return 0;
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+}
+
+/* =========================================================================
+   보장분석표 구성(회원별) — 「보장분석표 수정」
+   · 기본은 지금 양식 그대로(COV_LAYOUT = null). 회원이 고치면 그 회원의 구성으로 줄(담보)이 바뀐다.
+   · 담보 번호(행 번호)는 저장된 마스터·한도·예전 엑셀과 맞아야 하므로 바꾸지 않는다.
+     원래 37줄 = 9~45, 새로 넣을 수 있는 담보 = 101~, 회원이 직접 만든 담보 = 100000 이상(임의 번호).
+   · 구성은 저장소 team-files 의 {내 uid}/coverage/layout.json 에 저장한다(이 브라우저에도 같이 기억).
+   ========================================================================= */
+const EXTRA_ITEMS = [
+  [101,"사망","일반사망"], [102,"암","중입자방사선"], [103,"암","암 주요치료비"], [104,"암","암 수술비"],
+  [105,"뇌혈관 질환","뇌혈관질환 수술비"], [106,"심장 질환","허혈성심장질환 수술비"], [107,"심장 질환","2대질환 주요치료비"],
+  [108,"치매","중증 치매진단"], [109,"치매","경증 치매진단"],
+  [110,"입원비(일당)","질병 간호·간병통합서비스"], [111,"입원비(일당)","상해 간호·간병통합서비스"],
+  [112,"배상책임","민사소송 법률비용"], [113,"화상/골절/깁스","치아보존치료비"],
+];
+const COV_DEATH_GEN = 101;
+// [그룹, [[번호, 이름]...]] — 「넣을 수 있는 담보」 목록(원래 담보 + 새 담보)
+const COV_CATALOG = (function(){
+  const out = []; let cur = null;
+  BASE_ROW_DEFS.forEach(([row, g, item])=>{
+    if(TEXT_ROWS.has(row)) return;
+    if(g){ cur = [g, []]; out.push(cur); }
+    cur[1].push([row, item]);
+  });
+  EXTRA_ITEMS.forEach(([id, g, item])=>{
+    let grp = out.find(x=> x[0] === g);
+    if(!grp){ grp = [g, []]; out.push(grp); }
+    if(id === COV_DEATH_GEN) grp[1].unshift([id, item]); else grp[1].push([id, item]);
+  });
+  return out;
+})();
+const COV_NAME = {}; COV_CATALOG.forEach(([g, list])=> list.forEach(([id, n])=>{ COV_NAME[id] = n; }));
+const COV_SUMMARY_DEFAULT = [
+  { title: "3대진단", rows: [11,12,13,14,15,16,17,18,19,20] },
+  { title: "수술비/후유장해", rows: [21,22,23,24,25,26,27,34,35] },
+  { title: "기타", rows: [28,29,42,43,44,40,36,37,38,39] },
+];
+// 원본 엑셀 "3-1. 보장차이" 시트의 구성(왼쪽 표 16줄, 오른쪽은 비어 있음)
+const COV_DIFF_DEFAULT = { left: [
+  { t:"g", title:"암" }, { t:"i", id:11 }, { t:"i", id:12 }, { t:"i", id:13 }, { t:"i", id:14 },
+  { t:"g", title:"뇌" }, { t:"i", id:15 },
+  { t:"g", title:"심장" }, { t:"i", id:18 }, { t:"i", id:19 },
+  { t:"g", title:"수술" }, { t:"i", id:21 }, { t:"i", id:22 }, { t:"i", id:23 }, { t:"i", id:24 }, { t:"i", id:25 }, { t:"i", id:26 }, { t:"i", id:27 },
+  { t:"g", title:"후유장해" }, { t:"i", id:34 }, { t:"i", id:35 },
+], right: [] };
+function covDefaultLayout(){
+  const rows = [];
+  BASE_ROW_DEFS.forEach(([row, g, item])=>{
+    if(TEXT_ROWS.has(row)) return;
+    if(g) rows.push({ t:"g", title:g });
+    rows.push({ t:"i", id:row, name:item });
+  });
+  return { v:1, rows, summary: JSON.parse(JSON.stringify(COV_SUMMARY_DEFAULT)), diff: JSON.parse(JSON.stringify(COV_DIFF_DEFAULT)) };
+}
+function covEsc(v){ return String(v == null ? "" : v).replace(/[&<>"']/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+// 이름은 화면 여러 곳에 그대로 들어가므로 꺾쇠·따옴표 같은 글자는 뺀다
+function covCleanName(v, max){ return String(v == null ? "" : v).replace(/[<>&"'`]/g, "").replace(/\s+/g, " ").trim().slice(0, max); }
+function covLayoutSig(L){ return JSON.stringify([L.rows, L.summary, L.diff]); }
+let COV_LAYOUT = null;          // null = 기본 양식
+function covCustom(){ return !!COV_LAYOUT; }
+function covLayout(){ return COV_LAYOUT || covDefaultLayout(); }
+function covCleanLayout(L){
+  // 저장된 값이 어긋나 있어도 화면이 깨지지 않게 모양을 바로잡는다. 쓸 수 없으면 null(기본 양식).
+  try{
+    if(!L || !Array.isArray(L.rows)) return null;
+    const seen = new Set(); const rows = [];
+    L.rows.forEach(r=>{
+      if(!r) return;
+      if(r.t === "g") rows.push({ t:"g", title: covCleanName(r.title, 30) });
+      else if(r.t === "i"){
+        const id = Number(r.id);
+        if(!Number.isInteger(id) || id < 9 || id === 45 || seen.has(id)) return;
+        if(id < 100000 && COV_NAME[id] == null) return;
+        seen.add(id);
+        rows.push({ t:"i", id, name: covCleanName(r.name, 40) || COV_NAME[id] || "이름 없는 담보" });
+      }
+    });
+    if(!rows.some(r=> r.t === "i")) return null;
+    const pick = list => (Array.isArray(list) ? list : []).map(Number).filter((id, i, a)=> seen.has(id) && a.indexOf(id) === i);
+    let summary = (Array.isArray(L.summary) ? L.summary : []).slice(0, 3).map(g=>({ title: covCleanName(g && g.title, 30), rows: pick(g && g.rows) }));
+    while(summary.length < 3) summary.push({ title: "", rows: [] });
+    const side = list => { const used = new Set(); return (Array.isArray(list) ? list : []).map(r=>{
+      if(!r) return null;
+      if(r.t === "g") return { t:"g", title: covCleanName(r.title, 20) };
+      const id = Number(r.id); if(!seen.has(id) || used.has(id)) return null; used.add(id); return { t:"i", id };
+    }).filter(Boolean); };
+    const d = L.diff || {}; const left = side(d.left); const leftIds = new Set(left.filter(r=>r.t==="i").map(r=>r.id));
+    const right = side(d.right).filter(r=> r.t === "g" || !leftIds.has(r.id));
+    const out = { v:1, rows, summary, diff: { left, right } };
+    return covLayoutSig(out) === covLayoutSig(covDefaultLayout()) ? null : out;
+  }catch(e){ console.warn("보장분석표 구성 읽기 실패(기본 양식 사용):", e); return null; }
+}
+// 구성 → 화면·엑셀이 쓰는 줄 목록(ROW_DEFS)으로. "기타(텍스트)" 줄은 항상 맨 아래에 둔다.
+function covApplyLayout(){
+  if(!COV_LAYOUT){
+    ROW_DEFS = BASE_ROW_DEFS.slice();
+    SUMMARY_GROUPS = JSON.parse(JSON.stringify(COV_SUMMARY_DEFAULT));
+    return;
+  }
+  const defs = []; let pending = null;
+  COV_LAYOUT.rows.forEach(r=>{
+    if(r.t === "g"){ pending = r.title || ""; return; }
+    defs.push([r.id, pending == null ? "" : pending, r.name]); pending = null;
+    if(defs.length === 1 && defs[0][1] === "") defs[0][1] = "";
+  });
+  defs.push(BASE_ROW_DEFS.find(d=> TEXT_ROWS.has(d[0])));
+  ROW_DEFS = defs;
+  SUMMARY_GROUPS = COV_LAYOUT.summary.map(g=>({ title: g.title, rows: g.rows.slice() }));
+}
+function covItemIds(){ return ROW_DEFS.filter(d=> !TEXT_ROWS.has(d[0])).map(d=> d[0]); }
+function covHasRow(id){ return ROW_DEFS.some(d=> d[0] === Number(id)); }
+/* 엑셀에서 그 담보가 놓이는 줄. 기본 양식은 번호가 곧 줄 번호(9~45), 내 구성은 9번째 줄부터 순서대로. */
+function xlRow(id){
+  id = Number(id);
+  if(!covCustom()) return id;
+  const ids = covItemIds();
+  if(TEXT_ROWS.has(id)) return 9 + ids.length;
+  const i = ids.indexOf(id);
+  return i < 0 ? 0 : 9 + i;
+}
+function xlLastRow(){ return covCustom() ? 9 + covItemIds().length : 45; }
+
+/* 일반사망: 일반사망 줄을 구성에 넣은 회원에게만 적용한다.
+   종신 상품(상품명에 "종신")이거나 증권에 "일반사망"이라고 적힌 상품은
+   질병사망·상해사망 중 작은 금액을 일반사망으로 옮기고, 남는 금액만 원래 칸에 둔다.
+   (예: 질병 5,000 · 상해 1억 → 일반 5,000 · 상해 5,000) 한쪽만 있으면 질병사망 쪽만 일반사망으로 본다. */
+function covDeriveDeath(col){
+  const s = col && col.deathSrc; if(!s || !col.amounts) return;
+  const put = (row, v)=>{ if(v > 0) col.amounts[row] = v; else delete col.amounts[row]; };
+  if(covHasRow(COV_DEATH_GEN)){
+    const g = (s.D > 0 && s.I > 0) ? Math.min(s.D, s.I) : (s.D > 0 ? s.D : 0);
+    put(COV_DEATH_GEN, g); put(32, s.D - g); put(33, s.I - g);
+  } else {
+    put(32, s.D); put(33, s.I); delete col.amounts[COV_DEATH_GEN];
+  }
+}
+function covSetDeathSrc(col, info){
+  const D = numOrZero(col.amounts[32]), I = numOrZero(col.amounts[33]);
+  const name = String((col.header && col.header.productName) || "");
+  if((/종신/.test(name) || (info && info.generalDeath)) && (D > 0 || I > 0)) col.deathSrc = { D, I };
+  covDeriveDeath(col);
 }
 
 /* =========================================================================
@@ -1099,11 +1243,23 @@ function matchCoverageLines(lines){
   const jong = { dis:{ levels:{}, unlabeled:[] }, inj:{ levels:{}, unlabeled:[] } };
   const silson = { in:{}, out:{} };
   let row13Used = false;
+  let totalCancerMax = 0, generalDeath = false;
   for(const line of lines){
     const nameE = normalizeSpace(line.normName);
     const nameD = normalizeSpace(line.rawName);
     const amountRaw = line.amount;
     if(!nameE && !nameD) continue;
+    // 통합암 진단비는 일반암 진단비로 본다. 한 증권에 통합암 담보가 여러 줄(암종별로 나뉜 줄 포함) 있어도
+    // 같은 보장이므로 더하지 않고 가장 큰 금액 한 번만 넣는다("특정암진단"으로 분류된 줄도 여기서 같이 본다).
+    {
+      const nE = nameE.replace(/\s+/g, ""), nD = nameD.replace(/\s+/g, "");
+      if(/통합암/.test(nD) && /^(특정)?암진단/.test(nE)){
+        const tAmt = parseAmountToManwon(amountRaw);
+        if(tAmt > 0) totalCancerMax = Math.max(totalCancerMax, tAmt);
+        continue;
+      }
+      if(/일반사망/.test(nD) && /사망/.test(nE)) generalDeath = true;
+    }
     // "특정…" 담보는 일반 담보와 합산하지 않는다. 다만 원담보명의 "특정"이 "(특정소액암 … 제외)"처럼
     // 제외 조건을 적은 괄호 안에만 있으면, 그건 일반 담보에서 일부를 뺀다는 뜻이라 제외하지 않는다.
     const nameDNoExcl = nameD.replace(/\([^()]*제외[^()]*\)/g, "");
@@ -1160,6 +1316,22 @@ function matchCoverageLines(lines){
       // 화상 진단비(42행)에 중화상·중증화상 담보, 골절 진단비(43행)에 골절부목치료비는 넣지 않는다.
       if(targetRow===42 && /중화상|중증화상|중대/.test(rawNoSp)) targetRow = 0;
       if(targetRow===43 && /부목/.test(rawNoSp)) targetRow = 0;
+      // 원래 37줄에 없는 담보(「보장분석표 수정」에서 넣을 수 있는 담보): 위에서 어느 줄에도 안 들어간 것만 본다.
+      if(targetRow===0){
+        const nNoSp = nameE.replace(/\s+/g, ""), nr = nNoSp + rawNoSp;
+        if(/중입자/.test(nr)) targetRow = 102;
+        else if(/암.{0,6}주요치료/.test(nr)) targetRow = 103;
+        else if(/(2대|뇌혈관|심장|순환계).{0,10}주요치료/.test(nr)) targetRow = 107;
+        else if(/(뇌혈관|뇌졸중|뇌출혈).{0,8}수술/.test(nr)) targetRow = 105;
+        else if(/(허혈성|심근경색|심장질환).{0,8}수술/.test(nr)) targetRow = 106;
+        else if(/^암수술/.test(nNoSp)) targetRow = 104;
+        else if(/중증.{0,4}치매/.test(nr) && /진단/.test(nr)) targetRow = 108;
+        else if(/(경증|경도).{0,4}치매/.test(nr) && /진단/.test(nr)) targetRow = 109;
+        else if(/^질병간호[·ㆍ.\-]?간병통합/.test(nNoSp)) targetRow = 110;
+        else if(/^상해간호[·ㆍ.\-]?간병통합/.test(nNoSp)) targetRow = 111;
+        else if(/민사소송/.test(nr)) targetRow = 112;
+        else if(/치아.{0,4}(보존|충전|크라운)|충전치료|크라운치료/.test(nr)) targetRow = 113;
+      }
       if(targetRow>0){
         const amt = parseAmountToManwon(amountRaw);
         if(amt>0){
@@ -1190,7 +1362,8 @@ function matchCoverageLines(lines){
   const silIn = buildSilsonText(silson.in), silOut = buildSilsonText(silson.out);
   if(silIn) amounts[9] = silIn;
   if(silOut) amounts[10] = silOut;
-  return { amounts, textTags: Array.from(textTagsSet) };
+  if(totalCancerMax > 0) amounts[11] = (amounts[11] || 0) + totalCancerMax;
+  return { amounts, textTags: Array.from(textTagsSet), generalDeath };
 }
 // 보험기간 "2024.01.01~2044.01.01"의 시작~끝 날짜가 정확히 N년 차이면 N을 돌려준다(아니면 null).
 // 끝나는 날이 하루쯤 다르게 표기되는 경우(예: 2043.12.31)도 N년으로 본다.
@@ -1748,8 +1921,10 @@ runBtn.addEventListener("click", async ()=>{
 
     log(`동작1+2 통합 매칭 로직 실행 중... (${tables.length}개 상품)`);
     const columns = tables.map(t=>{
-      const { amounts, textTags } = matchCoverageLines(t.dataLines);
-      return { header: t.header, amounts, textTags, kept: false, id: "b" + (nextBeforeColId++) };
+      const { amounts, textTags, generalDeath } = matchCoverageLines(t.dataLines);
+      const col = { header: t.header, amounts, textTags, kept: false, id: "b" + (nextBeforeColId++) };
+      covSetDeathSrc(col, { generalDeath });
+      return col;
     });
 
     padBeforeColumns(columns); // 기본 6열 (상품이 적으면 빈 열로 채움)
@@ -1845,8 +2020,14 @@ async function loadResumeFile(file){
     if(!wsBefore || !wsAfter) throw new Error("보장분석표(전)/(후) 시트를 찾을 수 없습니다. With Partners에서 내려받은 파일인지 확인해주세요.");
     window.__sourcePdf = null; // 엑셀로 이어서 수정하면 이전 PDF는 이번 내용과 맞지 않을 수 있으니 비운다
 
-    const beforeRaw = readColumnsFromWorksheet(wsBefore);
-    const afterRaw = readColumnsFromWorksheet(wsAfter);
+    const fileMap = covReadLayoutSheet(wb); // 내 구성으로 저장한 엑셀이면 줄 위치가 다르다
+    const beforeRaw = readColumnsFromWorksheet(wsBefore, fileMap);
+    const afterRaw = readColumnsFromWorksheet(wsAfter, fileMap);
+    // 그 엑셀의 표에는 안 나왔지만 보관해 둔 담보 금액(다른 구성에서 쓰던 담보)을 되살린다
+    if(fileMap && fileMap.extra){
+      const back = (list, cols)=> (Array.isArray(list) ? list : []).forEach((o, i)=>{ if(cols[i] && o) Object.keys(o).forEach(k=>{ if(cols[i].amounts[k] == null) cols[i].amounts[k] = o[k]; }); });
+      back(fileMap.extra.before, beforeRaw); back(fileMap.extra.after, afterRaw);
+    }
     // (전) 시트가 비어 있어도 (후)에 내용이 있으면 (후)만 불러온다 -- (전) 없이 (후)만 작성해서
     // 내려받은 파일을 다시 이어서 수정하는 경우. 둘 다 비어 있을 때만 불러올 내용이 없다고 안내한다.
     if(!beforeRaw.length && !afterRaw.length) throw new Error("보장분석표(전)/(후) 시트 모두에서 상품 데이터를 찾지 못했습니다.");
@@ -2237,7 +2418,7 @@ function fillSheetColumns(ws, columns, getField){
   const templateLastCol = detectTemplateLastProductCol(ws, startCol);
   columns.forEach((c, i)=>{
     const col = startCol + i;
-    extendColumnStyleFromTemplate(ws, col, templateLastCol, 45);
+    extendColumnStyleFromTemplate(ws, col, templateLastCol, xlLastRow());
     ws.getCell(3, col).value = getField(c, "insurer");
     ws.getCell(4, col).value = getField(c, "productName");
     ws.getCell(5, col).value = formatDurationBreak(getField(c, "duration"));
@@ -2252,12 +2433,13 @@ function fillSheetColumns(ws, columns, getField){
     ROW_DEFS.forEach(([row])=>{
       if(TEXT_ROWS.has(row)) return;
       const v = amounts[row];
-      if(v === null || v === undefined || v === ""){ ws.getCell(row, col).value = null; return; }
+      const xr = xlRow(row); if(!xr) return;
+      if(v === null || v === undefined || v === ""){ ws.getCell(xr, col).value = null; return; }
       // 순수 숫자로 해석되는 값은 숫자로 써서 엑셀의 합계 수식(SUM)에 그대로 잡히게 하고,
       // "미가입"처럼 텍스트가 섞인 값은 텍스트 그대로 써서(엑셀 SUM은 텍스트 셀을 0으로
       // 취급해 자동으로 무시한다) 웹 화면의 "텍스트는 0으로 취급" 규칙과 결과가 일치하게 한다.
       const n = Number(v);
-      const cellRef = ws.getCell(row, col);
+      const cellRef = ws.getCell(xr, col);
       cellRef.value = Number.isFinite(n) ? n : v;
       // 실손의료비 입원/통원 칸의 "질병5000만/상해1000만" 같은 긴 문구는 칸에 들어가도록 8포인트로 쓴다.
       // (셀마다 style을 새 객체로 교체해야 같은 서식을 공유하는 다른 열까지 바뀌지 않는다.)
@@ -2266,7 +2448,7 @@ function fillSheetColumns(ws, columns, getField){
       }
     });
     const textVal = getField(c, "text45");
-    ws.getCell(45, col).value = textVal ? textVal : null;
+    ws.getCell(xlRow(45), col).value = textVal ? textVal : null;
   });
 }
 
@@ -2300,7 +2482,10 @@ function isKeptFillCell(cell){
 // 상품별 컬럼 데이터를 다시 읽어낸다. "이전 보장분석표 불러오기"(저장해둔 파일을
 // 텍스트만 수정해서 다시 페이지에 불러오는 기능)에서 사용한다.
 // 연속으로 5개 열이 완전히 비어 있으면 그 뒤로는 더 이상 상품이 없다고 보고 멈춘다.
-function readColumnsFromWorksheet(ws){
+function readColumnsFromWorksheet(ws, fileMap){
+  // fileMap: 엑셀의 숨김 표(_wp_layout)에서 읽은 "담보 번호 → 줄". 없으면 원래 양식(번호 = 줄 번호).
+  const rowMap = fileMap ? fileMap.rows : BASE_ROW_DEFS.filter(d=> !TEXT_ROWS.has(d[0])).map(d=>({ id: d[0], row: d[0] }));
+  const textRowNo = fileMap ? fileMap.textRow : 45;
   const startCol = 5; // E열
   const out = [];
   let emptyStreak = 0;
@@ -2319,9 +2504,8 @@ function readColumnsFromWorksheet(ws){
 
     const amounts = {};
     let hasAmount = false;
-    ROW_DEFS.forEach(([row])=>{
-      if(TEXT_ROWS.has(row)) return;
-      const raw = ws.getCell(row, col).value;
+    rowMap.forEach(({ id: row, row: xr })=>{
+      const raw = ws.getCell(xr, col).value;
       if(raw === null || raw === undefined || raw === "") return;
       // 원본 템플릿에는 웹에서 한 번도 채운 적 없는 뒤쪽 상품 칸에도 "마스터에서 별칭으로
       // 자동완성" 하는 옛 엑셀 수식이 미리 깔려 있다(계산된 결과값 없이 수식만). 그런 셀은
@@ -2332,7 +2516,7 @@ function readColumnsFromWorksheet(ws){
       amounts[row] = val;
       hasAmount = true;
     });
-    const text45 = cellText(ws.getCell(45, col).value);
+    const text45 = cellText(ws.getCell(textRowNo, col).value);
 
     const hasAny = !!(insurer || productName || duration || term || premium || holder || hasAmount || text45);
     if(!hasAny){
@@ -2384,7 +2568,202 @@ function setPrintAreaForColumns(ws, columnCount){
   const startCol = 5; // E열
   const lastCol = startCol + Math.max(1, columnCount) - 1;
   ws.pageSetup = ws.pageSetup || {};
-  ws.pageSetup.printArea = `B2:${colLetterFromIndex(lastCol)}45`;
+  ws.pageSetup.printArea = `B2:${colLetterFromIndex(lastCol)}${xlLastRow()}`;
+}
+
+/* =========================================================================
+   내 구성으로 엑셀 그리기 — 원본 서식 파일의 줄 모양(테두리·글씨·색)을 본떠서
+   보장분석표(전)·(후)·종합 전.후 비교·3-1. 보장차이 네 장의 줄을 구성대로 다시 놓는다.
+   기본 양식(covCustom() === false)일 때는 아무것도 하지 않는다 = 지금과 똑같이 저장된다.
+   ========================================================================= */
+function covCloneRowStyles(ws, row, c1, c2){
+  const out = {}; for(let c = c1; c <= c2; c++) out[c] = cloneCellStyle(ws.getCell(row, c).style) || {};
+  return out;
+}
+function covUnmergeFrom(ws, fromRow, c1, c2){
+  const list = ((ws.model && ws.model.merges) || []).slice();
+  list.forEach(rng=>{
+    const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(String(rng).replace(/\$/g, "")); if(!m) return;
+    const col = s => s.split("").reduce((a, ch)=> a * 26 + ch.charCodeAt(0) - 64, 0);
+    if(Number(m[2]) >= fromRow && col(m[1]) >= c1 && col(m[3]) <= c2){ try{ ws.unMergeCells(rng); }catch(e){} }
+  });
+}
+function covFitOnePage(ws){
+  ws.pageSetup = ws.pageSetup || {};
+  ws.pageSetup.fitToPage = true; ws.pageSetup.fitToWidth = 1; ws.pageSetup.fitToHeight = 1;
+}
+function covRestructureMain(ws, sumEndCol){
+  const ids = covItemIds(), n = ids.length, textRow = 9 + n;
+  const lastCol = Math.max(detectTemplateLastProductCol(ws, 5) + 1, 13);
+  // 본뜰 줄: 21행=묶음 첫 줄, 24행=가운데 줄, 27행=묶음 마지막 줄, 45행=기타(텍스트) 줄
+  const P = { first: covCloneRowStyles(ws, 21, 1, lastCol), mid: covCloneRowStyles(ws, 24, 1, lastCol), last: covCloneRowStyles(ws, 27, 1, lastCol), text: covCloneRowStyles(ws, 45, 1, lastCol) };
+  // 묶음 첫 줄의 위쪽 굵은 선은 15행(뇌혈관 묶음 첫 줄) 것을 쓴다
+  for(let c = 1; c <= lastCol; c++){ const b15 = (ws.getCell(15, c).style || {}).border; if(b15 && b15.top) P.first[c] = Object.assign({}, P.first[c], { border: Object.assign({}, P.first[c].border, { top: JSON.parse(JSON.stringify(b15.top)) }) }); }
+  // 원본에서 노란색으로 강조된 담보(일반암·뇌혈관·허혈성)는 어디에 놓여도 같은 강조를 유지한다
+  const HL = { 11: 1, 15: 1, 19: 1 }, hlC = cloneCellStyle(ws.getCell(15, 3).style) || {}, hlD = cloneCellStyle(ws.getCell(19, 4).style) || {};
+  const hItem = ws.getRow(12).height || 16.5, hText = ws.getRow(45).height || 59.25;
+  covUnmergeFrom(ws, 9, 2, 4);
+  const maxRow = Math.max(45, textRow);
+  for(let r = 9; r <= maxRow; r++){
+    for(let c = 1; c <= lastCol; c++){ const cell = ws.getCell(r, c); cell.value = null; cell.style = {}; }
+    ws.getRow(r).height = hItem;
+  }
+  // 묶음(그룹) 나누기: ROW_DEFS 의 그룹 이름이 있는 줄이 묶음의 첫 줄
+  const defs = ROW_DEFS.filter(d=> !TEXT_ROWS.has(d[0]));
+  const starts = []; defs.forEach((d, i)=>{ if(i === 0 || d[1]) starts.push(i); });
+  starts.forEach((s, gi)=>{
+    const e = (gi + 1 < starts.length ? starts[gi + 1] : defs.length) - 1;
+    for(let i = s; i <= e; i++){
+      const r = 9 + i, proto = i === s ? P.first : (i === e ? P.last : P.mid);
+      for(let c = 1; c <= lastCol; c++) ws.getCell(r, c).style = cloneCellStyle(proto[c]);
+      // 묶음이 한 줄뿐이면 첫 줄 모양을 쓰되 아래 테두리는 마지막 줄 것을 쓴다
+      if(s === e){ for(let c = 2; c <= lastCol; c++){ const st = ws.getCell(r, c).style, lb = P.last[c] && P.last[c].border; if(lb && lb.bottom){ ws.getCell(r, c).style = Object.assign({}, st, { border: Object.assign({}, st.border, { bottom: lb.bottom }) }); } } }
+      if(HL[defs[i][0]]){
+        const c3 = ws.getCell(r, 3), c4 = ws.getCell(r, 4);
+        c3.style = Object.assign({}, c3.style, { fill: hlC.fill });
+        c4.style = Object.assign({}, c4.style, { fill: hlD.fill, border: Object.assign({}, c4.style.border, { top: hlD.border && hlD.border.top, bottom: hlD.border && hlD.border.bottom }) });
+      }
+      ws.getCell(r, 3).value = defs[i][2];
+      // 실손의료비처럼 글자가 들어가는 줄(9·10)은 합계를 내지 않는다
+      if(defs[i][0] !== 9 && defs[i][0] !== 10) ws.getCell(r, 4).value = { formula: `SUM(E${r}:${sumEndCol}${r})` };
+    }
+    ws.getCell(9 + s, 2).value = defs[s][1] || "";
+    if(e > s) ws.mergeCells(9 + s, 2, 9 + e, 2);
+  });
+  for(let c = 1; c <= lastCol; c++) ws.getCell(textRow, c).style = cloneCellStyle(P.text[c]);
+  ws.getCell(textRow, 2).value = "기타";
+  ws.mergeCells(textRow, 2, textRow, 4);
+  ws.getRow(textRow).height = hText;
+  covFitOnePage(ws);
+}
+function covRefFormula(sheet, id){
+  const r = xlRow(id); if(!r) return null;
+  return { formula: `IF('${sheet}'!D${r}="", "", '${sheet}'!D${r})` };
+}
+function covRestructureSummary(ws){
+  // 상자 3개(C~E, G~I, K~M). 13행부터 담보, 원본은 상자마다 10줄.
+  const boxes = [3, 7, 11], groups = SUMMARY_GROUPS.slice(0, 3);
+  const maxLen = Math.max(1, ...groups.map(g=> g.rows.filter(covHasRow).length));
+  const P = { first: covCloneRowStyles(ws, 13, 1, 14), mid: covCloneRowStyles(ws, 14, 1, 14), last: covCloneRowStyles(ws, 22, 1, 14), blank: covCloneRowStyles(ws, 23, 1, 14) };
+  // 13행(일반암)은 원본에서 노란색 강조 줄이다. 첫 줄 모양은 테두리만 쓰고, 강조는 일반암·뇌혈관·허혈성 담보에만 입힌다.
+  const hlFill = (P.first[3] && P.first[3].fill) || null, HL = { 11: 1, 15: 1, 19: 1 };
+  for(let c = 1; c <= 14; c++){ if(P.first[c]) P.first[c] = Object.assign({}, P.first[c], { fill: P.mid[c] && P.mid[c].fill }); }
+  const h0 = ws.getRow(14).height || 20;
+  // 줄이 10줄보다 많아지면 줄 높이를 줄여서 한 장에 더 들어가게 한다(너무 작아지지 않게 60%까지만)
+  const h = maxLen > 10 ? Math.max(h0 * 0.6, h0 * 10 / maxLen) : h0;
+  const shrink = maxLen > 14;
+  const lastRow = 12 + maxLen, clearTo = Math.max(23, lastRow + 1);
+  for(let r = 13; r <= clearTo; r++){
+    const proto = r > lastRow ? P.blank : (r === lastRow ? P.last : (r === 13 ? P.first : P.mid));
+    for(let c = 1; c <= 14; c++){ const cell = ws.getCell(r, c); cell.value = null; cell.style = cloneCellStyle(proto[c]); }
+    if(r <= lastRow) ws.getRow(r).height = h;
+  }
+  boxes.forEach((c0, bi)=>{
+    const g = groups[bi] || { title: "", rows: [] };
+    ws.getCell(9, c0).value = g.title || "";
+    g.rows.filter(covHasRow).forEach((id, i)=>{
+      const r = 13 + i;
+      ws.getCell(r, c0).value = rowLabel(id);
+      if(HL[id] && hlFill) ws.getCell(r, c0).style = Object.assign({}, ws.getCell(r, c0).style, { fill: hlFill });
+      ws.getCell(r, c0 + 1).value = covRefFormula("보장분석표(전)", id);
+      ws.getCell(r, c0 + 2).value = covRefFormula("보장분석표(후)", id);
+      if(shrink){ for(let c = c0; c <= c0 + 2; c++){ const st = ws.getCell(r, c).style || {}; ws.getCell(r, c).style = Object.assign({}, st, { font: Object.assign({}, st.font, { size: Math.max(7, ((st.font && st.font.size) || 10) - 2) }) }); } }
+    });
+  });
+  ws.pageSetup = ws.pageSetup || {}; ws.pageSetup.printArea = `B2:N${lastRow + 1}`;
+  covFitOnePage(ws);
+}
+function covDiffGroups(list){
+  const out = []; let cur = null;
+  (list || []).forEach(r=>{
+    if(r.t === "g"){ cur = { title: r.title || "", ids: [] }; out.push(cur); return; }
+    if(!covHasRow(r.id)) return;
+    if(!cur){ cur = { title: "", ids: [] }; out.push(cur); }
+    cur.ids.push(r.id);
+  });
+  return out.filter(g=> g.ids.length);
+}
+function covRestructureDiff(ws){
+  // 왼쪽 표 = C(구성)·D(보장)·E(전)·F(후), 오른쪽 표 = H·I·J·K 에 같은 모양으로 하나 더.
+  const L = covLayout().diff, sides = [covDiffGroups(L.left), covDiffGroups(L.right)];
+  const P = { head6: covCloneRowStyles(ws, 6, 3, 6), head7: covCloneRowStyles(ws, 7, 3, 6), gap: covCloneRowStyles(ws, 13, 3, 6),
+              first: covCloneRowStyles(ws, 9, 3, 6), mid: covCloneRowStyles(ws, 10, 3, 6), last: covCloneRowStyles(ws, 12, 3, 6), one: covCloneRowStyles(ws, 14, 3, 6) };
+  const hItem = ws.getRow(10).height || 18, hGap = ws.getRow(13).height || 6;
+  const need = side => side.reduce((a, g)=> a + g.ids.length + 1, 0);
+  const bodyRows = Math.max(1, need(sides[0]), need(sides[1]));
+  const lastRow = 8 + bodyRows, clearTo = Math.max(29, lastRow + 1);
+  covUnmergeFrom(ws, 9, 3, 11);
+  // 원본은 20줄이 한 장. 줄이 많으면 줄 높이를 줄인다(60%까지만).
+  const scale = bodyRows > 20 ? Math.max(0.6, 20 / bodyRows) : 1;
+  for(let r = 9; r <= clearTo; r++){ for(let c = 3; c <= 11; c++){ const cell = ws.getCell(r, c); cell.value = null; cell.style = {}; } ws.getRow(r).height = hItem * scale; }
+  const hasRight = sides[1].length > 0;
+  if(hasRight){
+    // 오른쪽 표의 머리글과 칸 너비를 왼쪽 것 그대로 본뜬다
+    ws.getColumn(7).width = 3;
+    [3, 4, 5, 6].forEach((c, i)=>{ ws.getColumn(8 + i).width = ws.getColumn(c).width; });
+    [6, 7].forEach(r=>{ [3, 4, 5, 6].forEach((c, i)=>{ const src = ws.getCell(r, c), dst = ws.getCell(r, 8 + i); dst.style = cloneCellStyle(src.style); dst.value = (r === 6) ? src.value : null; }); });
+    try{ ws.mergeCells(6, 8, 7, 8); }catch(e){}
+  }
+  sides.forEach((groups, si)=>{
+    const c0 = si === 0 ? 3 : 8; let r = 9;
+    groups.forEach((g, gi)=>{
+      const s = r, e = r + g.ids.length - 1;
+      g.ids.forEach((id, i)=>{
+        const proto = g.ids.length === 1 ? P.one : (i === 0 ? P.first : (i === g.ids.length - 1 ? P.last : P.mid));
+        for(let k = 0; k < 4; k++) ws.getCell(r, c0 + k).style = cloneCellStyle(proto[3 + k]);
+        ws.getCell(r, c0 + 1).value = rowLabel(id);
+        ws.getCell(r, c0 + 2).value = covRefFormula("보장분석표(전)", id);
+        ws.getCell(r, c0 + 3).value = covRefFormula("보장분석표(후)", id);
+        r++;
+      });
+      ws.getCell(s, c0).value = g.title || "";
+      if(e > s) ws.mergeCells(s, c0, e, c0);
+      if(gi < groups.length - 1){
+        for(let k = 0; k < 4; k++) ws.getCell(r, c0 + k).style = cloneCellStyle(P.gap[3 + k]);
+        try{ ws.mergeCells(r, c0, r, c0 + 3); }catch(e2){}
+        if(!hasRight) ws.getRow(r).height = hGap;
+        r++;
+      }
+    });
+  });
+  ws.pageSetup = ws.pageSetup || {};
+  ws.pageSetup.printArea = `B2:${hasRight ? "L" : "Q"}${lastRow + 1}`;
+  covFitOnePage(ws);
+}
+/* 엑셀 안에 "어느 줄이 어떤 담보인지"를 숨김 시트로 같이 남긴다.
+   · 다시 불러올 때(이전 보장분석표 불러오기)와 가족보장분석이 이 표를 보고 줄을 찾는다.
+   · 내 구성에 없어서 표에 안 나온 담보의 금액도 여기에 보관해서, 다시 저장해도 사라지지 않게 한다. */
+function covWriteLayoutSheet(wb, beforeCols, afterCols){
+  let ws = wb.getWorksheet("_wp_layout");
+  if(!ws) ws = wb.addWorksheet("_wp_layout", { state: "veryHidden" });
+  const defs = ROW_DEFS.filter(d=> !TEXT_ROWS.has(d[0]));
+  let g = "";
+  const rows = defs.map(d=>{ if(d[1]) g = d[1]; return { id: d[0], name: d[2], group: g, row: xlRow(d[0]) }; });
+  const L = covLayout();
+  const info = { v: 1, rows, textRow: xlRow(45),
+    summary: SUMMARY_GROUPS.map(x=>({ title: x.title, rows: x.rows.filter(covHasRow) })),
+    diff: { left: covDiffGroups(L.diff.left), right: covDiffGroups(L.diff.right) } };
+  ws.getCell("A1").value = JSON.stringify(info);
+  const shown = new Set(defs.map(d=> String(d[0])));
+  const extra = (cols, get)=> cols.map(c=>{ const o = {}; const a = get(c) || {}; Object.keys(a).forEach(k=>{ if(/^\d+$/.test(k) && k !== "45" && !shown.has(k) && a[k] !== "" && a[k] != null) o[k] = a[k]; }); return o; });
+  ws.getCell("A2").value = JSON.stringify({ before: extra(beforeCols || [], c=> c.amounts), after: extra(afterCols || [], c=> c.items) });
+}
+function covReadLayoutSheet(wb){
+  try{
+    const ws = wb.getWorksheet("_wp_layout"); if(!ws) return null;
+    const info = JSON.parse(cellText(ws.getCell("A1").value) || "null");
+    if(!info || !Array.isArray(info.rows)) return null;
+    let extra = null; try{ extra = JSON.parse(cellText(ws.getCell("A2").value) || "null"); }catch(e){}
+    return { rows: info.rows.filter(r=> r && Number(r.row) >= 9).map(r=>({ id: Number(r.id), row: Number(r.row) })), textRow: Number(info.textRow) || 45, extra: extra || {} };
+  }catch(e){ console.warn("엑셀의 담보 구성 표 읽기 실패(기본 줄 위치로 읽음):", e); return null; }
+}
+function covRestructureWorkbook(wb, beforeCols, afterCols){
+  if(!covCustom()) return;
+  covRestructureMain(wb.getWorksheet("보장분석표(전)"), "ZR");
+  covRestructureMain(wb.getWorksheet("보장분석표(후)"), "Z");
+  const s = wb.getWorksheet("종합 전.후 비교"); if(s) covRestructureSummary(s);
+  const d = wb.getWorksheet("3-1. 보장차이"); if(d) covRestructureDiff(d);
+  covWriteLayoutSheet(wb, beforeCols, afterCols);
 }
 
 /* =========================================================================
@@ -2432,6 +2811,7 @@ dlBtn.addEventListener("click", async ()=>{
 
     // 표지 시트 B3는 템플릿에 내장된 수식이 '보장분석표(전)'!C2 값을 그대로 참조해 자동 표시하므로 별도로 채울 필요 없음.
 
+    covRestructureWorkbook(wb, lastResult.columns, afterColumns); // 내 구성이면 네 장의 줄을 구성대로 다시 놓는다(기본 양식은 그대로)
     const wsBefore = wb.getWorksheet("보장분석표(전)");
     wsBefore.getCell("C2").value = lastResult.customerName || lastResult.baseName || "";
     fillSheetColumns(wsBefore, lastResult.columns, (c, field)=>{
@@ -3017,7 +3397,7 @@ function rowLabel(row){
 }
 
 // 원본 "종합 전.후 비교" 시트의 3개 그룹 구성을 그대로 옮김 (행 번호는 ROW_DEFS와 동일)
-const SUMMARY_GROUPS = [
+let SUMMARY_GROUPS = [
   { title: "3대진단", rows: [11,12,13,14,15,16,17,18,19,20] },
   { title: "수술비/후유장해", rows: [21,22,23,24,25,26,27,34,35] },
   { title: "기타", rows: [28,29,42,43,44,40,36,37,38,39] },
@@ -3054,6 +3434,32 @@ function renderDiffSheet(){
   const table = document.getElementById("diffTable");
   const beforeTotal = lastResult ? sumPremiums(lastResult.columns) : 0;
   const afterTotal = sumAfterPremiums(afterColumns);
+  // 내 구성: 저장되는 엑셀과 같은 모양(왼쪽 표 + 오른쪽 표)으로 그린다
+  {
+    const wrap = table.parentNode; let t2 = document.getElementById("diffTable2");
+    if(covCustom()){
+      const L = covLayout().diff, sides = [covDiffGroups(L.left), covDiffGroups(L.right)];
+      const body = (groups, withPrem)=>{
+        let h = `<thead><tr><td>구분</td><td>보장</td><td>전</td><td>후</td><td>차이</td></tr></thead><tbody>`;
+        if(withPrem){
+          const pd = afterTotal - beforeTotal;
+          h += `<tr><td class="grouplabel">-</td><td class="item">보험료</td><td>${beforeTotal?beforeTotal.toLocaleString():""}</td><td>${afterTotal?afterTotal.toLocaleString():""}</td><td class="${pd>0?'diff-up':pd<0?'diff-down':''}">${pd?pd.toLocaleString():""}</td></tr>`;
+        }
+        groups.forEach(g=> g.ids.forEach((id, i)=>{
+          const b = beforeRowSum(id), a = afterRowSum(id), d = a - b;
+          h += `<tr><td class="grouplabel">${i===0 ? covEsc(g.title) : ""}</td><td class="item">${covEsc(rowLabel(id))}</td><td>${b?b.toLocaleString():""}</td><td>${a?a.toLocaleString():""}</td><td class="${d>0?'diff-up':d<0?'diff-down':''}">${d?d.toLocaleString():""}</td></tr>`;
+        }));
+        return h + "</tbody>";
+      };
+      table.innerHTML = body(sides[0], true);
+      if(sides[1].length){
+        if(!t2){ t2 = document.createElement("table"); t2.className = "grid"; t2.id = "diffTable2"; wrap.appendChild(t2); }
+        t2.innerHTML = body(sides[1], false); wrap.classList.add("cov-diff2");
+      } else { if(t2) t2.remove(); wrap.classList.remove("cov-diff2"); }
+      return;
+    }
+    if(t2) t2.remove(); wrap.classList.remove("cov-diff2");
+  }
   const numericRowDefs = ROW_DEFS.filter(([row])=>!TEXT_ROWS.has(row));
   let html = `<thead><tr><td>구분</td><td>보장</td><td>전</td><td>후</td><td>차이</td></tr></thead><tbody>`;
   html += `<tr><td class="grouplabel">-</td><td class="item">보험료</td><td>${beforeTotal?beforeTotal.toLocaleString():""}</td><td>${afterTotal?afterTotal.toLocaleString():""}</td>`;
@@ -4452,6 +4858,7 @@ setCovWide("before");
   // 일반 회원은 다운로드 버튼에 차감될 포인트를 표시해준다.
   const myProfile = await getMyProfile();
   currentProfile = myProfile;
+  if(myProfile && myProfile.id) covLayoutLoadRemote(myProfile.id); // 회원별 「보장분석표 수정」 구성(기다리지 않는다)
   freeUnlimited = !!myProfile && (myProfile.role === 'admin' || myProfile.role === 'gold');
   if(!freeUnlimited){
     const costs = await getPointCosts(); // 관리자가 admin.html에서 수정한 최신 차감 포인트를 읽어온다
@@ -4470,6 +4877,248 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
 
 document.getElementById("importAdminMasterBtn").addEventListener("click", toggleAdminMasterLink);
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) syncAdminPlansIfIdle(); });
+
+/* =========================================================================
+   「보장분석표 수정」 창 + 회원별 저장
+   ========================================================================= */
+const COV_LAYOUT_STORE = { BUCKET: "team-files", FILE: "coverage/layout.json", KEY: "wp_cov_layout_v1" };
+let covLayoutUid = "";
+function covLayoutCacheGet(uid){ try{ const j = JSON.parse(localStorage.getItem(COV_LAYOUT_STORE.KEY) || "null"); if(j && (!uid || j.uid === uid)) return j; }catch(e){} return null; }
+function covLayoutCachePut(uid, layout){ try{ localStorage.setItem(COV_LAYOUT_STORE.KEY, JSON.stringify({ uid, layout, t: Date.now() })); }catch(e){} }
+// 화면을 그리기 전에, 이 브라우저에 기억해 둔 구성을 먼저 적용한다(로그인 확인 뒤 저장소 것과 다시 맞춘다)
+(function(){ try{ const j = covLayoutCacheGet(""); if(j && j.layout){ COV_LAYOUT = covCleanLayout(j.layout); covLayoutUid = j.uid || ""; covApplyLayout(); } }catch(e){ console.warn(e); } })();
+function covRerenderAll(){
+  covApplyLayout();
+  try{ if(typeof lastResult !== "undefined" && lastResult){ (lastResult.columns || []).forEach(covDeriveDeath); renderPreview(lastResult); } }catch(e){ console.warn(e); }
+  try{ renderMasterTable(); }catch(e){ console.warn(e); }
+  try{ const t = document.getElementById("afterTable"); if(t){ t.__colSig = "\u0000"; renderAfterSheet(); } }catch(e){ console.warn(e); }
+  try{ const on = document.querySelector(".sheettab.active"); const k = on && on.dataset.sheet; if(k === "summary") renderSummarySheet(); if(k === "diff") renderDiffSheet(); if(k === "switch") renderSwitchSheet(true); if(k === "limits") renderLimitsSheet(true); }catch(e){ console.warn(e); }
+  covLayoutBadge();
+}
+function covLayoutBadge(){
+  const b = document.getElementById("covLayoutBtn"); if(!b) return;
+  b.textContent = covCustom() ? "✏️ 보장분석표 수정 · 내 구성" : "✏️ 보장분석표 수정";
+}
+async function covLayoutLoadRemote(uid){
+  try{
+    covLayoutUid = uid;
+    const cached = covLayoutCacheGet(uid);
+    if(!cached && COV_LAYOUT){ COV_LAYOUT = null; covRerenderAll(); }   // 다른 회원이 쓰던 브라우저: 그 구성은 버린다
+    const st = supabaseClient.storage.from(COV_LAYOUT_STORE.BUCKET), path = uid + "/" + COV_LAYOUT_STORE.FILE;
+    const su = await st.createSignedUrl(path, 60);
+    if(su.error || !su.data || !su.data.signedUrl){
+      // 파일이 없으면 = 저장한 적 없음. (다른 기기에서 기본으로 되돌렸을 수도 있으므로 기본 양식으로 맞춘다)
+      const ls = await st.list(uid + "/coverage", { limit: 50 });
+      if(!ls.error && !(ls.data || []).some(f=> f.name === "layout.json") && COV_LAYOUT){ COV_LAYOUT = null; covLayoutCachePut(uid, null); covRerenderAll(); }
+      return;
+    }
+    const r = await fetch(su.data.signedUrl, { cache: "no-store" }); if(!r.ok) return;
+    const remote = covCleanLayout(await r.json());
+    const a = remote ? covLayoutSig(remote) : "", b = COV_LAYOUT ? covLayoutSig(COV_LAYOUT) : "";
+    covLayoutCachePut(uid, remote);
+    if(a !== b){ COV_LAYOUT = remote; covRerenderAll(); }
+  }catch(e){ console.warn("보장분석표 구성 불러오기 실패(지금 화면 그대로 사용):", e); }
+}
+async function covLayoutSaveRemote(layout){
+  const uid = covLayoutUid; covLayoutCachePut(uid, layout);
+  if(!uid) return { ok: false, message: "로그인 확인 전이라 이 브라우저에만 저장했어요" };
+  try{
+    const st = supabaseClient.storage.from(COV_LAYOUT_STORE.BUCKET), path = uid + "/" + COV_LAYOUT_STORE.FILE;
+    try{ await st.remove([path]); }catch(e){}
+    if(!layout) return { ok: true };
+    const up = await st.upload(path, new Blob([JSON.stringify(layout)], { type: "application/json" }), { contentType: "application/json", upsert: true, cacheControl: "0" });
+    if(up.error) return { ok: false, message: up.error.message || "저장 실패" };
+    return { ok: true };
+  }catch(e){ return { ok: false, message: String((e && e.message) || e) }; }
+}
+
+(function(){
+  const CSS = `
+  #covLayoutBtn{white-space:nowrap}
+  html.cvl-lock,html.cvl-lock body{overflow:hidden !important}
+  .cvl-ovl{position:fixed;inset:0;background:rgba(8,16,32,.5);z-index:9000;display:none;align-items:center;justify-content:center;padding:14px}
+  .cvl-ovl.on{display:flex}
+  .cvl-dlg{background:#fff;border-radius:16px;width:min(1080px,100%);height:min(90vh,880px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(8,16,32,.35);font-size:14px;line-height:1.5;color:#16223a}
+  .cvl-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e3e7ef}
+  .cvl-h b{font-size:17px;color:#12264a}
+  .cvl-h .x{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;color:#8a94a8;cursor:pointer;padding:0 6px}
+  .cvl-badge{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;background:#eef3ff;color:#2c4f9c}
+  .cvl-badge.w{background:#fff7ed;color:#9a3412}
+  .cvl-tabs{display:flex;gap:6px;padding:8px 18px 0;border-bottom:1px solid #e3e7ef;overflow-x:auto}
+  .cvl-tab{border:0;background:none;padding:9px 12px;font:inherit;font-weight:700;color:#8a94a8;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+  .cvl-tab.on{color:#12264a;border-bottom-color:#12264a}
+  .cvl-b{flex:1;overflow:auto;padding:16px 18px;background:#fafbfd;overscroll-behavior:contain}
+  .cvl-f{display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid #e3e7ef;flex-wrap:wrap}
+  .cvl-f .sp{flex:1}.cvl-f .msg{font-size:12.5px;color:#8a94a8}
+  .cvl-btn{border:1px solid #e3e7ef;background:#fff;border-radius:10px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;color:#16223a}
+  .cvl-btn:hover{background:#f1f4f9}.cvl-btn.pri{background:#12264a;border-color:#12264a;color:#fff}.cvl-btn.pri:hover{background:#1b3668}
+  .cvl-btn.sm{padding:5px 10px;font-size:12.5px;border-radius:8px}.cvl-btn.ghost{border-style:dashed;color:#3a4660}.cvl-btn:disabled{opacity:.5;cursor:default}
+  .cvl-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:14px}
+  .cvl-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .cvl-half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  @media (max-width:820px){.cvl-two,.cvl-three,.cvl-half{grid-template-columns:1fr}.cvl-dlg{height:94vh}}
+  .cvl-pane{background:#fff;border:1px solid #e3e7ef;border-radius:12px;padding:12px;min-width:0}
+  .cvl-pane h4{margin:0 0 4px;font-size:14px;color:#12264a}
+  .cvl-pane p,.cvl-sub{margin:0 0 10px;color:#8a94a8;font-size:12.5px}
+  .cvl-row{display:flex;align-items:center;gap:8px;border:1px solid #e3e7ef;background:#fff;border-radius:10px;padding:5px 8px;margin:5px 0}
+  .cvl-row.gh{background:#eef2f9;border-color:#d7deea}.cvl-row.gh input{font-weight:800;color:#12264a}
+  .cvl-row.lift{box-shadow:0 8px 22px rgba(18,38,74,.25);border-color:#2c4f9c;opacity:.92}
+  .cvl-row input[type=text]{flex:1;min-width:0;width:auto;border:1px solid transparent;border-radius:7px;padding:5px 7px;background:transparent;font:inherit}
+  .cvl-row input[type=text]:hover{border-color:#e3e7ef}.cvl-row input[type=text]:focus{outline:none;border-color:#2c4f9c;background:#fff}
+  .cvl-row .nm{flex:1;min-width:0;padding:5px 7px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cvl-grip{flex:none;width:22px;height:28px;display:grid;place-items:center;color:#9aa5b8;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:15px}
+  .cvl-rm,.cvl-mv{flex:none;border:0;background:none;color:#b0b8c5;cursor:pointer;font-size:14px;padding:4px 6px;border-radius:6px}
+  .cvl-rm:hover{background:#fee2e2;color:#dc2626}.cvl-mv:hover{background:#eef3ff;color:#2c4f9c}
+  .cvl-cat{font-weight:800;color:#12264a;font-size:12.5px;margin:10px 0 4px}
+  .cvl-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .cvl-chip{border:1px solid #e3e7ef;background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;color:#16223a}
+  .cvl-chip:hover{border-color:#2c4f9c;color:#2c4f9c}.cvl-chip:disabled{opacity:.4;cursor:default;text-decoration:line-through}
+  .cvl-add{width:100%;border:1px dashed #cfd6e3;border-radius:8px;padding:6px 8px;background:#fff;font:inherit;font-size:12.5px;margin-top:6px}
+  .cvl-title{width:100%;font:inherit;font-weight:800;color:#12264a;border:1px solid #e3e7ef;border-radius:8px;padding:7px 9px;margin-bottom:6px}
+  .cvl-warn{font-size:12px;color:#9a3412;background:#fff7ed;border-radius:8px;padding:6px 9px;margin-top:8px}
+  .cov-diff2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  @media (max-width:820px){.cov-diff2{grid-template-columns:1fr}}`;
+  const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  let D = null, TAB = "rows", ovl = null;
+  const itemsOf = L => L.rows.filter(r=> r.t === "i");
+  const nameOf = id => { const r = itemsOf(D).find(x=> x.id === id); return r ? r.name : (COV_NAME[id] || ""); };
+  const isCustomId = id => id >= 100000;
+  function build(){
+    ovl = document.createElement("div"); ovl.className = "cvl-ovl"; ovl.id = "covLayoutOvl";
+    ovl.innerHTML = '<div class="cvl-dlg" role="dialog" aria-label="보장분석표 수정">' +
+      '<div class="cvl-h"><b>✏️ 보장분석표 수정</b><span class="cvl-badge">내 구성 · 회원마다 따로 저장</span><button class="x" type="button" data-act="close" aria-label="닫기">×</button></div>' +
+      '<div class="cvl-tabs"><button class="cvl-tab" type="button" data-tab="rows">① (전)·(후) 줄 구성</button><button class="cvl-tab" type="button" data-tab="summary">② 종합 전·후 비교</button><button class="cvl-tab" type="button" data-tab="diff">③ 보장차이</button></div>' +
+      '<div class="cvl-b" id="cvlBody"></div>' +
+      '<div class="cvl-f"><button class="cvl-btn" type="button" data-act="reset">↺ 기본 양식으로 되돌리기</button><span class="msg" id="cvlMsg"></span><span class="sp"></span><button class="cvl-btn" type="button" data-act="close">취소</button><button class="cvl-btn pri" type="button" data-act="save">저장하고 적용</button></div></div>';
+    document.body.appendChild(ovl);
+    ovl.addEventListener("click", onClick); ovl.addEventListener("input", onInput); ovl.addEventListener("change", onChange);
+    document.addEventListener("keydown", e=>{ if(e.key === "Escape" && ovl.classList.contains("on") && !/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || "")) close(); });
+  }
+  function open(){ if(!ovl) build(); D = JSON.parse(JSON.stringify(covLayout())); TAB = "rows"; msg(""); draw(); ovl.classList.add("on"); document.documentElement.classList.add("cvl-lock"); }
+  function close(){ ovl.classList.remove("on"); document.documentElement.classList.remove("cvl-lock"); D = null; }
+  function msg(t){ const m = document.getElementById("cvlMsg"); if(m) m.textContent = t || ""; }
+  // ①에서 뺀 담보는 ②③에서도 빼고, 왼쪽·오른쪽에 겹치지 않게 한다
+  function prune(){
+    const have = new Set(itemsOf(D).map(r=> r.id));
+    D.summary.forEach(g=>{ g.rows = g.rows.filter(id=> have.has(id)); });
+    ["left", "right"].forEach(k=>{ D.diff[k] = D.diff[k].filter(r=> r.t === "g" || have.has(r.id)); });
+  }
+  function listHtml(list, key, editable){
+    return '<div class="cvl-list" data-list="' + key + '">' + list.map((r, i)=>{
+      const tools = (key === "left" || key === "right") && r.t === "i" ? '<button class="cvl-mv" type="button" data-mv="' + key + '|' + i + '" title="' + (key === "left" ? "오른쪽 표로 보내기" : "왼쪽 표로 보내기") + '">' + (key === "left" ? "→" : "←") + '</button>' : "";
+      if(r.t === "g") return '<div class="cvl-row gh" data-i="' + i + '"><span class="cvl-grip" title="끌어서 옮기기">≡</span><input type="text" data-f="title" value="' + esc(r.title) + '" maxlength="20" aria-label="분류 이름"><button class="cvl-rm" type="button" data-rm="' + key + '|' + i + '" title="분류 제목 지우기">✕</button></div>';
+      return '<div class="cvl-row" data-i="' + i + '"><span class="cvl-grip" title="끌어서 옮기기">≡</span>' +
+        (editable ? '<input type="text" data-f="name" value="' + esc(r.name) + '" maxlength="40" aria-label="담보 이름">' + (isCustomId(r.id) ? '<span class="cvl-badge w">직접 입력</span>' : "") : '<span class="nm">' + esc(nameOf(r.id)) + '</span>') +
+        tools + '<button class="cvl-rm" type="button" data-rm="' + key + '|' + i + '" title="빼기">✕</button></div>';
+    }).join("") + '</div>';
+  }
+  function addSelect(key, rest){ return '<select class="cvl-add" data-add="' + key + '"><option value="">＋ 담보 넣기</option>' + rest.map(r=> '<option value="' + r.id + '">' + esc(r.name) + '</option>').join("") + '</select>'; }
+  function draw(){
+    ovl.querySelectorAll(".cvl-tab").forEach(t=> t.classList.toggle("on", t.dataset.tab === TAB));
+    const el = document.getElementById("cvlBody"), keep = el.scrollTop; prune();
+    const all = itemsOf(D), used = new Set(all.map(r=> r.id));
+    if(TAB === "rows"){
+      let right = '<div class="cvl-pane"><h4>넣을 수 있는 담보</h4><p>누르면 같은 분류의 맨 끝에(그 분류가 없으면 맨 아래에) 추가됩니다. 이 담보들은 PDF에서 금액이 자동으로 채워져요.</p>';
+      COV_CATALOG.forEach(([g, list])=>{ right += '<div class="cvl-cat">' + esc(g) + '</div><div class="cvl-chips">' + list.map(([id, n])=> '<button class="cvl-chip" type="button" data-pick="' + id + '"' + (used.has(id) ? " disabled" : "") + '>' + (used.has(id) ? "" : "＋ ") + esc(n) + '</button>').join("") + '</div>'; });
+      right += '</div>';
+      el.innerHTML = '<div class="cvl-two"><div class="cvl-pane"><h4>지금 쓰는 줄 <span class="cvl-badge">' + all.length + '개 담보</span></h4><p>≡ 를 눌러 끌면 순서가 바뀝니다. 이름은 눌러서 바로 고칠 수 있어요. 파란 줄은 분류 제목입니다. 맨 아래 「기타(텍스트)」 줄은 항상 붙습니다.</p>' +
+        listHtml(D.rows, "rows", true) + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="cvl-btn sm ghost" type="button" data-act="addGroup">＋ 분류 추가</button><button class="cvl-btn sm ghost" type="button" data-act="addCustom">＋ 직접 만든 담보 추가</button></div></div>' + right + '</div>';
+    } else if(TAB === "summary"){
+      const inBox = new Set(); D.summary.forEach(g=> g.rows.forEach(id=> inBox.add(id)));
+      const rest = all.filter(r=> !inBox.has(r.id));
+      const mx = Math.max(...D.summary.map(g=> g.rows.length));
+      el.innerHTML = '<p class="cvl-sub">저장되는 엑셀의 「종합 전.후 비교」와 같은 모양입니다. 상자 3개의 제목과 그 안에 넣을 담보·순서를 정하세요. 한 상자에 10줄이 넘으면 줄 높이를 줄여 한 장에 맞춥니다.</p><div class="cvl-three">' +
+        D.summary.map((g, gi)=> '<div class="cvl-pane"><input class="cvl-title" type="text" data-sg="' + gi + '" value="' + esc(g.title) + '" maxlength="20" placeholder="상자 제목" aria-label="상자 제목"><div class="cvl-sub" style="margin:0">보장 · 전 · 후 &nbsp;<span class="cvl-badge">' + g.rows.length + '줄</span></div>' +
+          listHtml(g.rows.map(id=>({ t:"i", id })), "s" + gi, false) + addSelect("s" + gi, rest) + '</div>').join("") + '</div>' +
+        (mx > 18 ? '<div class="cvl-warn">한 상자에 ' + mx + '줄이 들어 있어요. 18줄이 넘으면 인쇄했을 때 글씨가 작아서 읽기 어려울 수 있어요.</div>' : "");
+    } else {
+      const placed = new Set(); ["left", "right"].forEach(k=> D.diff[k].forEach(r=>{ if(r.t === "i") placed.add(r.id); }));
+      const rest = all.filter(r=> !placed.has(r.id));
+      const cnt = k => D.diff[k].length;
+      const pane = (k, title)=> '<div class="cvl-pane"><h4>' + title + ' <span class="cvl-badge">' + D.diff[k].filter(r=> r.t === "i").length + '개 담보</span></h4>' + listHtml(D.diff[k], k, false) +
+        addSelect(k, rest) + '<div style="margin-top:8px"><button class="cvl-btn sm ghost" type="button" data-act="addDG" data-k="' + k + '">＋ 분류 추가</button></div></div>';
+      el.innerHTML = '<p class="cvl-sub">저장되는 엑셀의 「3-1. 보장차이」와 같은 모양입니다. 왼쪽 표와, 비어 있던 오른쪽 자리에 놓을 표를 따로 구성하세요. → ← 로 담보를 반대쪽 표로 보낼 수 있어요. 한쪽이 20줄을 넘으면 줄 높이를 줄여 한 장에 맞춥니다.</p><div class="cvl-half">' +
+        pane("left", "왼쪽 표") + pane("right", "오른쪽 표") + '</div>' +
+        (Math.max(cnt("left"), cnt("right")) > 32 ? '<div class="cvl-warn">한쪽에 줄이 많아요. 32줄이 넘으면 인쇄했을 때 글씨가 작아서 읽기 어려울 수 있어요.</div>' : "");
+    }
+    el.querySelectorAll(".cvl-list").forEach(sortable); el.scrollTop = keep;
+  }
+  function listRef(key){ if(key === "rows") return D.rows; if(key === "left" || key === "right") return D.diff[key]; return null; }
+  function onInput(e){
+    const t = e.target;
+    if(t.dataset.f){ const row = t.closest(".cvl-row"), key = row.parentNode.dataset.list, ref = listRef(key); if(ref) ref[+row.dataset.i][t.dataset.f] = t.value; }
+    if(t.dataset.sg != null) D.summary[+t.dataset.sg].title = t.value;
+  }
+  function onChange(e){
+    const t = e.target; if(t.dataset.add == null || !t.value) return;
+    const id = Number(t.value), key = t.dataset.add;
+    if(/^s\d$/.test(key)) D.summary[+key.slice(1)].rows.push(id); else D.diff[key].push({ t:"i", id });
+    draw();
+  }
+  function onClick(e){
+    if(e.target === ovl) return;
+    const t = e.target.closest("button"); if(!t) return;
+    const act = t.dataset.act;
+    if(t.dataset.tab){ TAB = t.dataset.tab; draw(); return; }
+    if(act === "close"){ close(); return; }
+    if(act === "reset"){ D = covDefaultLayout(); draw(); msg("기본 양식으로 되돌렸어요. 「저장하고 적용」을 눌러야 반영됩니다."); return; }
+    if(act === "save"){ save(t); return; }
+    if(act === "addGroup"){ D.rows.push({ t:"g", title:"새 분류" }); draw(); focusLast("rows"); return; }
+    if(act === "addCustom"){ let id; do{ id = 100000 + Math.floor(Math.random() * 899999999); }while(D.rows.some(r=> r.id === id)); D.rows.push({ t:"i", id, name:"직접 만든 담보" }); draw(); focusLast("rows"); return; }
+    if(act === "addDG"){ D.diff[t.dataset.k].push({ t:"g", title:"새 분류" }); draw(); focusLast(t.dataset.k); return; }
+    if(t.dataset.pick){
+      const id = Number(t.dataset.pick), cat = (COV_CATALOG.find(([g, list])=> list.some(x=> x[0] === id)) || [""])[0];
+      let at = D.rows.findIndex(r=> r.t === "g" && r.title === cat);
+      if(at >= 0){ at++; while(at < D.rows.length && D.rows[at].t === "i") at++; } else at = D.rows.length;
+      D.rows.splice(at, 0, { t:"i", id, name: COV_NAME[id] }); draw();
+      const row = ovl.querySelector('[data-list="rows"]').children[at]; if(row){ row.scrollIntoView({ block:"nearest" }); row.style.borderColor = "#2c4f9c"; }
+      return;
+    }
+    if(t.dataset.rm){
+      const [key, i] = t.dataset.rm.split("|");
+      if(/^s\d$/.test(key)) D.summary[+key.slice(1)].rows.splice(+i, 1); else listRef(key).splice(+i, 1);
+      draw(); return;
+    }
+    if(t.dataset.mv){ const [key, i] = t.dataset.mv.split("|"); const row = D.diff[key].splice(+i, 1)[0]; D.diff[key === "left" ? "right" : "left"].push(row); draw(); return; }
+  }
+  function focusLast(key){ const l = ovl.querySelector('[data-list="' + key + '"]'); const i = l && l.lastElementChild && l.lastElementChild.querySelector("input"); if(i){ i.focus(); i.select(); } }
+  /* ≡ 를 눌러 끌어서 순서 바꾸기 (마우스·손가락 공통). 목록이 길면 창 위·아래 끝에서 저절로 넘어간다. */
+  function sortable(list){
+    let drag = null, lastY = 0, timer = null;
+    const place = ()=>{ const rows = [...list.children].filter(x=> x !== drag); const after = rows.find(r=>{ const b = r.getBoundingClientRect(); return lastY < b.top + b.height / 2; }); if(after) list.insertBefore(drag, after); else list.appendChild(drag); };
+    const auto = ()=>{ const sc = document.getElementById("cvlBody"), b = sc.getBoundingClientRect(); const d = lastY < b.top + 50 ? -22 : lastY > b.bottom - 50 ? 22 : 0; if(d && drag){ sc.scrollTop += d; place(); } };
+    list.addEventListener("pointerdown", e=>{ const g = e.target.closest(".cvl-grip"); if(!g) return; e.preventDefault(); drag = g.closest(".cvl-row"); drag.classList.add("lift"); try{ g.setPointerCapture(e.pointerId); }catch(_){} });
+    list.addEventListener("pointermove", e=>{ if(!drag) return; lastY = e.clientY; if(!timer) timer = setInterval(auto, 30); place(); });
+    const end = ()=>{
+      clearInterval(timer); timer = null; if(!drag) return; drag.classList.remove("lift"); drag = null;
+      const key = list.dataset.list, order = [...list.children].map(x=> +x.dataset.i);
+      if(/^s\d$/.test(key)){ const g = D.summary[+key.slice(1)]; g.rows = order.map(i=> g.rows[i]); }
+      else { const ref = listRef(key); const next = order.map(i=> ref[i]); ref.length = 0; next.forEach(x=> ref.push(x)); }
+      draw();
+    };
+    list.addEventListener("pointerup", end); list.addEventListener("pointercancel", end);
+  }
+  async function save(btn){
+    prune();
+    if(!itemsOf(D).length){ msg("담보가 하나도 없어요. 담보를 하나 이상 넣어 주세요."); return; }
+    const cleaned = covCleanLayout(D);
+    btn.disabled = true; msg("저장하는 중...");
+    const res = await covLayoutSaveRemote(cleaned);
+    btn.disabled = false;
+    COV_LAYOUT = cleaned; close(); covRerenderAll();
+    try{ if(typeof scheduleDraftSave === "function") scheduleDraftSave(); }catch(e){}
+    const text = (cleaned ? "내 구성으로 저장했어요. (전)·(후)·종합비교·보장차이·마스터·엑셀에 모두 반영됩니다." : "기본 양식으로 저장했어요.") + (res.ok ? "" : "\n\n다만 서버 저장은 실패해서 이 브라우저에만 기억했어요: " + res.message);
+    const s = document.getElementById("status"); if(res.ok && s){ s.textContent = text; } else alert(text);
+  }
+  function mount(){
+    const dl = document.getElementById("dlBtn"); if(!dl || document.getElementById("covLayoutBtn")) return;
+    const b = document.createElement("button"); b.id = "covLayoutBtn"; b.type = "button"; b.className = "secondary";
+    dl.parentNode.insertBefore(b, dl.nextSibling); b.addEventListener("click", open); covLayoutBadge();
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
+})();
+
 </script>
 <script>
 /* =========================================================================
@@ -4931,8 +5580,9 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) syncAdm
     card.className = "";
     const h2 = card.querySelector("h2"); if(h2){ h2.className = "cap-title"; h2.removeAttribute("style"); h2.textContent = customerLabel() + "3-1. 보장차이 (전 → 후)"; }
     const sw = card.querySelector(".scrollwrap"); if(sw){ sw.style.maxHeight = "none"; sw.style.overflow = "visible"; sw.style.border = "none"; }
-    const tb = card.querySelector("table"); if(tb){ tb.style.width = "760px"; tb.style.marginTop = "0"; }
-    const root = document.createElement("div"); root.className = "cap-root"; root.style.width = "800px";
+    const two = !!card.querySelector("#diffTable2");
+    const tb = card.querySelector("table"); if(tb){ if(!two) tb.style.width = "760px"; tb.style.marginTop = "0"; }
+    const root = document.createElement("div"); root.className = "cap-root"; root.style.width = two ? "1500px" : "800px";
     root.appendChild(card); return root;
   }
   async function toBlob(canvas){
@@ -4953,6 +5603,7 @@ document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) syncAdm
     for(let i = 0; i < binary.length; i++) buf[i] = binary.charCodeAt(i);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf.buffer);
+    covRestructureWorkbook(wb, lastResult.columns, afterColumns); // 내 구성이면 네 장의 줄을 구성대로 다시 놓는다(기본 양식은 그대로)
     const wsBefore = wb.getWorksheet("보장분석표(전)");
     wsBefore.getCell("C2").value = lastResult.customerName || lastResult.baseName || "";
     fillSheetColumns(wsBefore, lastResult.columns, (c, field)=>{
