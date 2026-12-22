@@ -1522,6 +1522,10 @@ function dashOrderMsg(text, ok){
    분류에 넣지 않은 카드는 dashUngrouped 에 남고, 대시보드에서는 맨 아래 「기타」로 보인다(분류가 하나도 없으면 제목 없이 예전처럼).
    예전 순서 값(dashboard_card_order)도 같이 저장해서, 분류를 다 없애도 순서는 그대로 남는다. */
 const DASH_GROUPS_KEY = "dashboard_card_groups";
+/* 숨김: site_settings 의 key = "dashboard_card_hidden", value = 숨길 카드 id 배열.
+   숨긴 기능은 회원의 대시보드와 왼쪽 메뉴에서 빠지고, 주소로 직접 들어와도 대시보드로 돌려보낸다(관리자는 그대로 보임). */
+const DASH_HIDDEN_KEY = "dashboard_card_hidden";
+let dashHidden = new Set();
 let dashGroups = [];        // [{ name, cards: [id] }]
 let dashUngrouped = [];     // [id]
 function dashCardOf(id){ return DASH_CARDS.filter(function(x){ return x.id === id; })[0]; }
@@ -1569,7 +1573,15 @@ function renderDashOrder(){
       (to >= 0 ? dashGroups[to].cards : dashUngrouped).push(id);
       dashChanged("「" + c.name + "」의 분류를 바꿨어요.");
     });
-    row.appendChild(label); row.appendChild(sel);
+    const hid = dashHidden.has(id);
+    if(hid){ row.style.background = "#f4f5f8"; label.style.opacity = ".5"; label.textContent = c.icon + "  " + c.name + "  (숨김)"; }
+    const hb = dashBtn(hid ? "🙈 숨김" : "👁 보임", c.name + (hid ? " 다시 보이기" : " 숨기기"), false, function(){
+      if(dashHidden.has(id)) dashHidden.delete(id); else dashHidden.add(id);
+      dashChanged(dashHidden.has(id) ? "「" + c.name + "」을(를) 숨겼어요. 저장하면 회원에게 안 보입니다." : "「" + c.name + "」을(를) 다시 보이게 했어요.");
+    });
+    hb.title = hid ? "눌러서 다시 보이게" : "눌러서 회원에게 숨기기";
+    if(hid) hb.style.cssText += "background:#fee2e2;color:#b91c1c;border-color:#fecaca;";
+    row.appendChild(label); row.appendChild(hb); row.appendChild(sel);
     row.appendChild(dashBtn("▲", c.name + " 위로", i === 0, function(){ const t = list[i - 1]; list[i - 1] = list[i]; list[i] = t; dashChanged("순서를 바꿨어요."); }));
     row.appendChild(dashBtn("▼", c.name + " 아래로", i === list.length - 1, function(){ const t = list[i + 1]; list[i + 1] = list[i]; list[i] = t; dashChanged("순서를 바꿨어요."); }));
     wrap.appendChild(row);
@@ -1714,7 +1726,7 @@ function renderDashOrder(){
 })();
 async function loadDashboardOrder(){
   await loadDashCards();
-  const { data, error } = await supabaseClient.from("site_settings").select("key,value").in("key", [DASH_ORDER_KEY, DASH_GROUPS_KEY]);
+  const { data, error } = await supabaseClient.from("site_settings").select("key,value").in("key", [DASH_ORDER_KEY, DASH_GROUPS_KEY, DASH_HIDDEN_KEY]);
   if(error){
     console.error(error);
     normalizeDashGroups(null, null);
@@ -1723,6 +1735,7 @@ async function loadDashboardOrder(){
     return;
   }
   const byKey = {}; (data || []).forEach(function(r){ byKey[r.key] = r.value; });
+  dashHidden = new Set(Array.isArray(byKey[DASH_HIDDEN_KEY]) ? byKey[DASH_HIDDEN_KEY].map(String) : []);
   normalizeDashGroups(byKey[DASH_GROUPS_KEY], byKey[DASH_ORDER_KEY]);
   renderDashOrder();
 }
@@ -1741,7 +1754,8 @@ document.getElementById("saveDashOrderBtn").addEventListener("click", async func
     const now = new Date().toISOString();
     const { error } = await supabaseClient.from("site_settings").upsert([
       { key: DASH_ORDER_KEY, value: dashOrder, updated_at: now },
-      { key: DASH_GROUPS_KEY, value: dashGroups.map(function(g){ return { name: g.name, cards: g.cards.slice() }; }), updated_at: now }
+      { key: DASH_GROUPS_KEY, value: dashGroups.map(function(g){ return { name: g.name, cards: g.cards.slice() }; }), updated_at: now },
+      { key: DASH_HIDDEN_KEY, value: Array.from(dashHidden), updated_at: now }
     ], { onConflict: "key" });
     if(error) throw error;
     dashOrderMsg("저장했어요. 회원들의 대시보드에 바로 반영됩니다.", true);

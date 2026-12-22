@@ -21,6 +21,9 @@
   .feature-card .icon{margin-bottom:8px;font-size:26px;}
   .feature-card h3{margin:0;}
   .dash-group{margin-bottom:26px;}
+  .feature-card[data-wp-hidden]{display:none !important;}
+  .feature-card.dash-admin-hidden{opacity:.55;position:relative;}
+  .feature-card.dash-admin-hidden::after{content:"🙈 회원에게 숨김";position:absolute;right:10px;top:10px;font-size:11px;font-weight:700;background:#fee2e2;color:#b91c1c;border-radius:999px;padding:2px 8px;}
   .dash-group-title{font-size:15px;font-weight:800;color:var(--navy-950);margin:0 0 12px;padding-left:10px;border-left:4px solid var(--navy-700);line-height:1.2;}
   @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
   @media (max-width:640px){.navbar{padding:14px 16px;gap:10px;}.navbar nav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 14px;}.navbar nav a{margin-left:0;font-size:13.5px;}}
@@ -140,11 +143,27 @@ window.__applyDashGroups = function(groups){
 };
 window.__syncDashGroups = function(){
   [].forEach.call(document.querySelectorAll('#dashGroupHost .dash-group'), function(sec){
-    var any = [].some.call(sec.querySelectorAll('.feature-card'), function(c){ return c.style.display !== 'none'; });
+    var any = [].some.call(sec.querySelectorAll('.feature-card'), function(c){ return c.style.display !== 'none' && !c.hasAttribute('data-wp-hidden'); });
     sec.style.display = any ? '' : 'none';
   });
 };
 try{ window.__applyDashGroups(JSON.parse(localStorage.getItem('wp_dash_groups_v1') || 'null')); }catch(e){}
+/* 관리자가 숨긴 기능(site_settings 의 dashboard_card_hidden): 회원에게는 카드를 아예 안 보여 준다.
+   관리자에게는 흐리게 + 「회원에게 숨김」 표시로 보여 준다(관리자인지는 프로필을 읽은 뒤에 알 수 있어 처음엔 숨겨 둔다). */
+window.__dashHiddenIds = [];
+window.__applyDashHidden = function(ids){
+  try{
+    if(Array.isArray(ids)) window.__dashHiddenIds = ids.map(String);
+    var set = {}; window.__dashHiddenIds.forEach(function(id){ set[id] = 1; });
+    [].forEach.call(document.querySelectorAll('.feature-card[data-card-id]'), function(c){
+      var h = !!set[c.getAttribute('data-card-id')];
+      if(h && !window.__dashAdmin) c.setAttribute('data-wp-hidden', '1'); else c.removeAttribute('data-wp-hidden');
+      c.classList.toggle('dash-admin-hidden', h && !!window.__dashAdmin);
+    });
+    window.__syncDashGroups();
+  }catch(e){}
+};
+try{ window.__applyDashHidden(JSON.parse(localStorage.getItem('wp_dash_hidden_v1') || '[]')); }catch(e){}
 try{ new MutationObserver(function(){ window.__syncDashGroups(); }).observe(document.querySelector('.dash-wrap'), { subtree: true, attributes: true, attributeFilter: ['style'] }); }catch(e){}
 /* 보장분석 카드: analysis.html 이 사이트에 올라와 있을 때만 보인다(파일이 없으면 숨김 유지) */
 try{ fetch('analysis.html', { method: 'HEAD', cache: 'no-store' }).then(function(r){ if(r.ok){ var c = document.getElementById('analysisCard'); if(c) c.style.display = ''; } }, function(){}); }catch(e){}
@@ -179,6 +198,7 @@ try{ fetch('analysis.html', { method: 'HEAD', cache: 'no-store' }).then(function
         if(g === 'SM') document.getElementById('teamCard').style.display = '';
       });
       if(profile.role === 'admin'){
+        window.__dashAdmin = true; try{ window.__applyDashHidden(null); }catch(e){}
         document.getElementById('adminLink').style.display = 'inline';
         document.getElementById('adminLimitsLink').style.display = 'inline';
       }
@@ -300,7 +320,7 @@ try{ var ua0 = navigator.userAgent || ''; if(/Android|iPhone|iPad|iPod/i.test(ua
 <script>
 (function(){
   try{
-    supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups']).then(function(res){
+    supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups', 'dashboard_card_hidden']).then(function(res){
       var by = {}; ((res && res.data) || []).forEach(function(r){ by[r.key] = r.value; });
       var v = by.dashboard_card_order, g = by.dashboard_card_groups;
       if(Array.isArray(v) && v.length){
@@ -310,6 +330,9 @@ try{ var ua0 = navigator.userAgent || ''; if(/Android|iPhone|iPad|iPod/i.test(ua
       if(res && !res.error){
         window.__applyDashGroups(Array.isArray(g) ? g : []);
         try{ localStorage.setItem('wp_dash_groups_v1', JSON.stringify(Array.isArray(g) ? g : [])); }catch(e){}
+        var hd = Array.isArray(by.dashboard_card_hidden) ? by.dashboard_card_hidden : [];
+        window.__applyDashHidden(hd);
+        try{ localStorage.setItem('wp_dash_hidden_v1', JSON.stringify(hd)); }catch(e){}
       }
     }, function(){});
   }catch(e){}
