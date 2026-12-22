@@ -958,7 +958,7 @@ async function adminUpdateMarketOrderStatus(id, status){
     };
     var DEF = ['history', 'coverage', 'analysis', 'family', 'confirm', 'customers', 'attendance', 'schedule', 'convenience', 'team'];
     var KEY = 'wp_side_v1', W = 240, WIDE = '(min-width:1100px)';
-    var st = { uid: '', groups: [], order: [], admin: false, sm: false, fold: {}, hidden: false, name: '', points: null, role: '' };
+    var st = { uid: '', groups: [], order: [], admin: false, sm: false, fold: {}, hidden: false, name: '', points: null, role: '', off: [] };
     try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if(j && typeof j === 'object') for(var k in st) if(k in j) st[k] = j[k]; }catch(e){}
     function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
     var root = document.documentElement, mq = window.matchMedia ? window.matchMedia(WIDE) : { matches: true };
@@ -1084,7 +1084,9 @@ async function adminUpdateMarketOrderStatus(id, status){
       if(on) a.setAttribute('aria-current', 'page');
       return a;
     }
-    function visible(id){ var it = ITEMS[id]; return !!it && (!it.sm || st.sm); }
+    // 관리자가 숨긴 기능(site_settings 의 dashboard_card_hidden)은 회원 메뉴에서 뺀다. 관리자에게는 그대로 보인다.
+    function isOff(id){ return Array.isArray(st.off) && st.off.indexOf(id) >= 0; }
+    function visible(id){ var it = ITEMS[id]; return !!it && (!it.sm || st.sm) && (st.admin || !isOff(id)); }
     function build(){
       if(!document.body) return;
       if(!side){
@@ -1351,20 +1353,33 @@ async function adminUpdateMarketOrderStatus(id, status){
         var changed = st.uid !== s.user.id; st.uid = s.user.id;
         if(changed){ st.admin = false; st.sm = false; st.name = ''; st.points = null; st.role = ''; }
         sync(); build();
+        var gotProfile = false, gotSettings = false;
         var jobs = [
           (typeof getMyProfile === 'function' ? getMyProfile() : Promise.resolve(null)).then(function(p){
-            st.admin = !!p && p.role === 'admin';
+            st.admin = !!p && p.role === 'admin'; if(p) gotProfile = true;
             if(p){ st.role = p.role || ''; st.points = typeof p.points === 'number' ? p.points : null; st.name = p.nickname || p.name || String(p.email || '').split('@')[0] || ''; }
             return (typeof getMyTeamGrade === 'function' ? getMyTeamGrade(p) : Promise.resolve(null)).then(function(g){ st.sm = g === 'SM'; });
           }, function(){}),
-          supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups']).then(function(r){
+          supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups', 'dashboard_card_hidden']).then(function(r){
+            if(r && !r.error) gotSettings = true;
             if(!r || r.error) return;
             var by = {}; (r.data || []).forEach(function(x){ by[x.key] = x.value; });
             st.order = Array.isArray(by.dashboard_card_order) ? by.dashboard_card_order : [];
             st.groups = Array.isArray(by.dashboard_card_groups) ? by.dashboard_card_groups : [];
+            st.off = Array.isArray(by.dashboard_card_hidden) ? by.dashboard_card_hidden.map(String) : [];
           }, function(){})
         ];
-        Promise.all(jobs).then(function(){ save(); build(); }, function(){ save(); build(); });
+        Promise.all(jobs).then(function(){
+          save(); build();
+          // 숨긴 기능의 주소로 직접 들어온 회원은 대시보드로 돌려보낸다(프로필과 설정을 둘 다 제대로 읽었을 때만)
+          try{
+            if(gotProfile && gotSettings && !st.admin){
+              var here = ''; for(var id in ITEMS) if(ITEMS[id].h === page) here = id;
+              if(page === 'jmarket.html') here = 'market';
+              if(here && isOff(here)) location.replace('dashboard.html');
+            }
+          }catch(e){}
+        }, function(){ save(); build(); });
         avCheck();
         // 일마감 버튼(오른쪽)을 직접 넣지 않은 화면에도 붙인다. 팀 벌금 화면은 자체 일마감이 있어 제외.
         try{
