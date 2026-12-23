@@ -228,7 +228,7 @@
     if(!dbOk || !isHost || !G) return;
     clearTimeout(dbTimer);
     const run = async ()=>{
-      if(!isHost || !G) return;
+      if(!isHost || !G || rejoining || Date.now() - lastTick > 8000) return;
       try{
         const me0 = G.players.find(p=> p.uid === G.hostUid);
         const r = await supabaseClient.from(TB).upsert({ code: G.code, game: "mafia", title: G.title, host: G.hostUid, host_name: (me0 && me0.name) || ME.name, phase: G.phase, player_count: G.players.length, state: G, updated_at: new Date().toISOString() }, { onConflict: "code" });
@@ -241,9 +241,9 @@
     if(!dbOk) return;
     try{
       const since = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
-      const r = await supabaseClient.from(TB).select("code,title,host_name,phase,player_count,updated_at,created_at").eq("game", "mafia").gt("updated_at", since).order("created_at", { ascending: true });
+      const r = await supabaseClient.from(TB).select("code,title,host,host_name,phase,player_count,updated_at,created_at,pl:state->players").eq("game", "mafia").gt("updated_at", since).order("created_at", { ascending: true });
       if(r.error){ dbFail(r.error); return; }
-      dbRooms = {}; (r.data || []).forEach(x=>{ dbRooms[x.code] = { code: x.code, title: x.title, host: x.host_name, count: x.player_count, started: x.phase !== "lobby", t: Date.parse(x.created_at) || 0 }; });
+      dbRooms = {}; (r.data || []).forEach(x=>{ dbRooms[x.code] = { code: x.code, title: x.title, host: x.host_name, count: x.player_count, started: x.phase !== "lobby", t: Date.parse(x.created_at) || 0, mine: x.host === ME.uid || (Array.isArray(x.pl) && x.pl.some(q=> q && q.uid === ME.uid)) }; });
       drawRooms();
     }catch(e){}
   }
@@ -253,7 +253,7 @@
   /* ---------------- 대기실: 열려 있는 방 목록 ---------------- */
   function drawRooms(){
     const list = Object.values(Object.assign({}, rooms, dbRooms)).filter(r=> r && r.code).sort((a, b)=> (a.t || 0) - (b.t || 0));
-    $("roomList").innerHTML = list.length ? list.map(r=> '<div class="gm-room"><b>' + esc(r.title) + '</b><span class="gm-tag n">방장 ' + esc(r.host) + '</span><span class="gm-tag ' + (r.started ? "r" : "g") + '">' + (r.started ? "게임 중" : (r.count + "/" + MAX + "명")) + '</span><button class="gm-btn sm" type="button" data-join="' + esc(r.code) + '">' + (r.started ? "구경하기" : "들어가기") + '</button></div>').join("")
+    $("roomList").innerHTML = list.length ? list.map(r=> '<div class="gm-room"><b>' + esc(r.title) + '</b><span class="gm-tag n">방장 ' + esc(r.host) + '</span><span class="gm-tag ' + (r.started ? "r" : "g") + '">' + (r.started ? "게임 중" : (r.count + "/" + MAX + "명")) + '</span>' + (r.mine ? '<span class="gm-tag">내 방</span>' : "") + '<button class="gm-btn sm' + (r.mine ? " pri" : "") + '" type="button" data-join="' + esc(r.code) + '">' + (r.mine ? "다시 들어가기" : r.started ? "구경하기" : "들어가기") + '</button></div>').join("")
       : '<div class="gm-note">아직 열려 있는 방이 없어요. 방을 만들어 보세요.</div>';
   }
   function openLobby(){
@@ -283,9 +283,12 @@
 
   /* ---------------- 방 들어가기 / 나가기 ---------------- */
   function send(event, payload){ if(ch) ch.send({ type: "broadcast", event, payload: payload || {} }); }
-  function enterRoom(c, host){
-    code = c; isHost = host; PUB = null; PRIV = { role: "", mates: [], cop: [], shield: false }; myPick = ""; lastHostSeen = Date.now();
-    $("viewLobby").hidden = true; $("viewRoom").hidden = false; $("chat").innerHTML = ""; $("roomCode").textContent = "방 번호 " + c;
+  const LASTKEY = "wp_mafia_last_v1";   // 마지막으로 있던 방(앱을 껐다 켜도 다시 들어가게)
+  function enterRoom(c, host, keep){
+    code = c; isHost = host; lastHostSeen = Date.now(); lastTick = Date.now();
+    if(!keep){ PUB = null; PRIV = { role: "", mates: [], cop: [], shield: false }; myPick = ""; $("chat").innerHTML = ""; }
+    try{ localStorage.setItem(LASTKEY, c); }catch(e){}
+    $("viewLobby").hidden = true; $("viewRoom").hidden = false; $("roomCode").textContent = "방 번호 " + c;
     try{ history.replaceState(null, "", "#" + c); }catch(e){}
     ch = supabaseClient.channel("wp-mafia-" + c, { config: { broadcast: { self: true }, presence: { key: ME.uid } } });
     ch.on("broadcast", { event: "state" }, m=> onState(m.payload))
@@ -312,11 +315,29 @@
       // 저장된 방이 있으면 방장을 기다리지 않고 바로 보여 준다. 내가 그 방의 방장이었으면 그대로 이어서 진행한다.
       if(!row || code !== c || isHost || !row.state || row.state.code !== c) return;
       if(row.host === ME.uid || row.state.owner === ME.uid){ becomeHost(row.state); return; }   // 방을 만든 사람이 돌아오면 다시 방장
-      if(!PUB){ PUB = Object.assign(pubOf(row.state), { now: Date.now() }); PRIV = privOf(row.state, ME.uid); skew = 0; lastHostSeen = Date.now() - 5000; draw(); }
+      if(!PUB || keep){ PUB = Object.assign(pubOf(row.state), { now: Date.now() }); PRIV = privOf(row.state, ME.uid); skew = 0; lastHostSeen = Date.now() - 5000; draw(); }
     });
     draw();
   }
-  function beat(){ beatN++; pushState(false); if(beatN % 20 === 0) dbSave(); }   // 3초마다 상태 알림, 1분마다 저장 시각 갱신
+  // 화면을 잠갔다 풀었거나 한동안 멈춰 있었을 때: 연결을 새로 맺고 이어서 한다.
+  // 내가 방장이었는데 그사이 다른 사람이 이어받았으면, 낡은 내용으로 덮어쓰지 않고 방장을 내려놓는다.
+  let lastTick = Date.now(), rejoining = false, lastRejoin = 0, hiddenAt = 0;
+  async function rejoin(){
+    if(!code || rejoining || Date.now() - lastRejoin < 3000) return;
+    rejoining = true; const c = code;
+    try{
+      if(isHost && G){ const row = await dbLoad(c); if(row && row.state && (row.state.hostSince || 0) > (G.hostSince || 0)) stepDown(); }
+      if(code === c){ const old = ch; ch = null; try{ if(old) supabaseClient.removeChannel(old); }catch(e){} enterRoom(c, isHost, true); }
+    }catch(e){ console.warn(e); }
+    rejoining = false; lastRejoin = Date.now(); lastTick = Date.now();
+  }
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState === "hidden"){ hiddenAt = Date.now(); return; }
+    const gone = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+    if(code && gone > 4000) rejoin(); else if(!code) dbList();
+  });
+  window.addEventListener("online", ()=>{ if(code) rejoin(); });
+  function beat(){ if(rejoining || Date.now() - lastTick > 8000) return; beatN++; pushState(false); if(beatN % 20 === 0) dbSave(); }   // 3초마다 상태 알림, 1분마다 저장 시각 갱신
   // 저장된 내용으로 방장이 된다(방장이 다시 들어왔거나, 끊긴 방장을 이어받을 때)
   function becomeHost(state){
     G = state; G.hostUid = ME.uid; G.hostSince = Date.now(); isHost = true; taking = false;
@@ -333,6 +354,7 @@
     clearInterval(tick); clearInterval(hostBeat);
     const old = ch; ch = null; setTimeout(()=>{ try{ if(old) supabaseClient.removeChannel(old); }catch(e){} }, 300);
     if(isHost){ try{ sessionStorage.removeItem(HOSTKEY); }catch(e){} }
+    try{ localStorage.removeItem(LASTKEY); }catch(e){}
     clearTimeout(dbTimer); G = null; isHost = false; PUB = null; code = ""; $("gmModal").hidden = true; mKey = ""; mClosed = false; announceRoom(); setTimeout(dbList, 600);
     try{ history.replaceState(null, "", location.pathname); }catch(e){}
     $("viewRoom").hidden = true; $("viewLobby").hidden = false;
@@ -516,6 +538,9 @@
     draw();
   }
   function onTick(){
+    const gap = Date.now() - lastTick; lastTick = Date.now();
+    if(rejoining) return;
+    if(gap > 8000){ rejoin(); return; }
     if(isHost && G && G.endAt && Date.now() >= G.endAt) advance();
     if(PUB && PUB.endAt){ const left = Math.max(0, Math.ceil((PUB.endAt + skew - Date.now()) / 1000)); $("clock").textContent = $("mClock").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); }
     else $("clock").textContent = $("mClock").textContent = "";
@@ -717,6 +742,15 @@
   const hashCode = (location.hash || "").replace(/\D/g, "");
   if(restored && restored.hostUid === ME.uid && restored.code && (!hashCode || hashCode === restored.code)){ G = restored; enterRoom(G.code, true); }
   else if(hashCode.length === 5) enterRoom(hashCode, false);
+  else {
+    // 앱을 껐다 켰을 때: 내가 있던 방이 아직 남아 있으면 바로 다시 들어간다
+    let last = ""; try{ last = localStorage.getItem(LASTKEY) || ""; }catch(e){}
+    if(/^\d{5}$/.test(last)) dbLoad(last).then(row=>{
+      if(code) return;
+      const st = row && row.state, inIt = st && (row.host === ME.uid || st.owner === ME.uid || (st.players || []).some(q=> q.uid === ME.uid));
+      if(inIt) enterRoom(last, false); else { try{ localStorage.removeItem(LASTKEY); }catch(e){} }
+    });
+  }
 })();
 </script>
 </body>
