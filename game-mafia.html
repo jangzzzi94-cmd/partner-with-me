@@ -8,57 +8,88 @@
 <link rel="stylesheet" href="assets/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  .gm-wrap{max-width:980px;margin:0 auto;padding:24px 16px 80px;}
-  .gm-wrap h1{font-size:22px;margin:0 0 4px;color:var(--navy-950);}
-  .gm-sub{color:#6b7689;margin:0 0 16px;font-size:14px;}
-  .gm-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;}
-  .gm-card h2{font-size:15px;margin:0 0 10px;color:var(--navy-950);}
+  /* 어두운 게임 화면 */
+  body.gm-dark{background:#090d18;color:#dfe5f2;}
+  html.wp-side body.gm-dark .navbar,html.wp-side body.gm-dark .wpnav{background:#0d1322 !important;color:#e8ecf5;border-bottom:1px solid #1e2740;}
+  body.gm-dark .wpt-crumb{color:#7f8aa3;} body.gm-dark .wpt-crumb b{color:#f1f4fb;} body.gm-dark .wpt-crumb i{color:#3a4563;}
+  body.gm-dark .wpt-me{background:#151c30;border-color:#273150;color:#e8ecf5;} body.gm-dark .wpt-me:hover{background:#1b2440;}
+  body.gm-dark .wpt-pt{background:#1a2440;color:#9db8ff;}
+  body.gm-dark #wpSideBtn{background:#1a2138;color:#e8ecf5;}
+  body.gm-dark #wpSide{background:#0d1322 !important;border-right-color:#1e2740 !important;}
+  body.gm-dark #wpSide .wps-brand,body.gm-dark #wpSide .wps-brand *,body.gm-dark #wpSide .wps-gt{color:#f1f4fb !important;} body.gm-dark #wpSide .wps-i{color:#b4bdd2 !important;}
+  body.gm-dark #wpSide .wps-i:hover{background:#1a2138 !important;} body.gm-dark #wpSide .wps-i.on{background:#c8102e !important;color:#fff !important;box-shadow:none;}
+  body.gm-dark #wpSide .wps-foot::before{border-top-color:#1e2740 !important;} body.gm-dark #wpSide .wps-pin,body.gm-dark #wpSide .wps-hide{color:#7f8aa3;}
+  .gm-wrap{max-width:980px;margin:0 auto;padding:20px 16px 80px;}
+  .gm-wrap h1{font-size:22px;margin:0 0 4px;color:#f4f6fc;letter-spacing:-.02em;}
+  .gm-sub{color:#8791a8;margin:0 0 16px;font-size:14px;}
+  .gm-card{background:#121829;border:1px solid #222b45;border-radius:16px;padding:16px;margin-bottom:14px;}
+  .gm-card h2{font-size:15px;margin:0 0 10px;color:#f1f4fb;}
   .gm-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
-  .gm-btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;color:var(--navy-950);}
-  .gm-btn:hover{background:#f1f4f9;}
-  .gm-btn.pri{background:#12264a;border-color:#12264a;color:#fff;}
-  .gm-btn.red{background:#b91c1c;border-color:#b91c1c;color:#fff;}
-  .gm-btn:disabled{opacity:.45;cursor:default;}
+  .gm-btn{border:1px solid #2b3556;background:#1a2138;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;color:#e6ebf7;}
+  .gm-btn:hover{background:#222b48;}
+  .gm-btn.pri{background:#c8102e;border-color:#c8102e;color:#fff;}
+  .gm-btn.pri:hover{background:#e01636;}
+  .gm-btn.red{background:#3a1220;border-color:#7a1d30;color:#ff9aa8;}
+  .gm-btn:disabled{opacity:.4;cursor:default;}
   .gm-btn.sm{padding:6px 10px;font-size:13px;border-radius:8px;}
-  .gm-in{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;min-width:0;}
-  .gm-room{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;}
-  .gm-room b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .gm-tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:#eef3ff;color:#2c4f9c;white-space:nowrap;}
-  .gm-tag.r{background:#fee2e2;color:#b91c1c;}.gm-tag.g{background:#e8f6ee;color:#17683c;}.gm-tag.n{background:#f1f4f9;color:#6b7689;}
-  .gm-phase{border-radius:16px;padding:16px;margin-bottom:14px;color:#fff;background:#12264a;}
-  .gm-phase.night{background:linear-gradient(135deg,#0b1730,#27305e);}
-  .gm-phase.day{background:linear-gradient(135deg,#1f5fbf,#4f8fe6);}
-  .gm-phase.vote{background:linear-gradient(135deg,#9a3412,#d9772b);}
-  .gm-phase.end{background:linear-gradient(135deg,#17683c,#2fa568);}
+  .gm-in{border:1px solid #2b3556;background:#0c111f;color:#f1f4fb;border-radius:10px;padding:10px 12px;font:inherit;min-width:0;}
+  .gm-in::placeholder{color:#5d6883;} .gm-in:disabled{opacity:.5;}
+  .gm-room{display:flex;align-items:center;gap:10px;border:1px solid #263050;background:#0e1424;border-radius:14px;padding:12px 14px;margin-top:8px;}
+  .gm-room:hover{border-color:#c8102e;}
+  .gm-room b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f4f6fc;}
+  @media (max-width:480px){.gm-room{flex-wrap:wrap;}.gm-room b{flex:1 1 100%;}}
+  .gm-tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:#1a2440;color:#9db8ff;white-space:nowrap;}
+  .gm-tag.r{background:#3a1220;color:#ff8fa0;}.gm-tag.g{background:#0f2e22;color:#5fd69a;}.gm-tag.n{background:#1a2138;color:#8f9ab3;}
+  .gm-phase{border-radius:16px;padding:16px;margin-bottom:14px;color:#fff;background:#151c30;border:1px solid #222b45;}
+  .gm-phase.night{background:linear-gradient(135deg,#05070f,#1a1440);border-color:#2a2460;}
+  .gm-phase.day{background:linear-gradient(135deg,#13294f,#27508f);border-color:#2f5c9f;}
+  .gm-phase.vote{background:linear-gradient(135deg,#3d0a14,#8a1326);border-color:#a3182e;}
+  .gm-phase.end{background:linear-gradient(135deg,#0d2a1e,#1c6a45);border-color:#238556;}
   .gm-phase .t{font-size:19px;font-weight:800;}
-  .gm-phase .d{opacity:.9;font-size:13.5px;margin-top:4px;line-height:1.5;}
+  .gm-phase .d{opacity:.85;font-size:13.5px;margin-top:4px;line-height:1.5;}
   .gm-phase .clock{float:right;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;}
-  .gm-me{border:2px solid #12264a;border-radius:16px;padding:14px 16px;margin-bottom:14px;background:#fff;}
-  .gm-me .role{font-size:18px;font-weight:800;color:var(--navy-950);}
-  .gm-me .how{font-size:13.5px;color:#4a566b;margin-top:4px;line-height:1.55;}
-  .gm-me.bad{border-color:#b91c1c;}.gm-me.bad .role{color:#b91c1c;}
-  .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;}
-  .gm-p{border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;text-align:left;font:inherit;position:relative;min-height:62px;}
-  button.gm-p{cursor:pointer;}button.gm-p:hover{border-color:#2c4f9c;}
-  .gm-p.sel{border-color:#12264a;box-shadow:0 0 0 2px #12264a inset;}
-  .gm-p.dead{opacity:.45;background:#f4f5f8;}
+  .gm-me{border:1px solid #33406a;border-radius:16px;padding:14px 16px;margin-bottom:14px;background:#121829;}
+  .gm-me .role{font-size:18px;font-weight:800;color:#f4f6fc;}
+  .gm-me .how{font-size:13.5px;color:#a3adc4;margin-top:4px;line-height:1.55;} .gm-me .how b{color:#e6ebf7;}
+  .gm-me.bad{border-color:#a3182e;background:#1a0d15;}.gm-me.bad .role{color:#ff6b81;}
+  .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;}
+  .gm-p{border:1px solid #263050;border-radius:12px;padding:10px;background:#0e1424;color:#e6ebf7;text-align:left;font:inherit;position:relative;min-height:62px;}
+  button.gm-p{cursor:pointer;}button.gm-p:hover{border-color:#c8102e;}
+  .gm-p.sel{border-color:#ff3b57;box-shadow:0 0 0 2px #ff3b57 inset;background:#22101a;}
+  .gm-p.dead{opacity:.4;background:#0b0f1a;} .gm-p.dead .nm{text-decoration:line-through;}
+  button.gm-p:disabled{opacity:.35;cursor:default;}
   .gm-p .nm{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .gm-p small{color:#6b7689;font-size:12px;display:block;margin-top:2px;line-height:1.4;}
-  .gm-p .mk{position:absolute;right:8px;top:8px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#fee2e2;color:#b91c1c;}
-  .gm-p .mk.b{background:#eef3ff;color:#2c4f9c;}
+  .gm-p small{color:#8791a8;font-size:12px;display:block;margin-top:2px;line-height:1.4;}
+  .gm-p .mk{position:absolute;right:8px;top:8px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#3a1220;color:#ff8fa0;}
+  .gm-p .mk.b{background:#1a2440;color:#9db8ff;}
   .gm-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px;}
   @media (max-width:760px){.gm-two{grid-template-columns:1fr;}}
-  .gm-log{max-height:230px;overflow:auto;font-size:13.5px;line-height:1.6;}
-  .gm-log div{padding:3px 0;border-bottom:1px dashed #eef1f6;}
-  .gm-chat{height:230px;overflow:auto;font-size:13.5px;line-height:1.5;border:1px solid var(--line);border-radius:10px;padding:8px;background:#fafbfd;}
-  .gm-chat .m b{color:var(--navy-950);} .gm-chat .m.s{color:#b91c1c;} .gm-chat .m.w{color:#6b7689;font-style:italic;}
-  .gm-rules{font-size:13.5px;line-height:1.7;color:#4a566b;}
-  .gm-rules b{color:var(--navy-950);}
-  .gm-note{font-size:12.5px;color:#8a94a8;margin-top:8px;}
+  .gm-log{max-height:230px;overflow:auto;font-size:13.5px;line-height:1.6;color:#c4ccdd;}
+  .gm-log div{padding:3px 0;border-bottom:1px dashed #1f2740;}
+  .gm-chat{height:230px;overflow:auto;font-size:13.5px;line-height:1.5;border:1px solid #222b45;border-radius:10px;padding:8px;background:#0b101d;color:#c4ccdd;}
+  .gm-chat .m b{color:#f4f6fc;} .gm-chat .m.s{color:#ff8fa0;} .gm-chat .m.w{color:#8791a8;font-style:italic;}
+  .gm-rules{font-size:13.5px;line-height:1.7;color:#a3adc4;}
+  .gm-rules b{color:#f1f4fb;} .gm-rules summary{cursor:pointer;font-weight:800;font-size:15px;color:#f1f4fb;}
+  .gm-rules[open] summary{margin-bottom:10px;}
+  .gm-note{font-size:12.5px;color:#6f7a94;margin-top:8px;}
+  /* 가운데 뜨는 창 */
+  .gm-modal{position:fixed;inset:0;z-index:3000;background:rgba(3,5,12,.78);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);}
+  .gm-mbox{position:relative;width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;background:#121829;border:1px solid #33406a;border-radius:20px;padding:26px 20px 18px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:gmPop .22s ease-out;}
+  .gm-mbox.night{background:linear-gradient(160deg,#080b18,#191440);border-color:#3a3380;}
+  .gm-mbox.vote,.gm-mbox.bad{background:linear-gradient(160deg,#16080d,#3d0a14);border-color:#a3182e;}
+  .gm-mbox.day{background:linear-gradient(160deg,#0f1c38,#1d3d70);border-color:#2f5c9f;}
+  .gm-mbox.end{background:linear-gradient(160deg,#0b1f17,#17553a);border-color:#238556;}
+  @keyframes gmPop{from{transform:scale(.92);opacity:0;}to{transform:none;opacity:1;}}
+  .gm-micon{font-size:46px;line-height:1;margin-bottom:10px;}
+  .gm-mtitle{font-size:22px;font-weight:800;color:#fff;letter-spacing:-.02em;}
+  .gm-mdesc{font-size:14px;line-height:1.6;color:#c4ccdd;margin-top:8px;} .gm-mdesc b{color:#fff;}
+  .gm-mclock{position:absolute;right:16px;top:14px;font-size:15px;font-weight:800;color:#ffb3bf;font-variant-numeric:tabular-nums;}
+  .gm-mbox .gm-grid{margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));} .gm-mbox .gm-p{min-height:0;text-align:center;padding:12px 8px;}
+  .gm-mbox .gm-row{justify-content:center;margin-top:16px;} .gm-mbox .gm-btn.pri{min-width:150px;}
   [hidden]{display:none !important;}
 </style>
 </head>
-<body>
+<body class="gm-dark">
 <div class="navbar">
 <a href="dashboard.html" class="brand">With <span>Partners</span></a>
 <nav><a href="games.html">게임</a><a href="dashboard.html">대시보드</a><a href="#" id="logoutLink">로그아웃</a></nav>
@@ -85,8 +116,8 @@
         <button class="gm-btn" id="btnJoinCode" type="button">번호로 들어가기</button>
       </div>
     </div>
-    <div class="gm-card gm-rules">
-      <h2>게임 방법</h2>
+    <details class="gm-card gm-rules">
+      <summary>게임 방법 보기</summary>
       <b>설계사 팀</b>과 <b>사기단</b>으로 나뉘어요. 밤에는 각자 맡은 일을 하고, 낮에는 이야기를 나눈 뒤 투표로 한 명을 내보냅니다.<br>
       · <b>사기단</b> — 서로 누군지 알아요. 밤마다 한 명의 계약을 「강제 해지」시켜 내보냅니다. 밤에는 사기단끼리만 이야기할 수 있어요.<br>
       · <b>조사관</b> — 밤마다 한 명을 조사해서 사기단인지 알아냅니다.<br>
@@ -95,7 +126,7 @@
       · <b>설계사</b> — 특별한 능력은 없지만 낮 투표의 주인공이에요.<br>
       <b>우리만의 규칙</b>: 내보내진 사람의 정체는 게임이 끝날 때까지 공개되지 않아요. 대신 나간 사람은 「마지막 한마디」를 딱 한 번 남길 수 있습니다. 투표에서 동점이거나 「기권」이 가장 많으면 아무도 나가지 않아요.<br>
       <b>이기는 조건</b>: 사기단을 모두 내보내면 설계사 팀 승리, 사기단 수가 나머지와 같아지면 사기단 승리.
-    </div>
+    </details>
   </div>
 
   <!-- ============ 방 안 ============ -->
@@ -135,6 +166,13 @@
     </div>
   </div>
 </div>
+
+<!-- 가운데 뜨는 창: 단계 안내 · 내 역할 · 고르기(밤 능력 / 투표) -->
+<div class="gm-modal" id="gmModal" hidden><div class="gm-mbox" id="mBox">
+  <span class="gm-mclock" id="mClock"></span>
+  <div class="gm-micon" id="mIcon"></div><div class="gm-mtitle" id="mTitle"></div><div class="gm-mdesc" id="mDesc"></div>
+  <div class="gm-grid" id="mPick"></div><div class="gm-row" id="mBtns"></div><div class="gm-note" id="mNote"></div>
+</div></div>
 
 <script src="assets/supabase-client.js"></script>
 <script>
@@ -295,7 +333,7 @@
     clearInterval(tick); clearInterval(hostBeat);
     const old = ch; ch = null; setTimeout(()=>{ try{ if(old) supabaseClient.removeChannel(old); }catch(e){} }, 300);
     if(isHost){ try{ sessionStorage.removeItem(HOSTKEY); }catch(e){} }
-    clearTimeout(dbTimer); G = null; isHost = false; PUB = null; code = ""; announceRoom(); setTimeout(dbList, 600);
+    clearTimeout(dbTimer); G = null; isHost = false; PUB = null; code = ""; $("gmModal").hidden = true; mKey = ""; mClosed = false; announceRoom(); setTimeout(dbList, 600);
     try{ history.replaceState(null, "", location.pathname); }catch(e){}
     $("viewRoom").hidden = true; $("viewLobby").hidden = false;
   }
@@ -319,7 +357,7 @@
     const p = (g.players || []).find(x=> x.uid === uid);
     if(!p || !p.role) return { to: uid, role: "", mates: [], cop: [], shield: false };
     const mates = p.role === "mafia" ? g.players.filter(x=> x.role === "mafia" && x.uid !== p.uid).map(x=> x.name) : [];
-    return { to: p.uid, role: p.role, mates, cop: p.cop || [], shield: p.role === "double" && !p.shieldUsed };
+    return { to: p.uid, role: p.role, mates, cop: p.cop || [], shield: p.role === "double" && !p.shieldUsed, last: p.role === "doc" ? (g.lastDoc || "") : "" };
   }
   function pushState(changed){
     if(!isHost || !G) return;
@@ -479,8 +517,9 @@
   }
   function onTick(){
     if(isHost && G && G.endAt && Date.now() >= G.endAt) advance();
-    if(PUB && PUB.endAt){ const left = Math.max(0, Math.ceil((PUB.endAt + skew - Date.now()) / 1000)); $("clock").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); }
-    else $("clock").textContent = "";
+    if(PUB && PUB.endAt){ const left = Math.max(0, Math.ceil((PUB.endAt + skew - Date.now()) / 1000)); $("clock").textContent = $("mClock").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); }
+    else $("clock").textContent = $("mClock").textContent = "";
+    if(mAuto && !mClosed && Date.now() - mAt > mAuto){ mClosed = true; $("gmModal").hidden = true; }
     // 방장이 10초 넘게 조용하면, 남아 있는 참가자 가운데 첫 번째 사람이 저장된 내용을 읽어 방장을 이어받는다
     if(!isHost && ch && PUB && dbOk && !taking && Date.now() - lastHostSeen > 10000){
       let present = {}; try{ present = ch.presenceState() || {}; }catch(e){}
@@ -508,8 +547,8 @@
     const n = s.players.length, aliveN = s.players.filter(p=> p.alive).length;
     const PH = {
       lobby: ["대기 중 · " + n + "/" + MAX + "명", "8명이 모이면 방장이 시작할 수 있어요. 방 번호를 팀원에게 알려 주세요.", ""],
-      role: ["역할을 확인하세요", "아래 상자에 내 역할이 보여요. 다른 사람에게 보여 주지 마세요.", "night"],
-      night: [s.day + "번째 밤", role && NIGHT_KIND[role] && m && m.alive ? "지금 내 차례예요. 아래에서 한 명을 고르세요." : "밤이에요. 능력이 있는 사람들이 움직이고 있어요...", "night"],
+      role: ["역할을 확인하세요", "내 역할을 확인하세요. 다른 사람에게 보여 주지 마세요.", "night"],
+      night: [s.day + "번째 밤", role && NIGHT_KIND[role] && m && m.alive ? "지금 내 차례예요. 뜨는 창에서 한 명을 고르세요." : "밤이에요. 능력이 있는 사람들이 움직이고 있어요...", "night"],
       dawn: ["아침이 밝았어요", "밤사이 일어난 일을 진행 기록에서 확인하세요.", "day"],
       day: [s.day + "번째 낮 · 토론", "누가 사기단일지 이야기를 나눠 보세요. 시간이 끝나면 투표합니다.", "day"],
       vote: ["투표", "내보낼 사람을 한 명 고르세요. 모르겠으면 기권해도 돼요. (" + (s.voted || 0) + "/" + aliveN + "명 투표)", "vote"],
@@ -524,7 +563,7 @@
       $("meRole").textContent = "내 역할: " + ROLE[role].n + (m && !m.alive ? " (나감)" : "");
       let how = esc(ROLE[role].how);
       if(role === "mafia") how += "<br><b>같은 사기단:</b> " + (PRIV.mates.length ? PRIV.mates.map(esc).join(", ") : "나 혼자예요");
-      if(role === "cop" && PRIV.cop.length) how += "<br><b>조사 결과:</b> " + PRIV.cop.map(c=> esc(c.name) + " → " + (c.bad ? "<b style='color:#b91c1c'>사기단</b>" : "사기단 아님")).join(" · ");
+      if(role === "cop" && PRIV.cop.length) how += "<br><b>조사 결과:</b> " + PRIV.cop.map(c=> esc(c.name) + " → " + (c.bad ? "<b style='color:#ff6b81'>사기단</b>" : "사기단 아님")).join(" · ");
       if(role === "double") how += "<br><b>버티기:</b> " + (PRIV.shield ? "아직 한 번 남았어요" : "이미 썼어요");
       $("meHow").innerHTML = how;
     } else if(playing && !m){ meBox.hidden = false; meBox.className = "gm-me"; $("meRole").textContent = "구경 중"; $("meHow").textContent = "게임이 이미 시작돼서 이번 판은 구경만 할 수 있어요. 다음 판부터 같이 해요."; }
@@ -534,22 +573,17 @@
     $("playersTitle").textContent = "참가자 " + n + "명" + (playing ? " · 남은 사람 " + aliveN + "명" : "");
     $("players").innerHTML = s.players.map(p=>{
       const mine = p.uid === ME.uid, mate = role === "mafia" && PRIV.mates.indexOf(p.name) >= 0;
-      let can = !!kind && p.alive;
-      if(kind === "kill" && (mate || mine)) can = false;
-      if(kind === "cop" && mine) can = false;
-      if(kind === "vote" && mine) can = false;
       const marks = (p.uid === s.hostUid ? '<span class="mk b">방장</span>' : "") + (p.bot ? '<span class="mk b">봇</span>' : "") + (mate && s.phase !== "end" ? '<span class="mk">사기단</span>' : "");
       const sub = (mine ? "나" : "") + (s.phase === "end" && p.role ? (mine ? " · " : "") + ROLE[p.role].n : "") + (!p.alive ? (mine || s.phase === "end" ? " · " : "") + "나감" : "") + (p.word ? "<br>“" + esc(p.word) + "”" : "");
       const inner = '<span class="nm">' + esc(p.name) + '</span><small>' + (sub || "&nbsp;") + '</small>' + marks;
-      return can ? '<button type="button" class="gm-p' + (myPick === p.uid ? " sel" : "") + '" data-pick="' + esc(p.uid) + '">' + inner + '</button>' : '<div class="gm-p' + (p.alive ? "" : " dead") + (s.phase === "end" && p.role === "mafia" ? " sel" : "") + '">' + inner + '</div>';
+      return '<div class="gm-p' + (p.alive ? "" : " dead") + (s.phase === "end" && p.role === "mafia" ? " sel" : "") + '">' + inner + '</div>';
     }).join("");
     // 내가 할 일
     // (3초마다 상태가 다시 오므로, 내용이 그대로면 다시 그리지 않는다 — 적던 글자가 지워지지 않게)
     const row = $("actRow"); let rowHtml = "", note = "";
     if(kind){
-      const lab = kind === "vote" ? "내보낼 사람" : ACT_LABEL[kind];
-      rowHtml = '<button class="gm-btn pri" type="button" id="btnAct"' + (myPick ? "" : " disabled") + '>' + (myPick && myPick !== "skip" ? esc((s.players.find(p=> p.uid === myPick) || {}).name || "") + " — " : "") + lab + ' 확정</button>' + (kind === "vote" ? '<button class="gm-btn" type="button" id="btnSkip">기권</button>' : "");
-      note = kind === "doc" ? "같은 사람을 두 밤 연속으로는 보장할 수 없어요." : kind === "kill" ? "사기단끼리 가장 많이 고른 사람이 대상이 돼요. 확정 전까지 바꿀 수 있어요." : "확정한 뒤에도 시간이 끝나기 전까지 다시 고를 수 있어요.";
+      rowHtml = '<button class="gm-btn pri" type="button" id="btnReopen">' + (mDone ? "✔ " + esc(mDone) + " 선택함 · 다시 고르기" : (kind === "vote" ? "투표 창 열기" : ACT_LABEL[kind] + " 창 열기")) + '</button>';
+      note = mDone ? "시간이 끝나기 전까지 바꿀 수 있어요." : "";
     } else if(m && !m.alive && playing && !m.word){
       rowHtml = '<input class="gm-in" id="wordIn" maxlength="60" placeholder="마지막 한마디 (한 번만 남길 수 있어요)" style="flex:1;"><button class="gm-btn" type="button" id="btnWord">남기기</button>';
     }
@@ -576,7 +610,68 @@
     $("chatIn").disabled = !canChat; $("chatSend").disabled = !canChat;
     $("chatNote").textContent = canChat ? "" : (m && !m.alive && playing ? "나간 사람은 대화할 수 없어요. 대신 「마지막 한마디」를 한 번 남길 수 있어요." : (s.phase === "night" ? "밤에는 사기단만 이야기할 수 있어요." : (playing && !m ? "구경 중에는 대화할 수 없어요." : "")));
     $("log").innerHTML = (s.log || []).slice().reverse().map(l=> "<div>" + esc(l.text) + "</div>").join("");
+    drawModal(s, m, role, kind, aliveN);
   }
+  /* ---------------- 가운데 뜨는 창 ---------------- */
+  const ROLE_ICON = { mafia: "🦹", cop: "🔎", doc: "🛡️", double: "📑", agent: "💼" };
+  let mKey = "", mClosed = false, mAt = 0, mAuto = 0, mSig = "", mDone = "";
+  function drawModal(s, m, role, kind, aliveN){
+    const key = s.phase + "|" + s.day;
+    if(key !== mKey){ mKey = key; mClosed = false; mAt = Date.now(); mDone = ""; mSig = ""; }
+    const logs = (s.log || []).map(l=> esc(l.text)), mateNames = PRIV.mates || [];
+    let o = null;   // { icon, title, html, cls, act, auto }
+    if(s.phase === "role" && role){
+      let h = esc(ROLE[role].how);
+      if(role === "mafia") h += "<br><b>같은 사기단:</b> " + (mateNames.length ? mateNames.map(esc).join(", ") : "나 혼자예요");
+      o = { icon: ROLE_ICON[role], title: "당신은 「" + ROLE[role].n + "」입니다", html: h + "<br><br>다른 사람에게 화면을 보여 주지 마세요.", cls: ROLE[role].bad ? "bad" : "night" };
+    } else if(s.phase === "night"){
+      if(kind) o = { act: kind, icon: ROLE_ICON[role], cls: "night", title: s.day + "번째 밤 · " + { kill: "누구를 강제 해지할까요?", cop: "누구를 조사할까요?", doc: "누구를 보장할까요?" }[kind],
+        html: kind === "kill" ? "사기단끼리 가장 많이 고른 사람이 대상이 돼요." + (mateNames.length ? "<br><b>같은 사기단:</b> " + mateNames.map(esc).join(", ") : "") : kind === "cop" ? "고른 사람이 사기단인지 아침에 알려 드려요." : "고른 사람이 지목되면 해지가 무효가 돼요. 같은 사람을 두 밤 연속으로는 못 지켜요." };
+      else o = { icon: "🌙", cls: "night", title: s.day + "번째 밤이 되었습니다", html: m && m.alive ? "능력이 있는 사람들이 움직이고 있어요. 조용히 기다려 주세요." : "밤이 지나가길 기다리는 중이에요.", auto: 3500 };
+    } else if(s.phase === "dawn"){
+      let h = logs.slice(-1).join("");
+      if(role === "cop" && PRIV.cop && PRIV.cop.length){ const c = PRIV.cop[PRIV.cop.length - 1]; h += "<br><br><b>조사 결과:</b> " + esc(c.name) + " → " + (c.bad ? "<b style='color:#ff6b81'>사기단</b>" : "사기단 아님"); }
+      o = { icon: "☀️", cls: "day", title: "아침이 밝았어요", html: h, auto: 7000 };
+    } else if(s.phase === "day") o = { icon: "💬", cls: "day", title: "토론 시간입니다", html: "누가 사기단일지 이야기를 나눠 보세요. 시간이 끝나면 투표합니다.", auto: 3000 };
+    else if(s.phase === "vote"){
+      if(kind) o = { act: "vote", icon: "🗳️", cls: "vote", title: "투표 시간입니다", html: "내보낼 사람을 한 명 고르세요. 모르겠으면 기권해도 돼요. (" + (s.voted || 0) + "/" + aliveN + "명 투표)" };
+      else o = { icon: "🗳️", cls: "vote", title: "투표 시간입니다", html: "남아 있는 사람들이 투표하고 있어요.", auto: 3000 };
+    } else if(s.phase === "result") o = { icon: "📢", cls: "vote", title: "투표 결과", html: logs.slice(-2).join("<br>"), auto: 7000 };
+    else if(s.phase === "end") o = { icon: s.winner === "agent" ? "🎉" : "💀", cls: s.winner === "agent" ? "end" : "bad", title: s.winner === "agent" ? "설계사 팀 승리!" : "사기단 승리!", html: logs.slice(-1).join("") + "<br>모든 사람의 정체가 공개됐어요." };
+    const box = $("gmModal");
+    if(!o){ box.hidden = true; mAuto = 0; return; }
+    mAuto = o.auto || 0; box.hidden = mClosed;
+    if(mClosed) return;
+    const list = o.act ? s.players.filter(p=>{
+      if(!p.alive) return false; const mine = p.uid === ME.uid;
+      if(o.act === "kill") return !mine && mateNames.indexOf(p.name) < 0;
+      if(o.act === "cop" || o.act === "vote") return !mine;
+      return true; }) : [];
+    if(myPick && myPick !== "skip" && !list.some(p=> p.uid === myPick)) myPick = "";
+    const sig = key + "|" + o.title + "|" + o.html + "|" + myPick + "|" + list.map(p=> p.uid).join(",") + "|" + (PRIV.last || "");
+    if(sig === mSig) return; mSig = sig;
+    $("mBox").className = "gm-mbox " + (o.cls || ""); $("mIcon").textContent = o.icon; $("mTitle").textContent = o.title; $("mDesc").innerHTML = o.html;
+    $("mPick").hidden = !o.act; $("mNote").textContent = "";
+    if(o.act){
+      $("mPick").innerHTML = list.map(p=>{ const no = o.act === "doc" && p.uid === PRIV.last;
+        return '<button type="button" class="gm-p' + (myPick === p.uid ? " sel" : "") + '" data-pick="' + esc(p.uid) + '"' + (no ? " disabled" : "") + '><span class="nm">' + esc(p.name) + (p.uid === ME.uid ? " (나)" : "") + '</span>' + (no ? "<small>어젯밤에 지킴</small>" : "") + '</button>'; }).join("");
+      const lab = o.act === "vote" ? "투표" : ACT_LABEL[o.act], nm = myPick && myPick !== "skip" ? (s.players.find(p=> p.uid === myPick) || {}).name || "" : "";
+      $("mBtns").innerHTML = '<button class="gm-btn pri" type="button" id="btnAct"' + (nm ? "" : " disabled") + '>' + (nm ? esc(nm) + " — " : "") + lab + ' 확정</button>' + (o.act === "vote" ? '<button class="gm-btn" type="button" id="btnSkip">기권</button>' : "") + '<button class="gm-btn" type="button" data-mclose>나중에</button>';
+    } else { $("mPick").innerHTML = ""; $("mBtns").innerHTML = '<button class="gm-btn pri" type="button" data-mclose>확인</button>'; }
+  }
+  $("gmModal").addEventListener("click", e=>{
+    if(!PUB) return;
+    const pk = e.target.closest("[data-pick]"); if(pk && !pk.disabled){ myPick = pk.dataset.pick; draw(); return; }
+    const b = e.target.closest("button"); if(!b) return;
+    if(b.hasAttribute("data-mclose")){ mClosed = true; draw(); return; }
+    const m = me(), nameOf = u=> (PUB.players.find(p=> p.uid === u) || {}).name || "";
+    if(PUB.phase === "vote" && (b.id === "btnAct" || b.id === "btnSkip")){
+      const target = b.id === "btnSkip" ? "skip" : myPick; if(!target) return;
+      send("vote", { uid: ME.uid, target }); mDone = target === "skip" ? "기권" : nameOf(target); mClosed = true; draw();
+    } else if(PUB.phase === "night" && b.id === "btnAct" && myPick){
+      send("act", { uid: ME.uid, kind: NIGHT_KIND[PRIV.role], target: myPick }); mDone = nameOf(myPick); mClosed = true; draw();
+    }
+  });
   // "a" = 모두와 대화, "m" = 사기단끼리, "" = 못 함
   function chatMode(){
     const s = PUB, m = me(); if(!s) return "";
@@ -601,16 +696,10 @@
   }
   $("chatSend").addEventListener("click", sendChat);
   $("chatIn").addEventListener("keydown", e=>{ if(e.key === "Enter" && !e.isComposing) sendChat(); });
-  $("players").addEventListener("click", e=>{ const b = e.target.closest("[data-pick]"); if(!b) return; myPick = b.dataset.pick; draw(); });
   $("actRow").addEventListener("click", e=>{
     const b = e.target.closest("button"); if(!b || !PUB) return;
     if(b.id === "btnWord"){ const t = $("wordIn").value.trim(); if(t) send("word", { uid: ME.uid, text: t }); return; }
-    if(PUB.phase === "vote"){
-      const target = b.id === "btnSkip" ? "skip" : myPick; if(!target) return;
-      send("vote", { uid: ME.uid, target }); $("actNote").textContent = "투표했어요. 시간이 끝나기 전까지 바꿀 수 있어요.";
-    } else if(PUB.phase === "night" && myPick){
-      send("act", { uid: ME.uid, kind: NIGHT_KIND[PRIV.role], target: myPick }); $("actNote").textContent = "골랐어요. 다른 사람들을 기다리는 중...";
-    }
+    if(b.id === "btnReopen"){ mClosed = false; mSig = ""; draw(); }
   });
   $("hostBtns").addEventListener("click", e=>{
     const b = e.target.closest("[data-host]"); if(!b || !isHost || !G) return;
