@@ -1017,11 +1017,11 @@ async function useMyGaejik(delta, reason) {
    ============================================================================ */
 /* ============================ 벌금 미납 사용 제한 ============================
    지난달까지의 벌금이 미납인 사람은 이번 달에 업무 기능 5가지(병력정리·보장분석표·보장 한눈에 보기·
-   가족보장분석·3종확인서)를 쓸 수 없다. 2027년 1월 벌금부터 따지고, 2027년 2월부터 막는다.
+   가족보장분석·3종확인서)를 쓸 수 없다. 언제 생긴 벌금이든 지난달 말까지의 미납 전부를 따지고, 2027년 2월부터 막는다.
    벌금은 이 화면에서만 계산되므로, 관리자가 이 화면을 열 때마다(납부 확인을 누를 때도) 대상자 명단을
    site_settings 의 "fine_lock" 에 올려 두고, 다른 화면(assets/supabase-client.js)이 그 명단을 읽어 막는다.
    · 납부 완료(관리자 확인)·면제된 벌금은 빼고, 입금 증빙을 올려 확인을 기다리는 벌금도 뺀다. */
-const FINE_LOCK = { key: "fine_lock", from: "2027-01-01", startMonth: "2027-02" };
+const FINE_LOCK = { key: "fine_lock", startMonth: "2027-02" };
 let _flTimer = null, _flLast = "";
 function fineLockList() {
   const month = today().slice(0, 7), first = month + "-01", users = {};
@@ -1029,8 +1029,8 @@ function fineLockList() {
     ACTIVE_USERS().forEach(u => {
       if (!gradeInfo(u).fine) return;
       let amt = 0;
-      collectFines({ uid: u.uid, from: FINE_LOCK.from }).forEach(f => {
-        if (f.date >= FINE_LOCK.from && f.date < first && f.status !== "paid" && !f.waived && !f.proof && Number(f.amount) > 0) amt += Number(f.amount);
+      collectFines({ uid: u.uid }).forEach(f => {
+        if (f.date < first && f.status !== "paid" && !f.waived && !f.proof && Number(f.amount) > 0) amt += Number(f.amount);
       });
       if (amt > 0) users[u.uid] = amt;
     });
