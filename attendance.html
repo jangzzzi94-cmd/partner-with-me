@@ -1451,7 +1451,7 @@ function viewCheckin() {
     }).join("") : '<div class="empty">승인된 팀원이 없습니다</div>') + "</div>";
 
   if (admin) h += '<div class="hint" style="margin-top:8px">관리자는 시각 칸을 직접 고쳐 저장할 수 있습니다. 비우면 미등록 처리됩니다.' +
-    '<br>이름을 누르면 프로필에서 <b>이 날을 개직으로 변경</b>(개직 1개 차감)할 수 있어요 - 공휴일이라 개직이 다음 근무일로 밀려 들어간 경우에도 쓸 수 있습니다.</div>';
+    '<br>이름을 누르면 프로필에서 <b>출근 형태를 바꾸거나</b>(개직이었으면 1개 환급) <b>이 날을 개직으로 변경</b>(개직 1개 차감)할 수 있어요 - 공휴일이라 개직이 다음 근무일로 밀려 들어간 경우에도 쓸 수 있습니다.</div>';
   return h;
 }
 
@@ -2577,9 +2577,12 @@ function adminGaejikRowHtml(uid, date) {
   if (!Auth.isAdmin()) return "";
   const d = DB.get("daily", dayId(uid, date)) || {};
   if (d.type === "개직" && d.gaejikUsed)
-    return '<div class="banner s" style="margin:0 0 14px">🌴 이 날은 개직으로 반영(차감 완료)되어 있습니다' +
-      (d.gaejikAdminBy ? " · 관리자 " + esc(d.gaejikAdminBy) + " 반영" : "") + ".</div>";
-  return '<div style="margin:0 0 14px"><button class="btn sm full" id="mpGj">🌴 이 날 개직으로 변경 (개직 1개 차감)</button></div>';
+    return '<div class="banner s" style="margin:0 0 8px">🌴 이 날은 개직으로 반영(차감 완료)되어 있습니다' +
+      (d.gaejikAdminBy ? " · 관리자 " + esc(d.gaejikAdminBy) + " 반영" : "") + ".</div>" +
+      '<div style="margin:0 0 14px"><button class="btn sm full" id="mpTy">✏️ 출근 형태 바꾸기 (개직 1개 환급)</button></div>';
+  return '<div class="btn-row" style="margin:0 0 14px">' +
+    '<button class="btn sm" id="mpTy" style="flex:1">✏️ 출근 형태 바꾸기' + (d.type ? " (지금: " + esc(d.type) + ")" : "") + '</button>' +
+    '<button class="btn sm" id="mpGj" style="flex:1">🌴 개직으로 변경 (1개 차감)</button></div>';
 }
 function openMemberProfile(uid, date) {
   if (!canOpenProfile(uid)) return;
@@ -2611,6 +2614,7 @@ function openMemberProfile(uid, date) {
       $$("[data-img]", $("#ovl")).forEach(b => b.onclick = () => openImage(b.dataset.img, b.dataset.imgt));
       $$("[data-open-fine]", $("#ovl")).forEach(b => b.onclick = () => openFineModal(b.dataset.openFine));
       const gj = $("#mpGj"); if (gj) gj.onclick = () => openAdminGaejikModal(uid, date);
+      const ty = $("#mpTy"); if (ty) ty.onclick = () => openAdminTypeModal(uid, date);
       $("#mpPrev").onclick = () => openMemberProfile(uid, addDays(date, -1));
       const nx = $("#mpNext"); if (nx) nx.onclick = () => openMemberProfile(uid, addDays(date, 1));
       $("#mpToday").onclick = () => openMemberProfile(uid, tdy);
@@ -2960,6 +2964,68 @@ function openAdminGaejikModal(uid, date) {
       };
       const mv = $("#agMove"); if (mv) mv.onchange = sum;
       sum();
+    }
+  });
+}
+
+/** 관리자가 팀원의 특정 날짜 출근 형태(출근·병원근무·직출)를 직접 바꾼다.
+ *  개직으로 차감돼 있던 날이면 개직 1개를 환급하고 개직 표시(여행 기간 표시 포함)를 푼다.
+ *  개직으로 바꾸는 쪽은 차감·날짜 이동 처리가 따로 있어 openAdminGaejikModal 이 맡는다. */
+function openAdminTypeModal(uid, date) {
+  if (!Auth.isAdmin()) return;
+  const u = DB.get("users", uid); if (!u) return;
+  const S = SET();
+  const cur = DB.get("daily", dayId(uid, date)) || {};
+  const wasUsed = cur.type === "개직" && !!cur.gaejikUsed;
+  const have = Number(u.gaejik || 0);
+  const opts = ["출근", "병원근무", "직출"];
+  let sel = opts.indexOf(cur.type) >= 0 ? cur.type : "출근";
+
+  modal({
+    title: u.name + " · " + fmtDL(date) + " 출근 형태",
+    body:
+      '<div class="banner i">지금: <b>' + esc(cur.type || "미제출") + "</b>" + (wasUsed ? " (개직 1개 차감됨)" : "") +
+      (wasUsed ? "<br>다른 형태로 바꾸면 차감됐던 <b>개직 1개를 환급</b>합니다 (잔여 " + have + "개 → " + (have + 1) + "개)." : "") + "</div>" +
+      '<div class="fld"><label>바꿀 형태</label><div class="btn-row" id="atTypes">' +
+      opts.map(t => '<button class="btn sm" data-at="' + t + '" style="flex:1">' + TYPES[t].icon + " " + t + "</button>").join("") + "</div></div>" +
+      '<div class="fld hide" id="atHospWrap"><label>병원명</label><input class="inp" id="atHosp" value="' + esc(cur.hospital || "") + '" placeholder="예: ○○병원"></div>' +
+      '<div class="fld hide" id="atReasonWrap"><label>직출 사유</label><input class="inp" id="atReason" value="' + esc(cur.reason || "") + '" placeholder="예: 고객 상담"></div>' +
+      '<div class="fld"><label>메모 <span style="color:var(--tx3);font-weight:600">(선택)</span></label>' +
+      '<input class="inp" id="atMemo" placeholder="예: 개직 잘못 선택"></div>' +
+      '<div class="hint" style="margin:0">바꾼 형태의 규칙(도착 사진·일마감 등)이 이 날에 그대로 적용됩니다. 제출 시각은 마감 안으로 맞춰서 "마감 후 제출"로 잡히지 않아요.</div>',
+    okText: "바꾸기",
+    onOk: async () => {
+      const hosp = ($("#atHosp").value || "").trim(), reason = ($("#atReason").value || "").trim();
+      const memo = ($("#atMemo").value || "").trim();
+      if (sel === cur.type && !wasUsed && hosp === (cur.hospital || "") && reason === (cur.reason || "")) { toast("바뀐 내용이 없습니다", "err"); return false; }
+      const now = Date.now(), label = fmtD(date), id = dayId(uid, date);
+      const dl = reportDeadlineTs(date, sel, S);
+      const patch = {
+        uid, date, type: sel, hospital: sel === "병원근무" ? hosp : "", reason: sel === "직출" ? reason : "",
+        gaejikUsed: false, gaejikTrip: false, gaejikTripId: null,
+        typeAdminBy: (Auth.profile && Auth.profile.name) || "관리자",
+        reportAt: Math.min(cur.reportAt || now, dl), updatedAt: now
+      };
+      await DB.set("daily", id, patch);
+      if (wasUsed) {
+        try { await changeGaejik(uid, +1, "관리자 출근 형태 변경(개직 → " + sel + ") 환급 · " + label + (memo ? " (" + memo + ")" : "")); }
+        catch (e) {
+          // 환급이 안 됐으면 날짜 기록도 원래대로 돌려서, 차감만 남고 개직 표시는 사라지는 일이 없게 한다
+          await DB.set("daily", id, { type: "개직", hospital: cur.hospital || "", reason: cur.reason || "", gaejikUsed: true, gaejikTrip: !!cur.gaejikTrip, gaejikTripId: cur.gaejikTripId || null, reportAt: cur.reportAt || null, updatedAt: Date.now() });
+          throw e;
+        }
+      }
+      toast(label + " " + sel + "(으)로 변경" + (wasUsed ? " · 개직 1개 환급 (잔여 " + (have + 1) + "개)" : ""), "ok");
+      setTimeout(() => openMemberProfile(uid, date), 50);
+    },
+    after: () => {
+      const paint = () => {
+        $$("[data-at]", $("#atTypes")).forEach(b => b.classList.toggle("pri", b.dataset.at === sel));
+        $("#atHospWrap").classList.toggle("hide", sel !== "병원근무");
+        $("#atReasonWrap").classList.toggle("hide", sel !== "직출");
+      };
+      $$("[data-at]", $("#atTypes")).forEach(b => b.onclick = () => { sel = b.dataset.at; paint(); });
+      paint();
     }
   });
 }
