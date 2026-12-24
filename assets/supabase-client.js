@@ -959,7 +959,7 @@ async function adminUpdateMarketOrderStatus(id, status){
     };
     var DEF = ['history', 'coverage', 'analysis', 'family', 'confirm', 'customers', 'attendance', 'schedule', 'convenience', 'games', 'team'];
     var KEY = 'wp_side_v1', W = 240, WIDE = '(min-width:1100px)';
-    var st = { uid: '', groups: [], order: [], admin: false, sm: false, fold: {}, hidden: false, name: '', points: null, role: '', off: [] };
+    var st = { uid: '', groups: [], order: [], admin: false, sm: false, fold: {}, hidden: false, name: '', points: null, role: '', off: [], lock: 0 };
     try{ var j = JSON.parse(localStorage.getItem(KEY) || 'null'); if(j && typeof j === 'object') for(var k in st) if(k in j) st[k] = j[k]; }catch(e){}
     function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
     var root = document.documentElement, mq = window.matchMedia ? window.matchMedia(WIDE) : { matches: true };
@@ -1079,9 +1079,48 @@ async function adminUpdateMarketOrderStatus(id, status){
     function peekOff(){ clearTimeout(peekT); peekT = setTimeout(function(){ root.classList.remove('wp-side-peek'); }, 280); }
     function setPinned(on){ st.hidden = !on; save(); clearTimeout(peekT); root.classList.remove('wp-side-open'); root.classList.remove('wp-side-peek'); sync(); build(); }
     function el(tag, cls, text){ var e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
+    /* 벌금 미납 사용 제한: 지난달까지의 벌금이 미납인 회원은 아래 5가지 기능을 못 쓴다.
+       대상자 명단은 팀 벌금 화면이 site_settings 의 fine_lock 에 올려 둔다({ month, users: { uid: 미납액 } }). */
+    var LOCK_IDS = ['history', 'coverage', 'analysis', 'family', 'confirm'];
+    function lockedPage(h){
+      if(!st.lock || st.admin) return false;
+      h = String(h || '').split('#')[0].split('?')[0].split('/').pop().toLowerCase();
+      for(var i = 0; i < LOCK_IDS.length; i++) if(ITEMS[LOCK_IDS[i]].h === h) return true;
+      return false;
+    }
+    function lockBox(full){
+      var old = document.getElementById('wpLock'); if(old) old.remove();
+      var o = el('div'); o.id = 'wpLock';
+      o.style.cssText = 'position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;background:' + (full ? '#f4f6fb' : 'rgba(8,16,32,.55)') + ';font-family:"Pretendard Variable",Pretendard,sans-serif;';
+      var b = el('div'); b.style.cssText = 'background:#fff;border-radius:18px;max-width:380px;width:100%;padding:28px 22px 20px;text-align:center;box-shadow:0 24px 60px rgba(8,16,32,.25);';
+      var ic = el('div', '', '🔒'); ic.style.cssText = 'font-size:40px;line-height:1;margin-bottom:10px;';
+      var t = el('div', '', '벌금 미납으로 사용 금지'); t.style.cssText = 'font-size:19px;font-weight:800;color:#b91c1c;letter-spacing:-.02em;';
+      var d = el('div', '', '지난달까지의 벌금 ' + Number(st.lock).toLocaleString('ko-KR') + '원이 미납이에요. 납부하고 관리자 확인이 끝나면 다시 쓸 수 있어요.'); d.style.cssText = 'font-size:14px;line-height:1.6;color:#4a566b;margin:10px 0 18px;';
+      var row = el('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:center;flex-wrap:wrap;';
+      function bt(txt, pri, fn){ var x = el('button', '', txt); x.type = 'button'; x.style.cssText = 'border:1px solid ' + (pri ? '#12264a' : '#d5dbe7') + ';background:' + (pri ? '#12264a' : '#fff') + ';color:' + (pri ? '#fff' : '#16223a') + ';border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;'; x.addEventListener('click', fn); row.appendChild(x); }
+      bt('벌금 내러 가기', true, function(){ location.href = 'attendance.html'; });
+      if(full) bt('대시보드로', false, function(){ location.href = 'dashboard.html'; });
+      else bt('닫기', false, function(){ o.remove(); });
+      b.appendChild(ic); b.appendChild(t); b.appendChild(d); b.appendChild(row); o.appendChild(b);
+      (document.body || document.documentElement).appendChild(o);
+    }
+    function lockCheck(){
+      var o = document.getElementById('wpLock');
+      if(lockedPage(page)){ if(!o || !o.getAttribute('data-full')){ lockBox(true); document.getElementById('wpLock').setAttribute('data-full', '1'); } }
+      else if(o && o.getAttribute('data-full')) o.remove();
+    }
+    // 막힌 기능으로 가는 링크(왼쪽 메뉴·대시보드 카드 등)를 누르면 이동하지 않고 안내만 띄운다
+    document.addEventListener('click', function(e){
+      try{
+        var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+        if(!a || !lockedPage(a.getAttribute('href'))) return;
+        e.preventDefault(); e.stopPropagation(); lockBox(false);
+      }catch(err){}
+    }, true);
     function link(icon, name, href, on){
       var a = el('a', 'wps-i' + (on ? ' on' : '')); a.href = href;
       a.appendChild(el('em', '', icon)); a.appendChild(el('span', '', name));
+      if(lockedPage(href)){ a.style.opacity = '.45'; var lk = el('small', '', '🔒'); lk.style.cssText = 'margin-left:auto;font-size:12px;'; a.appendChild(lk); a.title = '벌금 미납으로 사용 금지'; }
       if(on) a.setAttribute('aria-current', 'page');
       return a;
     }
@@ -1352,8 +1391,8 @@ async function adminUpdateMarketOrderStatus(id, status){
         var s = res && res.data && res.data.session;
         if(!s){ st.uid = ''; sync(); if(side){ side.remove(); btn.remove(); dim.remove(); if(edge) edge.remove(); side = null; } dropTop(); return; }
         var changed = st.uid !== s.user.id; st.uid = s.user.id;
-        if(changed){ st.admin = false; st.sm = false; st.name = ''; st.points = null; st.role = ''; }
-        sync(); build();
+        if(changed){ st.admin = false; st.sm = false; st.name = ''; st.points = null; st.role = ''; st.lock = 0; }
+        sync(); build(); lockCheck();
         var gotProfile = false, gotSettings = false;
         var jobs = [
           (typeof getMyProfile === 'function' ? getMyProfile() : Promise.resolve(null)).then(function(p){
@@ -1361,17 +1400,20 @@ async function adminUpdateMarketOrderStatus(id, status){
             if(p){ st.role = p.role || ''; st.points = typeof p.points === 'number' ? p.points : null; st.name = p.nickname || p.name || String(p.email || '').split('@')[0] || ''; }
             return (typeof getMyTeamGrade === 'function' ? getMyTeamGrade(p) : Promise.resolve(null)).then(function(g){ st.sm = g === 'SM'; });
           }, function(){}),
-          supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups', 'dashboard_card_hidden']).then(function(r){
+          supabaseClient.from('site_settings').select('key,value').in('key', ['dashboard_card_order', 'dashboard_card_groups', 'dashboard_card_hidden', 'fine_lock']).then(function(r){
             if(r && !r.error) gotSettings = true;
             if(!r || r.error) return;
             var by = {}; (r.data || []).forEach(function(x){ by[x.key] = x.value; });
             st.order = Array.isArray(by.dashboard_card_order) ? by.dashboard_card_order : [];
             st.groups = Array.isArray(by.dashboard_card_groups) ? by.dashboard_card_groups : [];
             st.off = Array.isArray(by.dashboard_card_hidden) ? by.dashboard_card_hidden.map(String) : [];
+            // 명단이 이번 달 것일 때만 적용한다(달이 바뀌고 아직 새로 계산되지 않았으면 막지 않는다). 날짜는 한국 시간 기준.
+            var fl = by.fine_lock, mon = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 7);
+            st.lock = (fl && fl.month === mon && fl.users && Number(fl.users[st.uid])) || 0;
           }, function(){})
         ];
         Promise.all(jobs).then(function(){
-          save(); build();
+          save(); build(); if(gotProfile && gotSettings) lockCheck();
           // 숨긴 기능의 주소로 직접 들어온 회원은 대시보드로 돌려보낸다(프로필과 설정을 둘 다 제대로 읽었을 때만)
           try{
             if(gotProfile && gotSettings && !st.admin){
