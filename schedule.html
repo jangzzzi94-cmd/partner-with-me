@@ -459,7 +459,49 @@ function isVisible(e){
   if(e.calendar_id) return calOn(e.calendar_id);
   if(e.is_common) return Active.common;
   if(e.owner_uid === Me.id) return Active.mine;
+  // 여러 곳에 같이 저장한 일정: 내 일정 쪽 사본이 보이고 있으면 다른 사람 쪽 사본은 겹쳐서 또 그리지 않는다
+  if(Active.mine && MineGroups[grpKey(e.id)]) return false;
   return Active.members.indexOf(e.owner_uid) >= 0;
+}
+
+/* ---------------------------- 여러 곳에 같이 저장 ----------------------------
+   한 일정을 여러 곳(내 일정 + 다른 사람 일정 등)에 같이 저장하면 곳마다 한 줄씩 따로 만들어진다.
+   같이 저장된 줄들은 id 의 앞부분(마지막 8글자를 뺀 부분)이 같아서, 그걸로 서로를 찾는다(칸을 새로 만들지 않는다). */
+let MineGroups = {};
+function grpKey(id){ return String(id || '').slice(0, -8); }
+function grpRange(id){ const k = grpKey(id); return [k + '00000000', k + 'ffffffff']; }
+function rand8(){ let h = ''; for(let i = 0; i < 8; i++) h += Math.floor(Math.random() * 16).toString(16); return h; }
+function newEventId(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function(){ return Math.floor(Math.random() * 16).toString(16); });
+}
+function tgtOfRow(r){ return r.calendar_id ? 'cal:' + r.calendar_id : (r.is_common ? 'common' : r.owner_uid); }
+function tgtLabel(id){
+  if(id === Me.id) return '내 일정';
+  if(id === 'common') return '📢 공통일정';
+  if(String(id).indexOf('cal:') === 0){ const c = calById(String(id).slice(4)); return '🗂 ' + (c ? c.name : '공유 일정'); }
+  return nameOf(id, '?') + ' 님';
+}
+/** 저장할 수 있는 모든 곳: 내 일정 · 공통일정(SM) · 공유 일정 · 내가 볼 수 있는 사람들 */
+function allTargets(){
+  const t = [{ id: Me.id, label: '내 일정' }];
+  if(isSM(Me)) t.push({ id: 'common', label: '📢 공통일정' });
+  Calendars.forEach(function(c){ t.push({ id: 'cal:' + c.id, label: '🗂 ' + c.name }); });
+  teammates().forEach(function(u){ t.push({ id: u.uid, label: u.name + ' 님' }); });
+  return t;
+}
+function rowForTarget(tgt, f){
+  const calId = String(tgt).indexOf('cal:') === 0 ? String(tgt).slice(4) : null, isCommon = tgt === 'common';
+  const row = { id: f.id, owner_uid: (calId || isCommon) ? null : tgt, is_common: isCommon, calendar_id: calId, event_date: f.date, order_num: f.orderNum,
+    kind: f.kind, label: f.label, color: f.color, author_uid: Me.id, author_name: myName() };
+  if(f.end) row.end_date = f.end;
+  return row;
+}
+function showTarget(tgt){
+  if(String(tgt).indexOf('cal:') === 0) setCalOn(String(tgt).slice(4), true);
+  else if(tgt === 'common') Active.common = true;
+  else if(tgt === Me.id) Active.mine = true;
+  else if(Active.members.indexOf(tgt) < 0) Active.members.push(tgt);
 }
 
 /* ---------------------------- 데이터 불러오기 ---------------------------- */
@@ -524,6 +566,8 @@ async function loadEvents(){
       .gte('event_date', r.start).lte('event_date', r.end).order('event_date', { ascending: true });
   }
   Events = res.error ? [] : (res.data || []);
+  MineGroups = {};
+  Events.forEach(function(e){ if(e.owner_uid === Me.id && !e.is_common && !e.calendar_id) MineGroups[grpKey(e.id)] = true; });
 }
 async function loadDayFlags(){
   const r = visibleRange();
@@ -838,7 +882,8 @@ async function dropEventOn(eventId, toDate){
   if(choice === 'move'){
     const patch = { event_date: toDate, updated_at: new Date().toISOString() };
     if(isMulti(ev)) patch.end_date = addDays(toDate, span);   // 여러 날 일정은 기간 그대로 옮긴다
-    const { error } = await supabaseClient.from('schedule_events').update(patch).eq('id', ev.id);
+    const gr = grpRange(ev.id);   // 같이 저장된 곳들도 함께 옮긴다
+    const { error } = await supabaseClient.from('schedule_events').update(patch).gte('id', gr[0]).lte('id', gr[1]);
     if(error){ alert('이동 실패: ' + error.message); return; }
     await refreshMonth();
   } else if(choice === 'copy'){
@@ -875,13 +920,17 @@ function openEventModal(eventId, newDateStr, opts){
   // 끝나는 날: 기존 일정은 그대로, 복사는 원래 기간만큼, 새 일정은 시작일과 같게(=하루)
   const spanSrc = draft || copyOf || ev;
   const endStr = ev ? endOf(ev) : (spanSrc && isMulti(spanSrc) ? addDays(dateStr, dayDiff(spanSrc.event_date, spanSrc.end_date)) : dateStr);
-  const targets = ev ? [] : (copyOf ? [targetOf(copyOf)] : writableTargets());
+  const targets = allTargets();
+  const firstSel = ev ? tgtOfRow(ev) : (copyOf ? targetOf(copyOf).id : Me.id);   // 새 일정은 기본으로 「내 일정」
+  if(!targets.some(function(t){ return t.id === firstSel; })) targets.push({ id: firstSel, label: tgtLabel(firstSel) });
   const base = draft || copyOf || ev;
   Modal = {
     ev: ev, dateStr: dateStr, copyOf: copyOf,
     kind: base ? base.kind : PRESET_TYPES[0].key,
     color: base ? base.color : PRESET_TYPES[0].color,
-    target: targets.length ? targets[0].id : null,
+    target: firstSel,
+    sel: [firstSel],      // 체크한 저장할 곳들(여러 개 가능)
+    group: ev ? [{ id: ev.id, target: firstSel }] : [],   // 기존 일정: 같이 저장돼 있는 줄들
     targets: targets,
     readOnly: ev ? (!ev.calendar_id && ev.is_common && !isSM(Me)) : false,
     extraKind: null,
@@ -902,9 +951,10 @@ function openEventModal(eventId, newDateStr, opts){
   if(ev){
     whereHtml = '<div class="ev-meta"><span>📌 ' + esc(whereLabel(ev)) + ' · ✍️ ' + esc(nameOf(ev.author_uid, ev.author_name)) + '</span>' +
       (Modal.readOnly ? '' : '<button type="button" class="link-del" id="evDeleteBtn">🗑 삭제</button>') + '</div>' +
-      (Modal.readOnly ? '<div class="ev-meta">공통일정은 SM만 수정할 수 있어요. 대화는 남길 수 있어요.</div>' : '');
+      (Modal.readOnly ? '<div class="ev-meta">공통일정은 SM만 수정할 수 있어요. 대화는 남길 수 있어요.</div>'
+        : (targets.length > 1 ? '<div class="ev-sec"><div class="ev-sec-t">저장된 곳 <small style="font-weight:500;opacity:.7">· 체크를 바꾸고 저장하면 그대로 반영돼요</small></div><div class="kind-btns" id="tgtBtns"></div></div>' : ''));
   } else if(targets.length > 1){
-    whereHtml = '<div class="ev-sec"><div class="ev-sec-t">저장할 곳</div><div class="kind-btns" id="tgtBtns"></div></div>';
+    whereHtml = '<div class="ev-sec"><div class="ev-sec-t">저장할 곳 <small style="font-weight:500;opacity:.7">· 여러 곳을 같이 체크할 수 있어요</small></div><div class="kind-btns" id="tgtBtns"></div></div>';
   } else {
     whereHtml = '<div class="ev-meta"><span>📌 ' + esc(targets[0].label) + '에 저장돼요</span></div>';
   }
@@ -977,6 +1027,20 @@ function openEventModal(eventId, newDateStr, opts){
   if(ev){
     refreshChat(true);
     Modal.poll = setInterval(function(){ refreshChat(false); }, 10000);
+    // 같이 저장돼 있는 곳들을 찾아서 체크 표시를 맞춘다
+    if(!Modal.readOnly){
+      const m = Modal, gr = grpRange(ev.id);
+      supabaseClient.from('schedule_events').select('id,owner_uid,is_common,calendar_id').gte('id', gr[0]).lte('id', gr[1]).then(function(r){
+        if(Modal !== m || !r || r.error || !r.data || !r.data.length) return;
+        m.group = r.data.map(function(x){ return { id: x.id, target: tgtOfRow(x) }; });
+        if(!m.group.some(function(g){ return g.id === ev.id; })) m.group.push({ id: ev.id, target: firstSel });
+        m.group.forEach(function(g){
+          if(!m.targets.some(function(t){ return t.id === g.target; })) m.targets.push({ id: g.target, label: tgtLabel(g.target) });
+          if(!m.touched && m.sel.indexOf(g.target) < 0) m.sel.push(g.target);
+        });
+        renderTargetButtons();
+      }, function(){});
+    }
   } else {
     renderChatList([]);
     setTimeout(function(){ const t = document.getElementById('evLabel'); if(t) t.focus(); }, 30);
@@ -1024,12 +1088,16 @@ function renderTargetButtons(){
   const wrap = document.getElementById('tgtBtns');
   if(!wrap || !Modal) return;
   wrap.innerHTML = Modal.targets.map(function(t){
-    return '<button type="button" class="kind-btn tgt-btn' + (t.id === Modal.target ? ' sel' : '') + '" data-tgt="' + t.id + '">' + esc(t.label) + '</button>';
+    const on = Modal.sel.indexOf(t.id) >= 0;
+    return '<button type="button" class="kind-btn tgt-btn' + (on ? ' sel' : '') + '" data-tgt="' + t.id + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(t.label) + '</button>';
   }).join('');
   wrap.onclick = function(e){
     const b = e.target.closest('[data-tgt]');
     if(!b) return;
-    Modal.target = b.dataset.tgt;
+    const id = b.dataset.tgt, i = Modal.sel.indexOf(id);
+    if(i >= 0){ if(Modal.sel.length < 2){ alert('저장할 곳을 한 곳은 골라야 해요'); return; } Modal.sel.splice(i, 1); }
+    else Modal.sel.push(id);
+    Modal.touched = true; Modal.target = Modal.sel[0];
     renderTargetButtons();
   };
 }
@@ -1100,38 +1168,53 @@ async function handleSaveEvent(){
   const btn = document.getElementById('evSaveTop');
   btn.disabled = true;
   try{
+    const sel = Modal.sel.slice();
     if(ev){
       const patch = { label: label, kind: Modal.kind, color: Modal.color, order_num: orderNum, updated_at: new Date().toISOString() };
       if(moveTo) patch.event_date = moveTo;
       if(EndDateReady) patch.end_date = endVal;
-      const { error } = await supabaseClient.from('schedule_events').update(patch).eq('id', ev.id);
-      if(error){ alert('저장 실패: ' + error.message); return; }
+      // 체크 그대로인 곳은 고치고, 새로 체크한 곳에는 만들고, 체크를 푼 곳에서는 지운다
+      const group = Modal.group.length ? Modal.group : [{ id: ev.id, target: tgtOfRow(ev) }];
+      const keep = group.filter(function(g){ return sel.indexOf(g.target) >= 0; });
+      const drop = group.filter(function(g){ return sel.indexOf(g.target) < 0; });
+      const add = sel.filter(function(t){ return !group.some(function(g){ return g.target === t; }); });
+      if(drop.length && !confirm('체크를 푼 곳(' + drop.map(function(g){ return tgtLabel(g.target); }).join(', ') + ')에서는 이 일정이 지워져요.\n(그곳에 남긴 대화도 같이 지워져요) 계속할까요?')) return;
+      if(keep.length){
+        const { error } = await supabaseClient.from('schedule_events').update(patch).in('id', keep.map(function(g){ return g.id; }));
+        if(error){ alert('저장 실패: ' + error.message); return; }
+      }
+      if(add.length){
+        const f = { date: moveTo || ev.event_date, end: EndDateReady ? endVal : null, orderNum: orderNum, kind: Modal.kind, label: label, color: Modal.color };
+        const rows = add.map(function(t){ return rowForTarget(t, Object.assign({}, f, { id: grpKey(ev.id) + rand8() })); });
+        const { error } = await supabaseClient.from('schedule_events').insert(rows);
+        if(error){ alert('추가 저장 실패: ' + error.message); return; }
+        add.forEach(showTarget); saveActive();
+      }
+      if(drop.length){
+        const { error } = await supabaseClient.from('schedule_events').delete().in('id', drop.map(function(g){ return g.id; }));
+        if(error){ alert('체크를 푼 곳에서 지우지 못했어요: ' + error.message); return; }
+      }
     } else {
       Modal.dateStr = newDate;
-      const tgt = Modal.target;
-      const calId = (tgt && tgt.indexOf('cal:') === 0) ? tgt.slice(4) : null;
-      const isCommon = tgt === 'common';
-      const owner = (calId || isCommon) ? null : tgt;
-      const row = {
-        owner_uid: owner, is_common: isCommon, calendar_id: calId, event_date: Modal.dateStr, order_num: orderNum,
-        kind: Modal.kind, label: label, color: Modal.color, author_uid: Me.id, author_name: myName()
-      };
-      if(endVal) row.end_date = endVal;
-      const { data, error } = await supabaseClient.from('schedule_events').insert(row).select().single();
+      const first = newEventId();
+      const f = { date: Modal.dateStr, end: endVal, orderNum: orderNum, kind: Modal.kind, label: label, color: Modal.color };
+      const rows = sel.map(function(t, i){ return rowForTarget(t, Object.assign({}, f, { id: i ? grpKey(first) + rand8() : first })); });
+      const { data, error } = await supabaseClient.from('schedule_events').insert(rows).select();
       if(error){ alert('저장 실패: ' + error.message); return; }
-      // 저장 전에 미리 써둔 대화/첨부(아직 보내기 안 누른 것 포함)도 같이 올린다
+      // 저장 전에 미리 써둔 대화/첨부(아직 보내기 안 누른 것 포함)도 같이 올린다 - 저장한 곳마다 똑같이
       const queued = Modal.pending.slice();
       const leftText = document.getElementById('chatInput').value.trim();
       if(leftText || Modal.staged.length) queued.push.apply(queued, buildRows(leftText, Modal.staged));
-      for(const row of queued){
-        const r = await postChatRow(data.id, row);
-        if(!r.ok){ alert('대화 일부를 올리지 못했어요: ' + r.message); break; }
+      let chatFail = false;
+      for(const saved of (data || [])){
+        for(const row of queued){
+          const r = await postChatRow(saved.id, row);
+          if(!r.ok){ alert('대화 일부를 올리지 못했어요: ' + r.message); chatFail = true; break; }
+        }
+        if(chatFail) break;
       }
       // 꺼져 있는 곳에 저장했으면 바로 보이도록 켜준다
-      if(calId) setCalOn(calId, true);
-      else if(isCommon) Active.common = true;
-      else if(owner === Me.id) Active.mine = true;
-      else if(Active.members.indexOf(owner) < 0) Active.members.push(owner);
+      sel.forEach(showTarget);
       saveActive();
     }
     closeEventModal();
@@ -1143,7 +1226,11 @@ async function handleSaveEvent(){
 async function handleDeleteEvent(){
   if(!Modal || !Modal.ev) return;
   if(!confirm('이 일정을 삭제할까요?\n(대화 내용도 같이 지워져요)')) return;
-  const { error } = await supabaseClient.from('schedule_events').delete().eq('id', Modal.ev.id);
+  // 여러 곳에 같이 저장된 일정이면 다 지울지, 여기 것만 지울지 묻는다
+  const others = (Modal.group || []).filter(function(g){ return g.id !== Modal.ev.id; });
+  let ids = [Modal.ev.id];
+  if(others.length && confirm('이 일정은 ' + others.map(function(g){ return tgtLabel(g.target); }).join(', ') + '에도 같이 저장돼 있어요.\n\n확인 = 같이 저장된 곳에서도 모두 삭제\n취소 = 여기(' + tgtLabel(tgtOfRow(Modal.ev)) + ')에서만 삭제')) ids = ids.concat(others.map(function(g){ return g.id; }));
+  const { error } = await supabaseClient.from('schedule_events').delete().in('id', ids);
   if(error){ alert('삭제 실패: ' + error.message); return; }
   closeEventModal();
   await refreshMonth();
