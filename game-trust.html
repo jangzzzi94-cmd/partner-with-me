@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>협력과 배신 | With Partners</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* 어두운 게임 화면 */
+  body.gm-dark{background:#090d18;color:#dfe5f2;}
+  html.wp-side body.gm-dark .navbar,html.wp-side body.gm-dark .wpnav{background:#0d1322 !important;color:#e8ecf5;border-bottom:1px solid #1e2740;}
+  body.gm-dark .wpt-crumb{color:#7f8aa3;} body.gm-dark .wpt-crumb b{color:#f1f4fb;} body.gm-dark .wpt-crumb i{color:#3a4563;}
+  body.gm-dark .wpt-me{background:#151c30;border-color:#273150;color:#e8ecf5;} body.gm-dark .wpt-me:hover{background:#1b2440;}
+  body.gm-dark .wpt-pt{background:#1a2440;color:#9db8ff;}
+  body.gm-dark #wpSideBtn{background:#1a2138;color:#e8ecf5;}
+  body.gm-dark #wpSide{background:#0d1322 !important;border-right-color:#1e2740 !important;}
+  body.gm-dark #wpSide .wps-brand,body.gm-dark #wpSide .wps-brand *,body.gm-dark #wpSide .wps-gt{color:#f1f4fb !important;} body.gm-dark #wpSide .wps-i{color:#b4bdd2 !important;}
+  body.gm-dark #wpSide .wps-i:hover{background:#1a2138 !important;} body.gm-dark #wpSide .wps-i.on{background:#c8102e !important;color:#fff !important;box-shadow:none;}
+  body.gm-dark #wpSide .wps-foot::before{border-top-color:#1e2740 !important;} body.gm-dark #wpSide .wps-pin,body.gm-dark #wpSide .wps-hide{color:#7f8aa3;}
+  .gm-wrap{max-width:980px;margin:0 auto;padding:20px 16px 80px;}
+  .gm-wrap h1{font-size:22px;margin:0 0 4px;color:#f4f6fc;letter-spacing:-.02em;}
+  .gm-sub{color:#8791a8;margin:0 0 16px;font-size:14px;}
+  .gm-card{background:#121829;border:1px solid #222b45;border-radius:16px;padding:16px;margin-bottom:14px;}
+  .gm-card h2{font-size:15px;margin:0 0 10px;color:#f1f4fb;}
+  .gm-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .gm-btn{border:1px solid #2b3556;background:#1a2138;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;color:#e6ebf7;}
+  .gm-btn:hover{background:#222b48;}
+  .gm-btn.pri{background:#c8102e;border-color:#c8102e;color:#fff;}
+  .gm-btn.pri:hover{background:#e01636;}
+  .gm-btn.red{background:#3a1220;border-color:#7a1d30;color:#ff9aa8;}
+  .gm-btn:disabled{opacity:.4;cursor:default;}
+  .gm-btn.sm{padding:6px 10px;font-size:13px;border-radius:8px;}
+  .gm-in{border:1px solid #2b3556;background:#0c111f;color:#f1f4fb;border-radius:10px;padding:10px 12px;font:inherit;min-width:0;}
+  .gm-in::placeholder{color:#5d6883;} .gm-in:disabled{opacity:.5;}
+  .gm-room{display:flex;align-items:center;gap:10px;border:1px solid #263050;background:#0e1424;border-radius:14px;padding:12px 14px;margin-top:8px;}
+  .gm-room:hover{border-color:#c8102e;}
+  .gm-room b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f4f6fc;}
+  @media (max-width:480px){.gm-room{flex-wrap:wrap;}.gm-room b{flex:1 1 100%;}}
+  .gm-tag{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:#1a2440;color:#9db8ff;white-space:nowrap;}
+  .gm-tag.r{background:#3a1220;color:#ff8fa0;}.gm-tag.g{background:#0f2e22;color:#5fd69a;}.gm-tag.n{background:#1a2138;color:#8f9ab3;}
+  .gm-phase{border-radius:16px;padding:16px;margin-bottom:14px;color:#fff;background:#151c30;border:1px solid #222b45;}
+  .gm-phase.night{background:linear-gradient(135deg,#05070f,#1a1440);border-color:#2a2460;}
+  .gm-phase.day{background:linear-gradient(135deg,#13294f,#27508f);border-color:#2f5c9f;}
+  .gm-phase.vote{background:linear-gradient(135deg,#3d0a14,#8a1326);border-color:#a3182e;}
+  .gm-phase.end{background:linear-gradient(135deg,#0d2a1e,#1c6a45);border-color:#238556;}
+  .gm-phase .t{font-size:19px;font-weight:800;}
+  .gm-phase .d{opacity:.85;font-size:13.5px;margin-top:4px;line-height:1.5;}
+  .gm-phase .clock{float:right;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .gm-me{border:1px solid #33406a;border-radius:16px;padding:14px 16px;margin-bottom:14px;background:#121829;}
+  .gm-me .role{font-size:18px;font-weight:800;color:#f4f6fc;}
+  .gm-me .how{font-size:13.5px;color:#a3adc4;margin-top:4px;line-height:1.55;} .gm-me .how b{color:#e6ebf7;}
+  .gm-me.bad{border-color:#a3182e;background:#1a0d15;}.gm-me.bad .role{color:#ff6b81;}
+  .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;}
+  .gm-p{border:1px solid #263050;border-radius:12px;padding:10px;background:#0e1424;color:#e6ebf7;text-align:left;font:inherit;position:relative;min-height:62px;}
+  button.gm-p{cursor:pointer;}button.gm-p:hover{border-color:#c8102e;}
+  .gm-p.sel{border-color:#ff3b57;box-shadow:0 0 0 2px #ff3b57 inset;background:#22101a;}
+  .gm-p.dead{opacity:.4;background:#0b0f1a;} .gm-p.dead .nm{text-decoration:line-through;}
+  button.gm-p:disabled{opacity:.35;cursor:default;}
+  .gm-p .nm{font-weight:700;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .gm-p small{color:#8791a8;font-size:12px;display:block;margin-top:2px;line-height:1.4;}
+  .gm-p .mk{position:absolute;right:8px;top:8px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#3a1220;color:#ff8fa0;}
+  .gm-p .mk.b{background:#1a2440;color:#9db8ff;}
+  .gm-two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px;}
+  @media (max-width:760px){.gm-two{grid-template-columns:1fr;}}
+  .gm-log{max-height:230px;overflow:auto;font-size:13.5px;line-height:1.6;color:#c4ccdd;}
+  .gm-log div{padding:3px 0;border-bottom:1px dashed #1f2740;}
+  .gm-chat{height:230px;overflow:auto;font-size:13.5px;line-height:1.5;border:1px solid #222b45;border-radius:10px;padding:8px;background:#0b101d;color:#c4ccdd;}
+  .gm-chat .m b{color:#f4f6fc;} .gm-chat .m.s{color:#ff8fa0;} .gm-chat .m.w{color:#8791a8;font-style:italic;}
+  .gm-rules{font-size:13.5px;line-height:1.7;color:#a3adc4;}
+  .gm-rules b{color:#f1f4fb;} .gm-rules summary{cursor:pointer;font-weight:800;font-size:15px;color:#f1f4fb;}
+  .gm-rules[open] summary{margin-bottom:10px;}
+  .gm-note{font-size:12.5px;color:#6f7a94;margin-top:8px;}
+  /* 가운데 뜨는 창 */
+  .gm-modal{position:fixed;inset:0;z-index:3000;background:rgba(3,5,12,.78);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(3px);}
+  .gm-mbox{position:relative;width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;background:#121829;border:1px solid #33406a;border-radius:20px;padding:26px 20px 18px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:gmPop .22s ease-out;}
+  .gm-mbox.night{background:linear-gradient(160deg,#080b18,#191440);border-color:#3a3380;}
+  .gm-mbox.vote,.gm-mbox.bad{background:linear-gradient(160deg,#16080d,#3d0a14);border-color:#a3182e;}
+  .gm-mbox.day{background:linear-gradient(160deg,#0f1c38,#1d3d70);border-color:#2f5c9f;}
+  .gm-mbox.end{background:linear-gradient(160deg,#0b1f17,#17553a);border-color:#238556;}
+  @keyframes gmPop{from{transform:scale(.92);opacity:0;}to{transform:none;opacity:1;}}
+  .gm-micon{font-size:46px;line-height:1;margin-bottom:10px;}
+  .gm-mtitle{font-size:22px;font-weight:800;color:#fff;letter-spacing:-.02em;}
+  .gm-mdesc{font-size:14px;line-height:1.6;color:#c4ccdd;margin-top:8px;} .gm-mdesc b{color:#fff;}
+  .gm-mclock{position:absolute;right:16px;top:14px;font-size:15px;font-weight:800;color:#ffb3bf;font-variant-numeric:tabular-nums;}
+  .gm-mbox .gm-grid{margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));} .gm-mbox .gm-p{min-height:0;text-align:center;padding:12px 8px;}
+  .gm-mbox .gm-row{justify-content:center;margin-top:16px;} .gm-mbox .gm-btn.pri{min-width:150px;}
+  [hidden]{display:none !important;}
+  .tr-big{flex:1;min-width:120px;padding:18px 10px;font-size:18px;border-radius:14px;border-width:2px;}
+  .tr-big.on-c{background:#12402c;border-color:#35c27f;color:#fff;}
+  .tr-big.on-d{background:#4a0f1a;border-color:#ff3b57;color:#fff;}
+  #mBody .gm-grid{margin-top:12px;} #mBody .gm-room{text-align:left;}
+  #mBody .gm-p small{white-space:normal;}
+</style>
+</head>
+<body class="gm-dark">
+<div class="navbar">
+<a href="dashboard.html" class="brand">With <span>Partners</span></a>
+<nav><a href="games.html">게임</a><a href="dashboard.html">대시보드</a><a href="#" id="logoutLink">로그아웃</a></nav>
+</div>
+
+<div class="gm-wrap">
+  <!-- ============ 대기실(방 목록) ============ -->
+  <div id="viewLobby">
+    <h1>🤝 협력과 배신</h1>
+    <p class="gm-sub">짝을 지어 「협력」이나 「배신」을 몰래 고르고 점수를 겨루는 게임이에요. 다 같이 모여서 말로 협상하고, 폰으로는 짝 정하기·선택·점수만 해요.</p>
+    <div class="gm-card">
+      <h2>방 만들기</h2>
+      <div class="gm-row">
+        <input class="gm-in" id="roomTitle" maxlength="20" placeholder="방 이름 (예: 3팀 한판)" style="flex:1;">
+        <button class="gm-btn pri" id="btnCreate" type="button">방 만들기</button>
+      </div>
+    </div>
+    <div class="gm-card">
+      <h2>열려 있는 방</h2>
+      <div id="roomList"><div class="gm-note">불러오는 중...</div></div>
+      <div class="gm-note" id="dbNote" hidden>⚠ 방 저장용 표(game_rooms)가 아직 없어요. 지금은 방장이 화면을 닫으면 방이 사라집니다. 관리자에게 알려 주세요.</div>
+      <div class="gm-row" style="margin-top:12px;">
+        <input class="gm-in" id="joinCode" maxlength="5" placeholder="방 번호 5자리" inputmode="numeric" style="width:150px;">
+        <button class="gm-btn" id="btnJoinCode" type="button">번호로 들어가기</button>
+      </div>
+    </div>
+    <details class="gm-card gm-rules">
+      <summary>게임 방법 보기</summary>
+      <b>6판</b>을 해서 점수가 가장 높은 사람이 이겨요. 아무도 탈락하지 않아요.<br>
+      <b>한 판</b>: ① 짝 정하기(5분) → ② 말로 협상 → ③ 「협력」 또는 「배신」을 몰래 고르기 → 내 점수만 확인.<br>
+      <b>짝 정하기</b>: 상대를 눌러 신청하고 상대가 수락하면 짝이 돼요. 바로 전 판에 같은 조였던 사람과는 못 해요. 인원이 홀수면 한 조는 3명이에요.<br>
+      <b>2명 점수</b>: 둘 다 협력 +3씩 · 한 명만 배신하면 배신한 사람 +5, 당한 사람 −2 · 둘 다 배신 0점.<br>
+      <b>3명 점수</b>: 모두 협력 +4씩 · 1명만 배신 +7(나머지 −2씩) · 2명 배신 +2씩(협력한 사람 −4) · 모두 배신 0점.<br>
+      <b>비밀 표적</b>: 시작할 때 각자 표적 한 명이 몰래 정해져요(꼬리물기). 표적과 같은 조가 돼서 표적을 배신하면 그 판 내 점수가 <b>2배</b>.<br>
+      <b>카드</b>(한 판에 한 장만 쓸 수 있어요):<br>
+      · <b>함정</b> — 상대가 배신하면 내가 +10, 상대는 배신 점수를 못 받아요.<br>
+      · <b>뒤집기</b> — 상대와 내 선택을 서로 바꿔요.<br>
+      · <b>두 배</b> — 이번 판 내 점수가 2배(잃는 점수도 2배).<br>
+      · <b>예측</b> — 상대가 협력을 낼지 배신을 낼지 맞히면 +5.<br>
+      <b>점수 공개</b>: 게임 중에는 내 점수만 보여요. 전체 순위는 마지막 판이 끝난 뒤에만 공개됩니다.
+    </details>
+  </div>
+
+  <!-- ============ 방 안 ============ -->
+  <div id="viewRoom" hidden>
+    <div class="gm-row" style="margin-bottom:10px;">
+      <h1 id="roomName" style="flex:1;margin:0;">방</h1>
+      <span class="gm-tag n" id="roomCode"></span>
+      <button class="gm-btn sm" id="btnLeave" type="button">나가기</button>
+    </div>
+    <div class="gm-phase" id="phaseBox"><span class="clock" id="clock"></span><div class="t" id="phaseTitle"></div><div class="d" id="phaseDesc"></div></div>
+    <div class="gm-me" id="meBox" hidden>
+      <div class="role" id="meScore"></div>
+      <div class="how" id="meInfo"></div>
+      <div class="gm-row" id="meCards" style="margin-top:8px;"></div>
+      <div class="gm-row" style="margin-top:10px;">
+        <button class="gm-btn pri" id="btnReopen" type="button" hidden></button>
+        <input class="gm-in" id="qrIn" maxlength="12" placeholder="카드 코드 (예: T-AB12CD)" style="width:190px;" hidden>
+        <button class="gm-btn" id="btnQr" type="button" hidden>카드 받기</button>
+      </div>
+      <div class="gm-note" id="meNote"></div>
+    </div>
+    <div class="gm-card" id="hostBox" hidden>
+      <h2>방장 메뉴</h2>
+      <div class="gm-row" id="hostBtns"></div>
+      <div class="gm-note" id="hostNote"></div>
+    </div>
+    <div class="gm-card">
+      <h2 id="playersTitle">참가자</h2>
+      <div class="gm-grid" id="players"></div>
+    </div>
+    <div class="gm-card" id="rankBox" hidden>
+      <h2>🏆 최종 순위</h2>
+      <div id="rank"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 가운데 뜨는 창: 짝 정하기 · 선택 · 내 결과 -->
+<div class="gm-modal" id="gmModal" hidden><div class="gm-mbox" id="mBox">
+  <span class="gm-mclock" id="mClock"></span>
+  <div class="gm-micon" id="mIcon"></div><div class="gm-mtitle" id="mTitle"></div><div class="gm-mdesc" id="mDesc"></div>
+  <div id="mBody"></div>
+  <div class="gm-row" id="mBtns"></div><div class="gm-note" id="mNote"></div>
+</div></div>
+
+<!-- QR 카드 인쇄 창 -->
+<div class="gm-modal" id="qrModal" hidden><div class="gm-mbox" style="max-width:560px;text-align:left;">
+  <div class="gm-mtitle" style="text-align:center;">🖨 QR 카드 만들기</div>
+  <div class="gm-mdesc">카드마다 몇 장씩 인쇄할지 정하세요. 인쇄한 QR을 폰 카메라로 찍으면 그 카드가 손에 들어와요. QR 하나는 <b>한 판(게임 한 번)에 한 번만</b> 쓸 수 있고, 다음 게임에서는 다시 쓸 수 있어요.</div>
+  <div class="gm-row" id="qrCounts" style="margin-top:14px;"></div>
+  <div class="gm-row"><button class="gm-btn pri" type="button" id="qrMake">인쇄 화면 열기</button><button class="gm-btn" type="button" id="qrClose">닫기</button></div>
+  <div class="gm-note">카메라로 찍기 어려우면 카드에 적힌 코드(예: T-AB12CD)를 게임 화면의 「카드 코드」 칸에 적어도 돼요.</div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="assets/supabase-client.js"></script>
+<script>
+/* =========================================================================
+   협력과 배신 (짝을 지어 협력/배신을 고르는 점수 게임)
+   · 실시간 연결은 Supabase Realtime(방송 + 접속자 목록), 방 내용은 game_rooms 표에 저장한다(game = "trust").
+   · 방장의 브라우저가 게임을 진행한다(짝 맺기·점수 계산). 바뀔 때마다 표에 저장해서, 방장이 나가거나
+     끊겨도 남은 사람이 이어받고, 다시 들어오면 그대로 이어진다(보험사기 조사단과 같은 방식).
+   · 채널: "wp-game-lobby-trust"(방 목록), "wp-trust-{방번호}"(방 하나)
+   · 메시지: state(방장→모두, 공개 상태) / priv(방장→한 명, 내 점수·표적·카드·결과) / toast(방장→한 명, 알림)
+             hello·req·join·pick·qr·leave(참가자→방장)
+   · 점수는 게임이 끝날 때까지 본인 것만 보인다(공개 상태에는 점수를 넣지 않는다).
+   ========================================================================= */
+(async ()=>{
+  const session = await requireLogin(); if(!session) return;
+  document.getElementById("logoutLink").addEventListener("click", e=>{ e.preventDefault(); logout(); });
+  const profile = await getMyProfile().catch(()=>null);
+  const ME = { uid: session.user.id, name: String((profile && (profile.nickname || profile.name)) || (session.user.email || "").split("@")[0] || "팀원").slice(0, 12) };
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  const MAX = 16, ROUNDS = 6;
+  const T = { pair: 300, pick: 180, result: 20 };       // 단계별 시간(초). 모두 끝내면 기다리지 않고 넘어간다
+  const CARD = {
+    trap: { n: "함정",   i: "🪤", c: "T", how: "상대가 배신하면 내가 +10, 상대는 배신 점수를 못 받아요." },
+    flip: { n: "뒤집기", i: "🔄", c: "F", how: "상대와 내 선택을 서로 바꿔요." },
+    dbl:  { n: "두 배",  i: "✖️", c: "D", how: "이번 판 내 점수가 2배예요. 잃는 점수도 2배예요." },
+    pred: { n: "예측",   i: "🔮", c: "P", how: "상대가 협력을 낼지 배신을 낼지 맞히면 +5." },
+  };
+  const CARD_KEYS = Object.keys(CARD), CODE2CARD = { T: "trap", F: "flip", D: "dbl", P: "pred" };
+  const CD = { C: "협력", D: "배신" };
+
+  let lobbyCh = null, ch = null, code = "", isHost = false;
+  let PUB = null;                    // 공개 상태(방장이 보낸 것)
+  const PRIV0 = ()=>({ in: false, score: 0, target: "", cards: [], mates: [], gi: -1, req: "", incoming: [], locks: {}, leftover: false, joinable: [], pick: null, res: null });
+  let PRIV = PRIV0();
+  let G = null;                      // 방장만: 전체 상태
+  let lastHostSeen = 0, tick = null, hostBeat = null, rooms = {};
+  const HOSTKEY = "wp_trust_host_v1", LASTKEY = "wp_trust_last_v1", CLAIMKEY = "wp_trust_claim_v1";
+
+  /* ---------------- 방 저장(game_rooms 표) ---------------- */
+  const TB = "game_rooms"; let dbOk = true, dbTimer = null, dbRooms = {}, taking = false, beatN = 0;
+  function dbFail(e){
+    console.warn("게임 방 저장 실패:", e);
+    if(e && (e.code === "42P01" || e.code === "PGRST205" || /game_rooms/.test(String(e.message || "")))){ dbOk = false; const n = $("dbNote"); if(n) n.hidden = false; }
+  }
+  async function dbLoad(c){
+    if(!dbOk) return null;
+    try{ const r = await supabaseClient.from(TB).select("code,host,state,updated_at").eq("code", c).eq("game", "trust").maybeSingle(); if(r.error){ dbFail(r.error); return null; } return r.data || null; }catch(e){ return null; }
+  }
+  function dbSave(now){
+    if(!dbOk || !isHost || !G) return;
+    clearTimeout(dbTimer);
+    const run = async ()=>{
+      if(!isHost || !G || rejoining || Date.now() - lastTick > 8000) return;
+      try{
+        const me0 = G.players.find(p=> p.uid === G.hostUid);
+        const r = await supabaseClient.from(TB).upsert({ code: G.code, game: "trust", title: G.title, host: G.hostUid, host_name: (me0 && me0.name) || ME.name, phase: G.phase, player_count: G.players.length, state: G, updated_at: new Date().toISOString() }, { onConflict: "code" });
+        if(r.error) dbFail(r.error);
+      }catch(e){ console.warn(e); }
+    };
+    if(now) run(); else dbTimer = setTimeout(run, 400);
+  }
+  async function dbList(){
+    if(!dbOk) return;
+    try{
+      const since = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
+      const r = await supabaseClient.from(TB).select("code,title,host,host_name,phase,player_count,updated_at,created_at,pl:state->players").eq("game", "trust").gt("updated_at", since).order("created_at", { ascending: true });
+      if(r.error){ dbFail(r.error); return; }
+      dbRooms = {}; (r.data || []).forEach(x=>{ dbRooms[x.code] = { code: x.code, title: x.title, host: x.host_name, count: x.player_count, started: x.phase !== "lobby", t: Date.parse(x.created_at) || 0, mine: x.host === ME.uid || (Array.isArray(x.pl) && x.pl.some(q=> q && q.uid === ME.uid)) }; });
+      drawRooms();
+    }catch(e){}
+  }
+  async function dbDelete(c){ if(!dbOk) return; try{ await supabaseClient.from(TB).delete().eq("code", c); }catch(e){} }
+  setInterval(()=>{ if(!$("viewLobby").hidden) dbList(); }, 5000);
+
+  /* ---------------- 대기실: 열려 있는 방 목록 ---------------- */
+  function drawRooms(){
+    const list = Object.values(Object.assign({}, rooms, dbRooms)).filter(r=> r && r.code).sort((a, b)=> (a.t || 0) - (b.t || 0));
+    $("roomList").innerHTML = list.length ? list.map(r=> '<div class="gm-room"><b>' + esc(r.title) + '</b><span class="gm-tag n">방장 ' + esc(r.host) + '</span><span class="gm-tag ' + (r.started ? "r" : "g") + '">' + (r.started ? "게임 중" : (r.count + "/" + MAX + "명")) + '</span>' + (r.mine ? '<span class="gm-tag">내 방</span>' : "") + '<button class="gm-btn sm' + (r.mine ? " pri" : "") + '" type="button" data-join="' + esc(r.code) + '">' + (r.mine ? "다시 들어가기" : r.started ? "구경하기" : "들어가기") + '</button></div>').join("")
+      : '<div class="gm-note">아직 열려 있는 방이 없어요. 방을 만들어 보세요.</div>';
+  }
+  function openLobby(){
+    lobbyCh = supabaseClient.channel("wp-game-lobby-trust", { config: { presence: { key: ME.uid } } });
+    lobbyCh.on("presence", { event: "sync" }, ()=>{
+      rooms = {}; const st = lobbyCh.presenceState();
+      Object.keys(st).forEach(k=> (st[k] || []).forEach(m=>{ if(m && m.room && m.room.code) rooms[m.room.code] = m.room; }));
+      drawRooms();
+    });
+    lobbyCh.subscribe(st=>{ if(st === "SUBSCRIBED"){ drawRooms(); announceRoom(); } });
+    dbList();
+  }
+  function announceRoom(){
+    if(!lobbyCh) return;
+    try{
+      if(isHost && G) lobbyCh.track({ room: { code, title: G.title, host: ME.name, count: G.players.length, started: G.phase !== "lobby", t: G.t0 } });
+      else lobbyCh.untrack();
+    }catch(e){}
+  }
+  $("roomList").addEventListener("click", e=>{ const b = e.target.closest("[data-join]"); if(b) enterRoom(b.dataset.join, false); });
+  $("btnJoinCode").addEventListener("click", ()=>{ const c = $("joinCode").value.replace(/\D/g, ""); if(c.length === 5) enterRoom(c, false); else alert("방 번호 5자리를 적어 주세요."); });
+  $("btnCreate").addEventListener("click", ()=>{
+    const c = String(10000 + Math.floor(Math.random() * 90000));
+    G = { code: c, title: ($("roomTitle").value.trim() || (ME.name + "의 방")).slice(0, 20), hostUid: ME.uid, phase: "lobby", round: 0, endAt: 0, phaseAt: 0, players: [], groups: [], reqs: {}, picks: {}, qrUsed: {}, autoDeal: true, noBan: false, t0: Date.now(), hostSince: Date.now(), owner: ME.uid };
+    enterRoom(c, true);
+  });
+
+  /* ---------------- 방 들어가기 / 나가기 ---------------- */
+  function send(event, payload){ if(ch) ch.send({ type: "broadcast", event, payload: payload || {} }); }
+  function enterRoom(c, host, keep){
+    code = c; isHost = host; lastHostSeen = Date.now(); lastTick = Date.now();
+    if(!keep){ PUB = null; PRIV = PRIV0(); resetSel(); }
+    try{ localStorage.setItem(LASTKEY, c); }catch(e){}
+    $("viewLobby").hidden = true; $("viewRoom").hidden = false; $("roomCode").textContent = "방 번호 " + c;
+    try{ history.replaceState(null, "", "#" + c); }catch(e){}
+    ch = supabaseClient.channel("wp-trust-" + c, { config: { broadcast: { self: true }, presence: { key: ME.uid } } });
+    ch.on("broadcast", { event: "state" }, m=> onState(m.payload))
+      .on("broadcast", { event: "priv" }, m=>{ if(m.payload && m.payload.to === ME.uid){ PRIV = Object.assign(PRIV0(), m.payload); draw(); tryClaim(); } })
+      .on("broadcast", { event: "toast" }, m=>{ if(m.payload && m.payload.to === ME.uid) toast(m.payload.text); })
+      .on("broadcast", { event: "bye" }, ()=>{ if(!isHost){ alert("방장이 방을 닫았어요."); leaveRoom(); } })
+      .on("broadcast", { event: "hostleft" }, ()=>{ if(!isHost) lastHostSeen = 0; })
+      .on("broadcast", { event: "hello" }, m=> isHost && hostHello(m.payload))
+      .on("broadcast", { event: "req" }, m=> isHost && hostReq(m.payload))
+      .on("broadcast", { event: "join" }, m=> isHost && hostJoin(m.payload))
+      .on("broadcast", { event: "pick" }, m=> isHost && hostPick(m.payload))
+      .on("broadcast", { event: "qr" }, m=> isHost && hostQr(m.payload))
+      .on("broadcast", { event: "leave" }, m=> isHost && hostLeave(m.payload))
+      .on("presence", { event: "leave" }, ({ key })=>{ if(isHost && G && G.phase === "lobby") hostLeave({ uid: key }); });
+    ch.subscribe(st=>{
+      if(st !== "SUBSCRIBED") return;
+      ch.track({ uid: ME.uid, name: ME.name });
+      if(isHost){ hostHello({ uid: ME.uid, name: ME.name }); saveHost(); announceRoom(); }
+      else send("hello", { uid: ME.uid, name: ME.name });
+    });
+    clearInterval(tick); tick = setInterval(onTick, 500);
+    if(isHost){ clearInterval(hostBeat); hostBeat = setInterval(beat, 3000); dbSave(true); }
+    else dbLoad(c).then(row=>{
+      // 저장된 방이 있으면 방장을 기다리지 않고 바로 보여 준다. 방을 만든 사람이 돌아오면 다시 방장이 된다.
+      if(!row || code !== c || isHost || !row.state || row.state.code !== c) return;
+      if(row.host === ME.uid || row.state.owner === ME.uid){ becomeHost(row.state); return; }
+      if(!PUB || keep){ PUB = Object.assign(pubOf(row.state), { now: Date.now() }); PRIV = Object.assign(PRIV0(), privOf(row.state, ME.uid)); skew = 0; lastHostSeen = Date.now() - 5000; draw(); }
+    });
+    draw();
+  }
+  // 화면을 잠갔다 풀었거나 한동안 멈춰 있었을 때: 연결을 새로 맺고 이어서 한다.
+  let lastTick = Date.now(), rejoining = false, lastRejoin = 0, hiddenAt = 0;
+  async function rejoin(){
+    if(!code || rejoining || Date.now() - lastRejoin < 3000) return;
+    rejoining = true; const c = code;
+    try{
+      if(isHost && G){ const row = await dbLoad(c); if(row && row.state && (row.state.hostSince || 0) > (G.hostSince || 0)) stepDown(); }
+      if(code === c){ const old = ch; ch = null; try{ if(old) supabaseClient.removeChannel(old); }catch(e){} enterRoom(c, isHost, true); }
+    }catch(e){ console.warn(e); }
+    rejoining = false; lastRejoin = Date.now(); lastTick = Date.now();
+  }
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState === "hidden"){ hiddenAt = Date.now(); return; }
+    const gone = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+    if(code && gone > 4000) rejoin(); else if(!code) dbList();
+  });
+  window.addEventListener("online", ()=>{ if(code) rejoin(); });
+  function beat(){ if(rejoining || Date.now() - lastTick > 8000) return; beatN++; pushState(false); if(beatN % 20 === 0) dbSave(); }
+  function becomeHost(state){
+    G = state; G.hostUid = ME.uid; G.hostSince = Date.now(); isHost = true; taking = false;
+    if(!G.players) G.players = []; if(!G.groups) G.groups = []; if(!G.reqs) G.reqs = {}; if(!G.picks) G.picks = {}; if(!G.qrUsed) G.qrUsed = {};
+    clearInterval(hostBeat); hostBeat = setInterval(beat, 3000);
+    if(!pOf(ME.uid) && G.phase === "lobby") hostHello({ uid: ME.uid, name: ME.name });
+    pushAll(); dbSave(true);
+  }
+  function stepDown(){ isHost = false; G = null; clearInterval(hostBeat); clearTimeout(dbTimer); try{ sessionStorage.removeItem(HOSTKEY); }catch(e){} }
+  function leaveRoom(close){
+    if(isHost && G && !G.players.some(p=> !p.bot && p.uid !== ME.uid)) close = true;   // 혼자(또는 봇만) 있던 방은 남기지 않는다
+    try{ if(isHost){ if(close){ send("bye", {}); dbDelete(code); } else { dbSave(true); send("hostleft", {}); } } else send("leave", { uid: ME.uid }); }catch(e){}
+    clearInterval(tick); clearInterval(hostBeat);
+    const old = ch; ch = null; setTimeout(()=>{ try{ if(old) supabaseClient.removeChannel(old); }catch(e){} }, 300);
+    if(isHost){ try{ sessionStorage.removeItem(HOSTKEY); }catch(e){} }
+    try{ localStorage.removeItem(LASTKEY); }catch(e){}
+    clearTimeout(dbTimer); G = null; isHost = false; PUB = null; code = ""; $("gmModal").hidden = true; mKey = ""; mClosed = false; announceRoom(); setTimeout(dbList, 600);
+    try{ history.replaceState(null, "", location.pathname); }catch(e){}
+    $("viewRoom").hidden = true; $("viewLobby").hidden = false;
+  }
+  $("btnLeave").addEventListener("click", ()=>{ if(!isHost || !dbOk || !G || !G.players.some(p=> !p.bot && p.uid !== ME.uid) || confirm("나가도 방은 그대로 남아요. 남아 있는 사람이 방장을 이어받고, 다시 들어오면 이어서 할 수 있어요. 나갈까요?")) leaveRoom(isHost && !dbOk); });
+  window.addEventListener("pagehide", ()=>{ try{ if(ch && !isHost) send("leave", { uid: ME.uid }); }catch(e){} });
+
+  /* ---------------- 점수 계산(순수 함수) ----------------
+     members: 같은 조 uid 2~3개, picks[uid] = { c:"C"|"D", k:카드("trap"|"flip"|"dbl"|"pred"|""), pr:"C"|"D", tg:uid }, targetOf[uid] = 표적 uid
+     돌려주는 값: { uid: { d:점수 변화, orig, fin, lines:[내 화면에만 보여 줄 문장] } } */
+  function scoreGroup(members, picks, targetOf){
+    const n = members.length, P = {}, orig = {}, fin = {}, out = {};
+    members.forEach(u=>{ const p = picks[u] || {}; P[u] = { c: p.c === "D" ? "D" : "C", k: p.k || "", pr: p.pr === "D" ? "D" : "C", tg: p.tg || "" }; orig[u] = P[u].c; fin[u] = P[u].c; out[u] = { d: 0, lines: [] }; });
+    const other = u=>{ const t = P[u].tg; return (t && t !== u && members.indexOf(t) >= 0) ? t : members.find(x=> x !== u); };
+    // 뒤집기: 상대와 내 선택을 서로 바꾼다(둘 다 쓰면 두 번 바뀌어 원래대로)
+    members.forEach(u=>{ if(P[u].k === "flip" && n > 1){ const t = other(u), tmp = fin[u]; fin[u] = fin[t]; fin[t] = tmp; } });
+    const k = members.filter(u=> fin[u] === "D").length, base = {};
+    members.forEach(u=>{
+      const d = fin[u] === "D";
+      if(n === 1) base[u] = 0;
+      else if(n === 2) base[u] = k === 0 ? 3 : k === 2 ? 0 : (d ? 5 : -2);
+      else base[u] = k === 0 ? 4 : k === 3 ? 0 : k === 1 ? (d ? 7 : -2) : (d ? 2 : -4);
+    });
+    // 함정: 상대(들) 가운데 배신이 있으면 내가 +10, 배신한 사람은 배신 점수를 못 받는다
+    const hit = {}; members.forEach(u=>{ if(P[u].k === "trap" && members.some(v=> v !== u && fin[v] === "D")) hit[u] = true; });
+    members.forEach(v=>{ if(fin[v] === "D" && members.some(u=> u !== v && hit[u])) base[v] = Math.min(base[v], 0); });
+    members.forEach(u=>{
+      let d = hit[u] ? 10 : base[u]; const L = out[u].lines;
+      L.push("내 선택: " + CD[orig[u]] + (fin[u] !== orig[u] ? " → 뒤집혀서 " + CD[fin[u]] + "(으)로 계산됐어요" : ""));
+      if(P[u].k === "trap") L.push(hit[u] ? "🪤 함정 성공! 상대가 배신해서 +10" : "🪤 함정은 터지지 않았어요");
+      if(P[u].k === "flip") L.push("🔄 뒤집기를 썼어요");
+      if(P[u].k === "dbl"){ d *= 2; L.push("✖️ 두 배 적용"); }
+      const tg = targetOf[u];
+      if(tg && members.indexOf(tg) >= 0 && fin[u] === "D"){ d *= 2; L.push("🎯 표적을 배신했어요 — 이번 판 점수 2배"); }
+      if(P[u].k === "pred"){ const ok = orig[other(u)] === P[u].pr; if(ok) d += 5; L.push(ok ? "🔮 예측 성공 +5" : "🔮 예측이 빗나갔어요"); }
+      out[u].d = d; out[u].orig = orig[u]; out[u].fin = fin[u];
+    });
+    return out;
+  }
+  window.__trustScore = scoreGroup;
+
+  /* ---------------- 방장: 게임 진행 ---------------- */
+  function saveHost(){ try{ if(isHost && G) sessionStorage.setItem(HOSTKEY, JSON.stringify(G)); }catch(e){} }
+  function pOf(uid){ return G.players.find(p=> p.uid === uid); }
+  function giOf(g, uid){ for(let i = 0; i < (g.groups || []).length; i++) if(g.groups[i].indexOf(uid) >= 0) return i; return -1; }
+  function unpairedOf(g){ return g.players.map(p=> p.uid).filter(u=> giOf(g, u) < 0); }
+  // 바로 전 판에 같은 조였던 사람끼리는 못 묶는다(4명 미만이면 지킬 수 없어서 풀어 준다)
+  function bannedIn(g, u, v){ if(g.noBan || g.players.length < 4) return false; const p = g.players.find(x=> x.uid === u); return !!p && (p.last || []).indexOf(v) >= 0; }
+  function perfect(g, list){
+    if(!list.length) return true;
+    const a = list[0];
+    for(let i = 1; i < list.length; i++){ if(bannedIn(g, a, list[i])) continue; const rest = list.slice(1); rest.splice(i - 1, 1); if(perfect(g, rest)) return true; }
+    return false;
+  }
+  // 남은 사람들이 (홀수면 한 명을 남기고) 전부 짝을 이룰 수 있는가
+  function feasible(g, list){
+    if(list.length % 2 === 0) return perfect(g, list);
+    for(let i = 0; i < list.length; i++){ const r = list.slice(); r.splice(i, 1); if(perfect(g, r)) return true; }
+    return false;
+  }
+  // 고를 수 없는 사람 표: locks[u][v] = "last"(전 판 같은 조) | "stuck"(이 둘이 묶이면 남은 사람끼리 짝을 못 이룸)
+  function computeLocks(g){
+    const R = unpairedOf(g), L = {}; R.forEach(u=> L[u] = {});
+    for(let i = 0; i < R.length; i++) for(let j = i + 1; j < R.length; j++){
+      const u = R[i], v = R[j]; let why = "";
+      if(bannedIn(g, u, v)) why = "last";
+      else if(R.length > 3){ const rest = R.filter(x=> x !== u && x !== v); if(!feasible(g, rest)) why = "stuck"; }
+      if(why){ L[u][v] = why; L[v][u] = why; }
+    }
+    return L;
+  }
+  function joinableOf(g, x){
+    const two = g.groups.map((m, i)=> ({ i, m })).filter(o=> o.m.length === 2);
+    const ok = two.filter(o=> !o.m.some(v=> bannedIn(g, x, v)));
+    return (ok.length ? ok : two).map(o=> o.i);
+  }
+  let LOCKS = {};
+  // 모두에게 보여 줄 내용(점수·표적은 끝난 뒤에만 들어간다)
+  function pubOf(g){
+    const end = g.phase === "end", nameOf = u=> ((g.players.find(p=> p.uid === u) || {}).name || "");
+    return { code: g.code, title: g.title, hostUid: g.hostUid, hostSince: g.hostSince || 0, phase: g.phase, round: g.round || 0, endAt: g.endAt || 0, auto: !!g.autoDeal,
+      players: (g.players || []).map(p=>({ uid: p.uid, name: p.name, bot: !!p.bot, gi: giOf(g, p.uid), picked: !!(g.picks || {})[p.uid], score: end ? p.score : null, target: end ? nameOf(p.target) : "" })) };
+  }
+  // 한 사람만 보는 내용(내 점수·표적·카드·짝 신청·결과)
+  function privOf(g, uid, locks){
+    const p = (g.players || []).find(x=> x.uid === uid);
+    if(!p) return { to: uid, in: false };
+    const nameOf = u=> ((g.players.find(q=> q.uid === u) || {}).name || "");
+    const gi = giOf(g, uid), R = g.phase === "pair" ? unpairedOf(g) : [];
+    const left = g.phase === "pair" && gi < 0 && R.length === 1 && g.groups.length > 0;
+    return { to: uid, in: true, score: p.score || 0, target: nameOf(p.target), targetUid: p.target || "", cards: (p.cards || []).map(c=>({ id: c.id, k: c.k, a: c.a ? 1 : 0 })),
+      gi, mates: gi >= 0 ? g.groups[gi].filter(u=> u !== uid).map(u=>({ uid: u, name: nameOf(u) })) : [],
+      req: (g.reqs || {})[uid] || "", incoming: Object.keys(g.reqs || {}).filter(k=> g.reqs[k] === uid),
+      locks: (locks || (g.phase === "pair" ? computeLocks(g) : {}))[uid] || {},
+      leftover: left, joinable: left ? joinableOf(g, uid).map(i=>({ gi: i, names: g.groups[i].map(nameOf) })) : [],
+      pick: (g.picks || {})[uid] || null, res: p.res || null };
+  }
+  function pushState(changed){
+    if(!isHost || !G) return;
+    send("state", Object.assign(pubOf(G), { now: Date.now() }));
+    saveHost(); announceRoom();
+    if(changed !== false) dbSave();
+  }
+  function pushPriv(p){ send("priv", privOf(G, p.uid, LOCKS)); }
+  function pushAll(){ if(!isHost || !G) return; LOCKS = G.phase === "pair" ? computeLocks(G) : {}; pushState(); G.players.forEach(pushPriv); }
+  function tell(uid, text){ send("toast", { to: uid, text }); }
+  function setPhase(ph){ G.phase = ph; G.phaseAt = Date.now(); G.endAt = T[ph] ? Date.now() + T[ph] * 1000 : 0; pushAll(); }
+  function shuffle(a){ a = a.slice(); for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  function hostHello(m){
+    if(!m || !m.uid || !G) return;
+    let p = pOf(m.uid);
+    if(!p && G.phase === "lobby" && G.players.length < MAX){ p = { uid: m.uid, name: String(m.name || "팀원").slice(0, 12), score: 0, target: "", cards: [], last: [], res: null }; G.players.push(p); pushAll(); return; }
+    pushState(false); send("priv", privOf(G, m.uid, LOCKS));
+  }
+  function hostLeave(m){
+    if(!m || !G) return; const p = pOf(m.uid); if(!p || p.uid === G.hostUid) return;
+    if(G.phase === "lobby"){ G.players = G.players.filter(x=> x.uid !== p.uid); pushAll(); }
+  }
+  function startGame(){
+    const n = G.players.length;
+    if(n < 2){ alert("2명 이상이어야 시작할 수 있어요."); return; }
+    // 비밀 표적: 무작위로 한 줄을 세워 꼬리물기(A→B→C→…→A)
+    const order = shuffle(G.players.map(p=> p.uid));
+    G.players.forEach(p=>{ p.score = 0; p.cards = []; p.last = []; p.res = null; p.target = order[(order.indexOf(p.uid) + 1) % n]; });
+    G.round = 0; G.qrUsed = {}; nextRound();
+  }
+  function nextRound(){
+    if(G.round >= ROUNDS){ G.phase = "end"; G.endAt = 0; G.groups = []; G.reqs = {}; G.picks = {}; pushAll(); return; }
+    G.round++; G.groups = []; G.reqs = {}; G.picks = {}; G.noBan = false;
+    if(!feasible(G, G.players.map(p=> p.uid))) G.noBan = true;      // 규칙대로는 짝을 못 이루는 드문 경우: 이번 판만 풀어 준다
+    if(G.autoDeal) G.players.forEach(p=>{ p.cards = (p.cards || []).filter(c=> !c.a); p.cards.push({ id: "a" + G.round + "_" + Math.random().toString(36).slice(2, 7), k: CARD_KEYS[Math.floor(Math.random() * CARD_KEYS.length)], a: 1 }); });
+    setPhase("pair");
+  }
+  function purgeReqs(){
+    const R = unpairedOf(G), L = computeLocks(G);
+    Object.keys(G.reqs).forEach(u=>{ const v = G.reqs[u]; if(R.indexOf(u) < 0 || R.indexOf(v) < 0 || (L[u] && L[u][v])) delete G.reqs[u]; });
+  }
+  function formPair(u, v){
+    G.groups.push([u, v]); purgeReqs();
+    const R = unpairedOf(G);
+    if(!R.length){ setPhase("pick"); return; }
+    pushAll();
+  }
+  function hostReq(m){
+    if(!m || !G || G.phase !== "pair") return; const u = m.uid; if(!pOf(u) || giOf(G, u) >= 0) return;
+    if(m.no){ if(G.reqs[m.no] === u){ delete G.reqs[m.no]; pushAll(); } return; }
+    const v = m.to || "";
+    if(!v){ if(G.reqs[u]){ delete G.reqs[u]; pushAll(); } return; }
+    if(v === u || !pOf(v) || giOf(G, v) >= 0) return;
+    const L = computeLocks(G); if(L[u] && L[u][v]){ pushPriv(pOf(u)); return; }
+    if(G.reqs[v] === u){ formPair(u, v); return; }       // 서로 신청했으면(= 수락) 짝이 된다
+    G.reqs[u] = v; pushAll();
+  }
+  function hostJoin(m){
+    if(!m || !G || G.phase !== "pair") return; const u = m.uid; if(!pOf(u) || giOf(G, u) >= 0) return;
+    const R = unpairedOf(G); if(R.length !== 1 || R[0] !== u) return;
+    const ok = joinableOf(G, u); if(ok.indexOf(m.gi) < 0) return;
+    G.groups[m.gi].push(u); setPhase("pick");
+  }
+  // 시간 초과·방장 넘기기: 남은 사람을 규칙에 맞게 자동으로 묶는다
+  function autoMatch(){
+    const tryMatch = (list)=>{
+      if(!list.length) return [];
+      const a = list[0];
+      for(const b of shuffle(list.slice(1))){ if(bannedIn(G, a, b)) continue; const rest = list.filter(x=> x !== a && x !== b); const r = tryMatch(rest); if(r) return [[a, b]].concat(r); }
+      return null;
+    };
+    let R = shuffle(unpairedOf(G)), pairs = null, left = "";
+    const attempt = ()=>{
+      if(R.length % 2 === 0){ pairs = tryMatch(R); left = ""; return !!pairs; }
+      for(const x of R){ const r = tryMatch(R.filter(y=> y !== x)); if(r){ pairs = r; left = x; return true; } }
+      return false;
+    };
+    if(!attempt()){ G.noBan = true; attempt(); }
+    (pairs || []).forEach(pr=> G.groups.push(pr));
+    if(left){ const ok = joinableOf(G, left); if(ok.length) G.groups[ok[Math.floor(Math.random() * ok.length)]].push(left); else G.groups.push([left]); }
+    G.reqs = {}; setPhase("pick");
+  }
+  function hostPick(m){
+    if(!m || !G || G.phase !== "pick") return; const p = pOf(m.uid); if(!p) return; const gi = giOf(G, p.uid); if(gi < 0) return;
+    const card = (p.cards || []).find(c=> c.id === m.card);
+    const tg = G.groups[gi].indexOf(m.tg) >= 0 && m.tg !== p.uid ? m.tg : "";
+    G.picks[p.uid] = { c: m.c === "D" ? "D" : "C", k: card ? card.k : "", cid: card ? card.id : "", pr: m.pr === "D" ? "D" : "C", tg };
+    if(G.players.every(q=> G.picks[q.uid] || giOf(G, q.uid) < 0)){ resolve(); return; }
+    pushState(); pushPriv(p);
+  }
+  function resolve(){
+    const targetOf = {}; G.players.forEach(p=> targetOf[p.uid] = p.target);
+    G.groups.forEach(members=>{
+      const r = scoreGroup(members, G.picks, targetOf);
+      members.forEach(u=>{
+        const p = pOf(u), pk = G.picks[u] || {};
+        p.score = (p.score || 0) + r[u].d;
+        p.res = { r: G.round, d: r[u].d, lines: r[u].lines.concat(G.picks[u] ? [] : ["(시간 안에 고르지 않아서 협력으로 처리됐어요)"]) };
+        p.cards = (p.cards || []).filter(c=> c.id !== pk.cid && !c.a);     // 쓴 카드와, 이번 판에 자동으로 받은 카드는 사라진다
+        p.last = members.filter(x=> x !== u);
+      });
+    });
+    setPhase("result");
+  }
+  function hostQr(m){
+    if(!m || !G) return; const p = pOf(m.uid); if(!p){ tell(m.uid, "이번 게임 참가자만 카드를 받을 수 있어요."); return; }
+    if(["pair", "pick", "result"].indexOf(G.phase) < 0){ tell(p.uid, "게임이 시작된 뒤에 카드를 받을 수 있어요."); return; }
+    const k = CODE2CARD[String(m.k || "").toUpperCase()], id = String(m.id || "").toUpperCase();
+    if(!k || !/^[A-Z0-9]{6}$/.test(id)){ tell(p.uid, "알 수 없는 카드 코드예요."); return; }
+    const key = CARD[k].c + id;
+    if(G.qrUsed[key]){ tell(p.uid, "이미 사용된 카드예요. (이번 게임에서 " + (G.qrUsed[key] === p.uid ? "내가" : "다른 사람이") + " 먼저 받았어요)"); return; }
+    G.qrUsed[key] = p.uid; p.cards.push({ id: "q" + key, k, a: 0 });
+    pushState(); pushPriv(p); tell(p.uid, CARD[k].i + " 「" + CARD[k].n + "」 카드를 받았어요!");
+  }
+  function advance(){
+    const ph = G.phase;
+    if(ph === "pair") autoMatch(); else if(ph === "pick") resolve(); else if(ph === "result") nextRound();
+  }
+  function backToLobby(){
+    G.phase = "lobby"; G.endAt = 0; G.round = 0; G.groups = []; G.reqs = {}; G.picks = {};
+    G.players.forEach(p=>{ p.score = 0; p.cards = []; p.last = []; p.res = null; p.target = ""; });
+    pushAll();
+  }
+  // 혼자 테스트: 봇을 넣는다(봇의 짝 신청·선택은 방장 화면이 대신 한다)
+  function addBots(){
+    if(!isHost || !G || G.phase !== "lobby") return;
+    const want = G.players.length < 6 ? 6 : Math.min(MAX, G.players.length + 1); let n = G.players.filter(p=> p.bot).length;
+    while(G.players.length < want){ n++; G.players.push({ uid: "bot-" + n + "-" + Math.random().toString(36).slice(2, 6), name: "봇" + n, bot: true, score: 0, target: "", cards: [], last: [], res: null }); }
+    pushAll();
+  }
+  function removeBots(){ if(!isHost || !G || G.phase !== "lobby") return; G.players = G.players.filter(p=> !p.bot); pushAll(); }
+  let botAt = 0;
+  function botsMove(){
+    if(!isHost || !G || !G.players.some(p=> p.bot) || Date.now() - botAt < 1200) return; botAt = Date.now();
+    const age = Date.now() - (G.phaseAt || 0), isBot = u=> !!(pOf(u) || {}).bot;
+    if(G.phase === "pair" && age > 1500){
+      const R = unpairedOf(G), L = computeLocks(G);
+      // 사람이 봇에게 신청했으면 받아 준다
+      for(const h of Object.keys(G.reqs)){ const b = G.reqs[h]; if(isBot(b) && R.indexOf(h) >= 0 && R.indexOf(b) >= 0 && !(L[h] && L[h][b])){ formPair(h, b); return; } }
+      if(R.length === 1 && isBot(R[0]) && G.groups.length){ const ok = joinableOf(G, R[0]); if(ok.length){ G.groups[ok[0]].push(R[0]); setPhase("pick"); } return; }
+      if(age > 7000){ const bots = R.filter(isBot); for(const a of bots) for(const b of bots){ if(a !== b && !(L[a] && L[a][b])){ formPair(a, b); return; } } }
+    } else if(G.phase === "pick" && age > 2000){
+      const b = G.players.find(p=> p.bot && !G.picks[p.uid] && giOf(G, p.uid) >= 0);
+      if(b){ const card = (b.cards || [])[0]; hostPick({ uid: b.uid, c: Math.random() < 0.6 ? "C" : "D", card: card && Math.random() < 0.5 ? card.id : "", pr: Math.random() < 0.5 ? "C" : "D", tg: "" }); }
+    }
+  }
+
+  /* ---------------- 모두: 상태 받기·그리기 ---------------- */
+  let skew = 0, helloN = 0;
+  function onState(s){
+    if(!s || s.code !== code) return;
+    if(isHost){
+      if(!(s.hostUid === ME.uid && s.hostSince === G.hostSince)){ if((s.hostSince || 0) > (G.hostSince || 0)) stepDown(); else return; }
+    } else if(PUB && (s.hostSince || 0) < (PUB.hostSince || 0)) return;
+    lastHostSeen = Date.now(); skew = Date.now() - (s.now || Date.now());
+    PUB = s; draw();
+  }
+  function onTick(){
+    const gap = Date.now() - lastTick; lastTick = Date.now();
+    if(rejoining) return;
+    if(gap > 8000){ rejoin(); return; }
+    if(isHost && G && G.endAt && Date.now() >= G.endAt) advance();
+    if(isHost && G) botsMove();
+    if(PUB && PUB.endAt){ const left = Math.max(0, Math.ceil((PUB.endAt + skew - Date.now()) / 1000)); $("clock").textContent = $("mClock").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); }
+    else $("clock").textContent = $("mClock").textContent = "";
+    if(mAuto && !mClosed && Date.now() - mAt > mAuto){ mClosed = true; $("gmModal").hidden = true; drawMe(); }
+    // 방장이 10초 넘게 조용하면, 남아 있는 참가자 가운데 첫 번째 사람이 저장된 내용을 읽어 방장을 이어받는다
+    if(!isHost && ch && PUB && dbOk && !taking && Date.now() - lastHostSeen > 10000){
+      let present = {}; try{ present = ch.presenceState() || {}; }catch(e){}
+      const cand = PUB.players.filter(p=> !p.bot && p.uid !== PUB.hostUid && present[p.uid]).map(p=> p.uid)[0];
+      if(cand === ME.uid){
+        taking = true;
+        dbLoad(code).then(row=>{
+          taking = false;
+          if(isHost || !row || !row.state || row.state.code !== code || Date.now() - lastHostSeen < 10000) return;
+          becomeHost(row.state); toast("방장이 끊겨서 내가 방장을 이어받았어요.");
+        });
+      }
+    }
+    if(!isHost && ch && PUB && PUB.phase === "lobby" && !PUB.players.some(p=> p.uid === ME.uid) && (++helloN % 12 === 0)) send("hello", { uid: ME.uid, name: ME.name });
+    if(!isHost && ch && Date.now() - lastHostSeen > 15000){ $("phaseTitle").textContent = "방장을 기다리는 중..."; $("phaseDesc").textContent = PUB ? (dbOk ? "방장과 연결이 끊겼어요. 곧 다른 사람이 방장을 이어받습니다. 게임 내용은 그대로 남아 있어요." : "방장과 연결이 끊겼어요. 잠시 뒤에도 그대로면 나갔다가 다시 들어와 주세요.") : "이 번호의 방을 찾지 못했어요. 방 번호를 확인해 주세요."; }
+  }
+  let toastT = null;
+  function toast(text){
+    let el = $("gmToast");
+    if(!el){ el = document.createElement("div"); el.id = "gmToast"; el.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:3500;max-width:92vw;padding:11px 16px;border-radius:12px;background:#1a2440;border:1px solid #33406a;color:#fff;font-weight:700;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);text-align:center;"; document.body.appendChild(el); }
+    el.textContent = text; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>{ el.hidden = true; }, 3800);
+  }
+  const nameOf = u=> ((PUB && PUB.players.find(p=> p.uid === u)) || {}).name || "";
+  const GCOL = ["#ff6b81", "#6ea8ff", "#5fd69a", "#f5c04a", "#c08bff", "#4fd3d8", "#ff9f5a", "#b0bbd0"];
+
+  function draw(){
+    if(!code) return;
+    const s = PUB;
+    if(!s){ $("roomName").textContent = "들어가는 중..."; $("phaseTitle").textContent = "방에 들어가는 중..."; $("phaseDesc").textContent = ""; $("players").innerHTML = ""; $("meBox").hidden = true; $("hostBox").hidden = true; $("rankBox").hidden = true; return; }
+    const n = s.players.length, playing = s.phase !== "lobby" && s.phase !== "end", inGame = PRIV.in;
+    $("roomName").textContent = s.title;
+    const unp = s.players.filter(p=> p.gi < 0).length, pk = s.players.filter(p=> p.picked).length;
+    const PH = {
+      lobby: ["대기 중 · " + n + "/" + MAX + "명", "모두 들어오면 방장이 시작해요. 방 번호를 팀원에게 알려 주세요.", ""],
+      pair: [s.round + "/" + ROUNDS + "판 · 짝 정하기", "같이 할 사람을 골라 신청하세요. 상대가 수락하면 짝이 돼요. (아직 짝 없는 사람 " + unp + "명)", "day"],
+      pick: [s.round + "/" + ROUNDS + "판 · 협상하고 선택하기", "말로 협상한 뒤 「협력」 또는 「배신」을 몰래 고르세요. (" + pk + "/" + n + "명 선택)", "vote"],
+      result: [s.round + "/" + ROUNDS + "판 끝", s.round >= ROUNDS ? "곧 최종 순위가 공개됩니다." : "내 점수를 확인하세요. 곧 다음 판이 시작돼요.", "night"],
+      end: ["🏁 게임 끝", "최종 순위가 공개됐어요.", "end"],
+    }[s.phase] || ["", "", ""];
+    $("phaseTitle").textContent = PH[0]; $("phaseDesc").textContent = PH[1]; $("phaseBox").className = "gm-phase " + PH[2];
+    // 참가자
+    $("playersTitle").textContent = "참가자 " + n + "명";
+    $("players").innerHTML = s.players.map(p=>{
+      const mine = p.uid === ME.uid, col = p.gi >= 0 ? GCOL[p.gi % GCOL.length] : "";
+      const marks = (p.uid === s.hostUid ? '<span class="mk b">방장</span>' : "") + (p.bot ? '<span class="mk b">봇</span>' : "");
+      let sub = mine ? "나" : "";
+      if(playing && p.gi >= 0) sub += (sub ? " · " : "") + '<b style="color:' + col + '">' + (p.gi + 1) + "조</b>" + (s.phase === "pick" ? (p.picked ? " · 선택 완료" : " · 고르는 중") : "");
+      else if(s.phase === "pair") sub += (sub ? " · " : "") + "짝 찾는 중";
+      if(s.phase === "end") sub += (sub ? " · " : "") + (p.score == null ? "" : p.score + "점");
+      return '<div class="gm-p"' + (col && playing ? ' style="border-color:' + col + '"' : "") + '><span class="nm">' + esc(p.name) + '</span><small>' + (sub || "&nbsp;") + '</small>' + marks + '</div>';
+    }).join("");
+    // 최종 순위
+    const rb = $("rankBox"); rb.hidden = s.phase !== "end";
+    if(s.phase === "end"){
+      const sorted = s.players.slice().sort((a, b)=> (b.score || 0) - (a.score || 0)); let rank = 0, prev = null;
+      $("rank").innerHTML = sorted.map((p, i)=>{ if(p.score !== prev){ rank = i + 1; prev = p.score; } return '<div class="gm-room"' + (p.uid === ME.uid ? ' style="border-color:#ff3b57"' : "") + '><span class="gm-tag ' + (rank === 1 ? "r" : "n") + '">' + rank + '등</span><b>' + esc(p.name) + (p.uid === ME.uid ? " (나)" : "") + '</b><span class="gm-tag n">표적 ' + esc(p.target || "-") + '</span><span class="gm-tag g">' + (p.score || 0) + '점</span></div>'; }).join("");
+    }
+    // 방장 메뉴
+    const hb = $("hostBox"); hb.hidden = !isHost;
+    if(isHost){
+      let h = "";
+      if(s.phase === "lobby"){
+        h = '<button class="gm-btn pri" type="button" data-host="start"' + (n >= 2 ? "" : " disabled") + '>게임 시작 (' + n + '명)</button>' +
+            '<button class="gm-btn" type="button" data-host="auto">매 판 카드 1장 자동 지급: ' + (s.auto ? "켜짐" : "꺼짐") + '</button>' +
+            '<button class="gm-btn" type="button" data-host="qr">🖨 QR 카드 만들기</button>' +
+            '<button class="gm-btn" type="button" data-host="bots">🤖 봇 넣기 (혼자 테스트)</button>' +
+            (s.players.some(p=> p.bot) ? '<button class="gm-btn" type="button" data-host="nobots">봇 빼기</button>' : "");
+        $("hostNote").textContent = n < 4 ? "4명 이상일 때 제대로 재밌어요. 지금 " + n + "명. (2명부터 시작은 돼요)" : "준비됐으면 시작하세요. 시작한 뒤에 들어온 사람은 구경만 할 수 있어요.";
+      } else if(s.phase === "end"){ h = '<button class="gm-btn pri" type="button" data-host="again">같은 사람들과 한 판 더</button><button class="gm-btn" type="button" data-host="qr">🖨 QR 카드 만들기</button>'; $("hostNote").textContent = ""; }
+      else { h = '<button class="gm-btn pri" type="button" data-host="next">다음으로 넘기기</button><button class="gm-btn" type="button" data-host="qr">🖨 QR 카드 만들기</button><button class="gm-btn red" type="button" data-host="stop">이번 게임 그만하기</button>';
+        $("hostNote").textContent = s.phase === "pair" ? "모두 짝이 되면 자동으로 넘어가요. 넘기면 짝 없는 사람은 자동으로 묶여요." : s.phase === "pick" ? "모두 고르면 자동으로 넘어가요. 넘기면 안 고른 사람은 「협력」으로 처리돼요." : "넘기면 바로 다음 판을 시작해요."; }
+      h += '<button class="gm-btn" type="button" data-host="close">방 닫기</button>';
+      $("hostBtns").innerHTML = h;
+    }
+    drawMe(); drawModal();
+  }
+  function drawMe(){
+    const s = PUB; if(!s) return;
+    const box = $("meBox"), playing = s.phase !== "lobby" && s.phase !== "end";
+    if(s.phase === "lobby"){ box.hidden = true; return; }
+    box.hidden = false;
+    if(!PRIV.in){ box.className = "gm-me"; $("meScore").textContent = "구경 중"; $("meInfo").textContent = "게임이 이미 시작돼서 이번 게임은 구경만 할 수 있어요. 다음 게임부터 같이 해요."; $("meCards").innerHTML = ""; $("btnReopen").hidden = true; $("qrIn").hidden = true; $("btnQr").hidden = true; $("meNote").textContent = ""; return; }
+    box.className = "gm-me";
+    $("meScore").textContent = "내 점수 " + PRIV.score + "점";
+    $("meInfo").innerHTML = PRIV.target ? "🎯 <b>내 표적: " + esc(PRIV.target) + "</b> — 같은 조가 돼서 배신하면 그 판 내 점수가 2배예요. (표적은 나만 알아요)" : "";
+    $("meCards").innerHTML = PRIV.cards.length ? PRIV.cards.map(c=> '<span class="gm-tag" title="' + esc(CARD[c.k].how) + '">' + CARD[c.k].i + " " + CARD[c.k].n + (c.a ? " · 이번 판만" : "") + '</span>').join("") : (playing ? '<span class="gm-note" style="margin:0">지금 가진 카드가 없어요</span>' : "");
+    const rb = $("btnReopen"); let lab = "";
+    if(mClosed && playing){
+      if(s.phase === "pair") lab = PRIV.gi >= 0 ? "" : (PRIV.leftover ? "들어갈 조 고르기" : "짝 정하기 창 열기");
+      else if(s.phase === "pick") lab = PRIV.gi < 0 ? "" : (PRIV.pick ? "✔ 선택 완료 · 바꾸기" : "선택 창 열기");
+      else if(s.phase === "result") lab = "이번 판 내 결과 다시 보기";
+    }
+    rb.hidden = !lab; rb.textContent = lab;
+    $("qrIn").hidden = !playing; $("btnQr").hidden = !playing;
+    $("meNote").textContent = playing ? "QR 카드를 받았으면 폰 카메라로 찍거나, 카드에 적힌 코드를 위 칸에 적으세요. 카드는 한 판에 한 장만 쓸 수 있어요." : "";
+  }
+
+  /* ---------------- 가운데 뜨는 창 ---------------- */
+  let mKey = "", mClosed = false, mAt = 0, mAuto = 0, mSig = "";
+  let sel = { c: "", card: "", pr: "", tg: "" };
+  function resetSel(){ sel = { c: "", card: "", pr: "", tg: "" }; }
+  function drawModal(){
+    const s = PUB, box = $("gmModal"); if(!s){ box.hidden = true; return; }
+    const sub = s.phase === "pair" ? (PRIV.gi >= 0 ? "g" : PRIV.leftover ? "l" : "u") : "";
+    const key = s.phase + "|" + s.round + "|" + sub;
+    if(key !== mKey){
+      const samePhase = mKey.split("|").slice(0, 2).join("|") === s.phase + "|" + s.round;
+      mKey = key; mClosed = false; mAt = Date.now(); mSig = "";
+      if(!samePhase){ resetSel(); if(s.phase === "pick" && PRIV.pick){ sel = { c: PRIV.pick.c, card: PRIV.pick.cid || "", pr: PRIV.pick.pr || "", tg: PRIV.pick.tg || "" }; } }
+    }
+    let o = null;   // { icon, title, html, body, btns, cls, auto }
+    const closeBtn = lab => '<button class="gm-btn" type="button" data-mclose>' + lab + '</button>';
+    if(!PRIV.in || s.phase === "lobby"){ box.hidden = true; mAuto = 0; drawMe(); return; }
+    if(s.phase === "pair"){
+      if(PRIV.gi >= 0) o = { icon: "🤝", cls: "day", title: PRIV.mates.map(m=> m.name).join(", ") + "님과 같은 조예요", html: "다른 사람들이 짝을 다 정하면 선택이 시작돼요. 그동안 말로 협상하세요.", btns: closeBtn("확인"), auto: 4000 };
+      else if(PRIV.leftover){
+        o = { icon: "🙋", cls: "day", title: "들어갈 조를 고르세요", html: "인원이 홀수라 한 조는 3명이에요. 들어가고 싶은 조를 고르세요.",
+          body: '<div class="gm-grid">' + PRIV.joinable.map(j=> '<button type="button" class="gm-p" data-joing="' + j.gi + '"><span class="nm">' + (j.gi + 1) + '조</span><small>' + j.names.map(esc).join(", ") + '</small></button>').join("") + '</div>', btns: closeBtn("나중에") };
+      } else {
+        const others = s.players.filter(p=> p.gi < 0 && p.uid !== ME.uid);
+        let inc = PRIV.incoming.map(u=> '<div class="gm-room"><b>' + esc(nameOf(u)) + '님이 같이 하자고 해요</b><button class="gm-btn sm pri" type="button" data-accept="' + esc(u) + '">수락</button><button class="gm-btn sm" type="button" data-decline="' + esc(u) + '">거절</button></div>').join("");
+        const grid = others.map(p=>{ const lk = PRIV.locks[p.uid] || "", mine = PRIV.req === p.uid;
+          return '<button type="button" class="gm-p' + (mine ? " sel" : "") + (lk ? " dead" : "") + '" data-req="' + esc(p.uid) + '" data-lock="' + lk + '"><span class="nm">' + esc(p.name) + '</span><small>' + (lk === "last" ? "지난 판 같은 조" : lk === "stuck" ? "선택 불가" : mine ? "신청함 · 대기 중" : "&nbsp;") + '</small></button>'; }).join("");
+        o = { icon: "🧑‍🤝‍🧑", cls: "day", title: s.round + "판 · 누구와 할까요?", html: "같이 할 사람을 누르면 신청돼요. 상대가 수락하면 짝이 됩니다. 바로 전 판에 같은 조였던 사람과는 못 해요.",
+          body: inc + '<div class="gm-grid">' + (grid || '<div class="gm-note">다른 사람들을 기다리는 중...</div>') + '</div>', btns: (PRIV.req ? '<button class="gm-btn" type="button" data-cancel>신청 취소</button>' : "") + closeBtn("나중에") };
+      }
+    } else if(s.phase === "pick"){
+      if(PRIV.gi < 0) o = null;
+      else {
+        const trio = PRIV.mates.length > 1, card = PRIV.cards.find(c=> c.id === sel.card), ck = card ? card.k : "";
+        if(trio && !sel.tg) sel.tg = PRIV.mates[0].uid;
+        let b = '<div class="gm-row" style="margin-top:16px;"><button type="button" class="gm-btn tr-big' + (sel.c === "C" ? " on-c" : "") + '" data-c="C">🤝 협력</button><button type="button" class="gm-btn tr-big' + (sel.c === "D" ? " on-d" : "") + '" data-c="D">🗡 배신</button></div>';
+        if(PRIV.cards.length){
+          b += '<div class="gm-mdesc" style="margin-top:14px;"><b>카드 쓰기</b> (한 장만 · 안 써도 돼요)</div><div class="gm-grid" style="margin-top:8px;">' +
+            PRIV.cards.map(c=> '<button type="button" class="gm-p' + (sel.card === c.id ? " sel" : "") + '" data-card="' + esc(c.id) + '"><span class="nm">' + CARD[c.k].i + " " + CARD[c.k].n + '</span><small>' + esc(CARD[c.k].how) + '</small></button>').join("") + '</div>';
+        }
+        if(ck === "pred") b += '<div class="gm-mdesc" style="margin-top:12px;"><b>예측</b>: ' + (trio ? "고른 상대가" : "상대가") + ' 무엇을 낼까요?</div><div class="gm-row" style="margin-top:6px;"><button type="button" class="gm-btn' + (sel.pr === "C" ? " pri" : "") + '" data-pr="C">협력 낸다</button><button type="button" class="gm-btn' + (sel.pr === "D" ? " pri" : "") + '" data-pr="D">배신 낸다</button></div>';
+        if(trio && (ck === "pred" || ck === "flip")) b += '<div class="gm-mdesc" style="margin-top:12px;"><b>누구에게 쓸까요?</b></div><div class="gm-row" style="margin-top:6px;">' + PRIV.mates.map(m=> '<button type="button" class="gm-btn' + (sel.tg === m.uid ? " pri" : "") + '" data-tg="' + esc(m.uid) + '">' + esc(m.name) + '</button>').join("") + '</div>';
+        const ready = !!sel.c && (ck !== "pred" || !!sel.pr);
+        const tgIn = PRIV.targetUid && PRIV.mates.some(m=> m.uid === PRIV.targetUid);
+        o = { icon: "🎭", cls: "vote", title: s.round + "판 · 무엇을 낼까요?", html: "같은 조: <b>" + PRIV.mates.map(m=> esc(m.name)).join(", ") + "</b>" + (tgIn ? '<br><b style="color:#ffb3bf">🎯 내 표적이 같은 조에 있어요 — 배신하면 이번 판 점수 2배</b>' : "") + (PRIV.pick ? "<br>이미 골랐어요. 시간이 끝나기 전까지 바꿀 수 있어요." : ""),
+          body: b, btns: '<button class="gm-btn pri" type="button" id="btnPick"' + (ready ? "" : " disabled") + '>' + (PRIV.pick ? "바꿔서 확정" : "확정") + '</button>' + closeBtn("나중에") };
+      }
+    } else if(s.phase === "result"){
+      const r = PRIV.res;
+      if(r && r.r === s.round) o = { icon: r.d > 0 ? "📈" : r.d < 0 ? "📉" : "➖", cls: r.d > 0 ? "end" : r.d < 0 ? "bad" : "night", title: "이번 판 " + (r.d > 0 ? "+" : "") + r.d + "점", html: r.lines.map(esc).join("<br>") + "<br><br><b>지금 내 점수: " + PRIV.score + "점</b><br>다른 사람 점수는 게임이 끝날 때 공개돼요.", btns: closeBtn("확인") };
+    } else if(s.phase === "end"){
+      const sorted = s.players.slice().sort((a, b)=> (b.score || 0) - (a.score || 0)); const my = s.players.find(p=> p.uid === ME.uid);
+      const rank = my ? sorted.filter(p=> (p.score || 0) > (my.score || 0)).length + 1 : 0;
+      o = { icon: rank === 1 ? "🏆" : "🏁", cls: rank === 1 ? "end" : "night", title: "게임 끝! " + (my ? rank + "등 · " + (my.score || 0) + "점" : ""), html: "1등: <b>" + esc((sorted[0] || {}).name || "") + "</b> (" + ((sorted[0] || {}).score || 0) + "점)<br>전체 순위와 각자의 표적은 화면 아래에서 볼 수 있어요.", btns: closeBtn("확인") };
+    }
+    if(!o){ box.hidden = true; mAuto = 0; drawMe(); return; }
+    mAuto = o.auto || 0; box.hidden = mClosed; drawMe();
+    if(mClosed) return;
+    const sig = key + "|" + o.title + "|" + o.html + "|" + (o.body || "") + "|" + o.btns;
+    if(sig === mSig) return; mSig = sig;
+    $("mBox").className = "gm-mbox " + (o.cls || ""); $("mIcon").textContent = o.icon; $("mTitle").textContent = o.title; $("mDesc").innerHTML = o.html;
+    $("mBody").innerHTML = o.body || ""; $("mBtns").innerHTML = o.btns || ""; $("mNote").textContent = "";
+  }
+  $("gmModal").addEventListener("click", e=>{
+    if(!PUB) return;
+    const t = e.target, q = a => t.closest("[" + a + "]");
+    let b;
+    if((b = q("data-mclose"))){ mClosed = true; draw(); return; }
+    if((b = q("data-req"))){
+      const lk = b.dataset.lock, who = nameOf(b.dataset.req);
+      if(lk === "last"){ $("mNote").textContent = "🚫 " + who + "님은 바로 전 판에 같은 조였어서 선택할 수 없습니다."; return; }
+      if(lk === "stuck"){ $("mNote").textContent = "🚫 " + who + "님을 고르면 남은 사람들이 지난 판에 같은 조였어서 짝을 못 이뤄요. 그래서 " + who + "님은 선택할 수 없습니다."; return; }
+      send("req", { uid: ME.uid, to: PRIV.req === b.dataset.req ? "" : b.dataset.req }); return;
+    }
+    if((b = q("data-accept"))){ send("req", { uid: ME.uid, to: b.dataset.accept }); return; }
+    if((b = q("data-decline"))){ send("req", { uid: ME.uid, no: b.dataset.decline }); return; }
+    if(q("data-cancel")){ send("req", { uid: ME.uid, to: "" }); return; }
+    if((b = q("data-joing"))){ send("join", { uid: ME.uid, gi: Number(b.dataset.joing) }); return; }
+    if((b = q("data-c"))){ sel.c = b.dataset.c; mSig = ""; drawModal(); return; }
+    if((b = q("data-card"))){ sel.card = sel.card === b.dataset.card ? "" : b.dataset.card; mSig = ""; drawModal(); return; }
+    if((b = q("data-pr"))){ sel.pr = b.dataset.pr; mSig = ""; drawModal(); return; }
+    if((b = q("data-tg"))){ sel.tg = b.dataset.tg; mSig = ""; drawModal(); return; }
+    if(t.closest("#btnPick") && sel.c){ send("pick", { uid: ME.uid, c: sel.c, card: sel.card, pr: sel.pr, tg: sel.tg }); mClosed = true; draw(); toast("선택했어요. 시간이 끝나기 전까지 바꿀 수 있어요."); return; }
+  });
+  $("btnReopen").addEventListener("click", ()=>{ mClosed = false; mSig = ""; mAt = Date.now(); draw(); });
+
+  /* ---------------- QR 카드 ---------------- */
+  // QR 하나 = "카드 종류 글자 + 6글자"(예: T-AB12CD). 어느 방에서든 쓸 수 있고, 한 게임에서는 한 번만 받아진다.
+  function parseCard(text){ const m = /([TFDP])\s*-?\s*([A-Z0-9]{6})\b/i.exec(String(text || "").toUpperCase()); return m ? { k: m[1], id: m[2] } : null; }
+  function tryClaim(){
+    let c = ""; try{ c = sessionStorage.getItem(CLAIMKEY) || ""; }catch(e){}
+    if(!c || !PUB || !PRIV.in || ["pair", "pick", "result"].indexOf(PUB.phase) < 0) return;
+    const p = parseCard(c); try{ sessionStorage.removeItem(CLAIMKEY); }catch(e){}
+    if(p) send("qr", { uid: ME.uid, k: p.k, id: p.id });
+  }
+  $("btnQr").addEventListener("click", ()=>{ const p = parseCard($("qrIn").value); if(!p){ toast("카드 코드를 다시 확인해 주세요. (예: T-AB12CD)"); return; } send("qr", { uid: ME.uid, k: p.k, id: p.id }); $("qrIn").value = ""; });
+  $("qrIn").addEventListener("keydown", e=>{ if(e.key === "Enter") $("btnQr").click(); });
+  $("qrCounts").innerHTML = CARD_KEYS.map(k=> '<label class="gm-tag n" style="display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:13px;">' + CARD[k].i + " " + CARD[k].n + ' <input class="gm-in" type="number" min="0" max="40" value="4" data-qrn="' + k + '" style="width:62px;padding:6px 8px;"> 장</label>').join("");
+  $("qrClose").addEventListener("click", ()=>{ $("qrModal").hidden = true; });
+  $("qrMake").addEventListener("click", ()=>{
+    const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", base = location.origin + location.pathname, items = [];
+    Array.prototype.forEach.call(document.querySelectorAll("[data-qrn]"), inp=>{ const k = inp.dataset.qrn, n = Math.max(0, Math.min(40, Number(inp.value) || 0)); for(let i = 0; i < n; i++){ let id = ""; for(let j = 0; j < 6; j++) id += AB[Math.floor(Math.random() * AB.length)]; items.push({ k, id }); } });
+    if(!items.length){ toast("장 수를 1 이상으로 적어 주세요."); return; }
+    if(typeof qrcode !== "function"){ alert("QR을 만드는 도구를 불러오지 못했어요. 새로고침한 뒤 다시 해 주세요."); return; }
+    const cards = items.map(it=>{ const cd = CARD[it.k].c + "-" + it.id; const q = qrcode(0, "M"); q.addData(base + "#c=" + cd); q.make();
+      return '<div class="c"><div class="t">' + CARD[it.k].i + " " + CARD[it.k].n + '</div><img src="' + q.createDataURL(6, 8) + '" alt=""><div class="h">' + esc(CARD[it.k].how) + '</div><div class="k">' + cd + '</div></div>'; }).join("");
+    const w = window.open("", "_blank");
+    if(!w){ alert("새 창이 막혔어요. 주소창 오른쪽의 팝업 차단을 풀고 다시 눌러 주세요."); return; }
+    w.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>협력과 배신 · QR 카드</title><style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;margin:16px;color:#111}h1{font-size:16px;margin:0 0 4px}p{font-size:12px;color:#555;margin:0 0 12px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.c{border:1.5px dashed #888;border-radius:10px;padding:10px;text-align:center;break-inside:avoid}.t{font-size:18px;font-weight:800}.c img{width:150px;height:150px;image-rendering:pixelated}.h{font-size:11.5px;line-height:1.4;min-height:32px}.k{font-family:Consolas,monospace;font-size:15px;font-weight:700;letter-spacing:1px;margin-top:4px}@media print{.no{display:none}body{margin:8mm}}</style></head><body><div class="no"><h1>협력과 배신 · QR 카드 ' + items.length + '장</h1><p>인쇄해서 잘라 쓰세요. 폰 카메라로 찍거나, 아래 코드를 게임 화면의 「카드 코드」 칸에 적으면 카드가 들어와요. 한 게임에서 QR 하나는 한 번만 쓸 수 있어요. <button onclick="print()">인쇄하기</button></p></div><div class="g">' + cards + '</div></body></html>');
+    w.document.close(); $("qrModal").hidden = true;
+  });
+
+  $("hostBtns").addEventListener("click", e=>{
+    const b = e.target.closest("[data-host]"); if(!b || !isHost || !G) return;
+    const k = b.dataset.host;
+    if(k === "qr"){ $("qrModal").hidden = false; return; }
+    if(k === "start") startGame(); else if(k === "next") advance();
+    else if(k === "auto"){ G.autoDeal = !G.autoDeal; pushAll(); }
+    else if(k === "close"){ if(confirm("방을 닫으면 모두 나가게 되고 이 게임의 내용이 지워져요. 닫을까요?")) leaveRoom(true); }
+    else if(k === "bots") addBots(); else if(k === "nobots") removeBots();
+    else if(k === "again") backToLobby(); else if(k === "stop"){ if(confirm("이번 게임을 그만하고 대기 화면으로 돌아갈까요? 점수는 지워져요.")) backToLobby(); }
+  });
+
+  /* ---------------- 시작 ---------------- */
+  openLobby();
+  // QR을 찍어서 들어온 경우(#c=T-AB12CD): 카드 코드를 기억해 두고, 방에 들어가 있으면 바로 받는다
+  const rawHash = decodeURIComponent(location.hash || "");
+  const cm = /c=([A-Za-z]-?[A-Za-z0-9]{6})/.exec(rawHash);
+  if(cm){ try{ sessionStorage.setItem(CLAIMKEY, cm[1].toUpperCase()); history.replaceState(null, "", location.pathname); }catch(e){} }
+  let restored = null; try{ restored = JSON.parse(sessionStorage.getItem(HOSTKEY) || "null"); }catch(e){}
+  const hashCode = cm ? "" : rawHash.replace(/\D/g, "");
+  if(restored && restored.hostUid === ME.uid && restored.code && (!hashCode || hashCode === restored.code)){ G = restored; enterRoom(G.code, true); }
+  else if(hashCode.length === 5) enterRoom(hashCode, false);
+  else {
+    let last = ""; try{ last = localStorage.getItem(LASTKEY) || ""; }catch(e){}
+    if(/^\d{5}$/.test(last)) dbLoad(last).then(row=>{
+      if(code) return;
+      const st = row && row.state, inIt = st && (row.host === ME.uid || st.owner === ME.uid || (st.players || []).some(q=> q.uid === ME.uid));
+      if(inIt) enterRoom(last, false);
+      else { try{ localStorage.removeItem(LASTKEY); }catch(e){} if(cm) toast("카드를 받으려면 먼저 게임 방에 들어가 주세요. 들어가면 바로 받아져요."); }
+    });
+    else if(cm) toast("카드를 받으려면 먼저 게임 방에 들어가 주세요. 들어가면 바로 받아져요.");
+  }
+})();
+</script>
+</body>
+</html>
