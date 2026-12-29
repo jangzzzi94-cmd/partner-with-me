@@ -1022,11 +1022,10 @@ async function adminUpdateMarketOrderStatus(id, status){
       '.wpt-r{margin-left:auto;display:flex;align-items:center;gap:10px;flex:none;}' +
       '.wpt-pt{background:#eef3ff;color:#2c4f9c;font-weight:700;border-radius:999px;padding:6px 12px;font-size:13px;line-height:1.3;white-space:nowrap;}' +
       '.wpt-pt small{font-weight:500;opacity:.75;margin-right:5px;font-size:12px;}' +
-      '.wpt-me{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid #e3e7ef;background:#fff;color:#16223a;font:inherit;font-size:14px;font-weight:600;line-height:1.2;cursor:pointer;max-width:220px;}' +
-      '.wpt-me:hover{background:#f6f8fc;}' +
-      '.wpt-me .wpt-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
-      '.wpt-me small{opacity:.55;font-size:10px;}' +
-      '.wpt-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#2c4f9c center/cover no-repeat;color:#fff;font-weight:700;flex:none;overflow:hidden;line-height:1;}' +
+      '.wpt-me{display:flex;align-items:center;gap:8px;padding:3px;border-radius:999px;border:0;background:transparent;color:#16223a;font:inherit;font-size:14px;font-weight:600;line-height:1.2;cursor:pointer;max-width:220px;}' +
+      '.wpt-me:hover{background:rgba(120,135,165,.18);}' +
+      '.wpt-me .wpt-nm,.wpt-me small{display:none;}' +
+            '.wpt-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#2c4f9c center/cover no-repeat;color:#fff;font-weight:700;flex:none;overflow:hidden;line-height:1;}' +
       '.wpt-av.has{color:transparent;}' +
       '#wpMenu{position:fixed;right:16px;top:60px;width:236px;max-width:calc(100vw - 24px);z-index:2200;background:#fff;border:1px solid #e3e7ef;border-radius:14px;box-shadow:0 14px 34px rgba(18,38,74,.16);padding:8px;color:#16223a;font-family:"Pretendard Variable",Pretendard,"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;font-size:14px;line-height:1.35;text-align:left;}' +
       '#wpMenu[hidden]{display:none;}' +
@@ -1337,7 +1336,7 @@ async function adminUpdateMarketOrderStatus(id, status){
         topL.appendChild(el('b', '', info.name));
         topR.innerHTML = '';
         if(showPoints()){ var pt = el('span', 'wpt-pt'); pt.appendChild(el('small', '', '보유')); pt.appendChild(document.createTextNode(ptText())); pt.title = '보유 포인트'; topR.appendChild(pt); }
-        var me = el('button', 'wpt-me'); me.type = 'button'; me.setAttribute('aria-haspopup', 'menu'); me.setAttribute('aria-expanded', 'false'); me.setAttribute('aria-label', '내 계정 메뉴');
+        var me = el('button', 'wpt-me'); me.type = 'button'; me.setAttribute('aria-haspopup', 'menu'); me.setAttribute('aria-expanded', 'false'); me.setAttribute('aria-label', '내 계정 메뉴'); me.title = st.name || '내 계정';
         me.appendChild(avEl(30)); me.appendChild(el('span', 'wpt-nm', st.name || '내 계정')); me.appendChild(el('small', '', '▾'));
         me.addEventListener('click', function(){ if(menu && !menu.hidden) closeMenu(); else { openMenu(bar); me.setAttribute('aria-expanded', 'true'); } });
         topR.appendChild(me);
