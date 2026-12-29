@@ -92,6 +92,8 @@
   .tr-big.on-d{background:#4a0f1a;border-color:#ff3b57;color:#fff;}
   #mBody .gm-grid{margin-top:12px;} #mBody .gm-room{text-align:left;}
   #mBody .gm-p small{white-space:normal;}
+  .tr-hrow{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px dashed #1f2740;font-size:13.5px;line-height:1.55;color:#c4ccdd;}
+  .tr-hrow:last-child{border-bottom:0;} .tr-hrow b{flex:none;width:86px;color:#f4f6fc;font-size:14px;}
 </style>
 </head>
 <body class="gm-dark">
@@ -121,6 +123,7 @@
         <button class="gm-btn" id="btnJoinCode" type="button">번호로 들어가기</button>
       </div>
     </div>
+    <div class="gm-card"><h2>🃏 카드 설명</h2><div class="tr-help"></div></div>
     <details class="gm-card gm-rules">
       <summary>게임 방법 보기</summary>
       <b>6판</b>을 해서 점수가 가장 높은 사람이 이겨요. 아무도 탈락하지 않아요.<br>
@@ -166,6 +169,7 @@
       <h2 id="playersTitle">참가자</h2>
       <div class="gm-grid" id="players"></div>
     </div>
+    <div class="gm-card"><h2>🃏 카드 설명</h2><div class="tr-help"></div><div class="gm-note">카드는 한 판에 한 장만 쓸 수 있어요. 선택 창에서 「협력/배신」을 고를 때 같이 골라요.</div></div>
     <div class="gm-card" id="rankBox" hidden>
       <h2>🏆 최종 순위</h2>
       <div id="rank"></div>
@@ -214,11 +218,13 @@
   const T = { pair: 300, pick: 180, result: 20 };       // 단계별 시간(초). 모두 끝내면 기다리지 않고 넘어간다
   const CARD = {
     trap: { n: "함정",   i: "🪤", c: "T", how: "상대가 배신하면 내가 +10, 상대는 배신 점수를 못 받아요." },
-    flip: { n: "뒤집기", i: "🔄", c: "F", how: "상대와 내 선택을 서로 바꿔요." },
+    flip: { n: "뒤집기", i: "🔄", c: "F", how: "상대와 내 선택을 서로 바꿔요. 내가 협력, 상대가 배신을 냈다면 내가 배신, 상대가 협력한 것으로 계산돼요." },
     dbl:  { n: "두 배",  i: "✖️", c: "D", how: "이번 판 내 점수가 2배예요. 잃는 점수도 2배예요." },
-    pred: { n: "예측",   i: "🔮", c: "P", how: "상대가 협력을 낼지 배신을 낼지 맞히면 +5." },
+    pred: { n: "예측",   i: "🔮", c: "P", how: "상대가 협력을 낼지 배신을 낼지 맞히면 +5예요." },
   };
   const CARD_KEYS = Object.keys(CARD), CODE2CARD = { T: "trap", F: "flip", D: "dbl", P: "pred" };
+  // 카드 설명(대기실과 방 안에 항상 보여 준다)
+  Array.prototype.forEach.call(document.querySelectorAll(".tr-help"), el=>{ el.innerHTML = CARD_KEYS.map(k=> '<div class="tr-hrow"><b>' + CARD[k].i + " " + CARD[k].n + '</b><span>' + esc(CARD[k].how) + '</span></div>').join(""); });
   const CD = { C: "협력", D: "배신" };
 
   let lobbyCh = null, ch = null, code = "", isHost = false;
