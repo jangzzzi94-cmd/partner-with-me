@@ -93,6 +93,9 @@
   #mBody .gm-grid{margin-top:12px;} #mBody .gm-room{text-align:left;}
   #mBody .gm-p small{white-space:normal;}
   .tr-hrow{display:flex;gap:12px;align-items:baseline;padding:9px 0;border-bottom:1px dashed #1f2740;font-size:13.5px;line-height:1.55;color:#c4ccdd;}
+  .tr-sec{margin:14px 0 6px;font-weight:800;font-size:14px;color:#ffb3bf;} .tr-sec:first-of-type{margin-top:2px;}
+  .tr-txt{font-size:13.5px;line-height:1.65;color:#c4ccdd;} .tr-txt b{color:#f4f6fc;}
+  .tr-tb{width:100%;border-collapse:collapse;font-size:13.5px;margin:4px 0 6px;} .tr-tb th,.tr-tb td{border:1px solid #263050;padding:7px 8px;text-align:center;color:#dfe5f2;} .tr-tb th{background:#1a2138;color:#f4f6fc;font-weight:700;} .tr-tb td:first-child{text-align:left;}
   .tr-hrow:last-child{border-bottom:0;} .tr-hrow b{flex:none;width:86px;color:#f4f6fc;font-size:14px;}
 </style>
 </head>
@@ -123,22 +126,30 @@
         <button class="gm-btn" id="btnJoinCode" type="button">번호로 들어가기</button>
       </div>
     </div>
-    <div class="gm-card"><h2>🃏 카드 설명</h2><div class="tr-help"></div></div>
-    <details class="gm-card gm-rules">
-      <summary>게임 방법 보기</summary>
-      <b>6판</b>을 해서 점수가 가장 높은 사람이 이겨요. 아무도 탈락하지 않아요.<br>
-      <b>한 판</b>: ① 짝 정하기(5분) → ② 말로 협상 → ③ 「협력」 또는 「배신」을 몰래 고르기 → 내 점수만 확인.<br>
-      <b>짝 정하기</b>: 상대를 눌러 신청하고 상대가 수락하면 짝이 돼요. 바로 전 판에 같은 조였던 사람과는 못 해요. 인원이 홀수면 한 조는 3명이에요.<br>
-      <b>2명 점수</b>: 둘 다 협력 +3씩 · 한 명만 배신하면 배신한 사람 +5, 당한 사람 −2 · 둘 다 배신 0점.<br>
-      <b>3명 점수</b>: 모두 협력 +4씩 · 1명만 배신 +7(나머지 −2씩) · 2명 배신 +2씩(협력한 사람 −4) · 모두 배신 0점.<br>
-      <b>비밀 표적</b>: 시작할 때 각자 표적 한 명이 몰래 정해져요(꼬리물기). 표적과 같은 조가 돼서 표적을 배신하면 그 판 내 점수가 <b>2배</b>.<br>
-      <b>카드</b>(한 판에 한 장만 쓸 수 있어요):<br>
-      · <b>함정</b> — 상대가 배신하면 내가 +10, 상대는 배신 점수를 못 받아요.<br>
-      · <b>뒤집기</b> — 상대와 내 선택을 서로 바꿔요.<br>
-      · <b>두 배</b> — 이번 판 내 점수가 2배(잃는 점수도 2배).<br>
-      · <b>예측</b> — 상대가 협력을 낼지 배신을 낼지 맞히면 +5.<br>
-      <b>점수 공개</b>: 게임 중에는 내 점수만 보여요. 전체 순위는 마지막 판이 끝난 뒤에만 공개됩니다.
-    </details>
+    <div class="gm-card"><h2>📖 게임 설명</h2>
+      <div class="tr-sec">진행</div>
+      <div class="tr-txt">모두 <b>6판</b>을 해요. 한 판은 ① 짝 정하기(5분) → ② 말로 협상 → ③ 「협력」 또는 「배신」을 몰래 고르기 → ④ 내 점수 확인 순서예요. 아무도 탈락하지 않고, 6판이 끝났을 때 점수가 가장 높은 사람이 이겨요.<br>게임 중에는 <b>내 점수와 내 순위만</b> 보여요. 다른 사람 점수와 전체 순위는 마지막에만 공개됩니다.</div>
+      <div class="tr-sec">짝 정하기</div>
+      <div class="tr-txt">같이 할 사람을 눌러 신청하고, 상대가 수락하면 짝이 돼요. <b>바로 전 판에 같은 조였던 사람과는 못 해요.</b> 남은 사람끼리 짝을 이룰 수 없게 되는 조합도 미리 잠겨요. 인원이 홀수면 마지막에 남은 한 명이 들어갈 조를 골라 <b>3명 조</b>가 됩니다.</div>
+      <div class="tr-sec">2명일 때 점수</div>
+      <table class="tr-tb"><tr><th>두 사람의 선택</th><th>협력한 사람</th><th>배신한 사람</th></tr>
+        <tr><td>둘 다 협력</td><td>각 +3</td><td>-</td></tr>
+        <tr><td>한 명만 배신</td><td>−2</td><td><b>+5</b></td></tr>
+        <tr><td>둘 다 배신</td><td>-</td><td>각 0</td></tr></table>
+      <div class="tr-sec">3명일 때 점수</div>
+      <table class="tr-tb"><tr><th>세 사람의 선택</th><th>협력한 사람</th><th>배신한 사람</th></tr>
+        <tr><td>3명 모두 협력</td><td>각 +4</td><td>-</td></tr>
+        <tr><td>1명만 배신</td><td>각 −2</td><td><b>+7</b></td></tr>
+        <tr><td>2명 배신</td><td>−4</td><td>각 +2</td></tr>
+        <tr><td>3명 모두 배신</td><td>-</td><td>각 0</td></tr></table>
+      <div class="tr-txt">3명 조는 다 같이 협력하면 2명 조보다 많이 받고(+4), 혼자만 배신에 성공하면 크게 먹어요(+7). 둘이 같이 배신하면 이득이 확 줄어요(+2).</div>
+      <div class="tr-sec">비밀 표적</div>
+      <div class="tr-txt">게임을 시작할 때 각자 표적 한 명이 몰래 정해져요(A→B→C→…→A 꼬리물기). 표적은 나만 볼 수 있고 게임 내내 바뀌지 않아요. <b>표적과 같은 조가 돼서 배신을 내면 그 판 내 점수가 2배</b>예요. (예: 배신 성공 +5 → +10, 3명 조에서 혼자 배신 +7 → +14)</div>
+      <div class="tr-sec">카드 받는 법</div>
+      <div class="tr-txt"><b>첫 판은 카드 없이</b> 해요. 2판부터는 매 판 시작 전에 <b>순위가 낮은 사람부터 차례로</b> 카드를 한 장씩 골라요(꼴찌가 제일 먼저). 점수가 같으면 방에 먼저 들어온 사람이 먼저 골라요. 카드는 인원수만큼만 있어서(8명이면 종류마다 2장, 10명이면 함정 3·뒤집기 3·두 배 2·예측 2) 늦게 고를수록 남은 것 중에서 골라야 해요. 고른 카드는 <b>그 판에만</b> 쓸 수 있고, 안 쓰면 사라져요.</div>
+      <div class="tr-sec">카드 4종</div>
+      <div class="tr-help"></div>
+    </div>
   </div>
 
   <!-- ============ 방 안 ============ -->
@@ -155,8 +166,6 @@
       <div class="gm-row" id="meCards" style="margin-top:8px;"></div>
       <div class="gm-row" style="margin-top:10px;">
         <button class="gm-btn pri" id="btnReopen" type="button" hidden></button>
-        <input class="gm-in" id="qrIn" maxlength="12" placeholder="카드 코드 (예: T-AB12CD)" style="width:190px;" hidden>
-        <button class="gm-btn" id="btnQr" type="button" hidden>카드 받기</button>
       </div>
       <div class="gm-note" id="meNote"></div>
     </div>
@@ -169,7 +178,30 @@
       <h2 id="playersTitle">참가자</h2>
       <div class="gm-grid" id="players"></div>
     </div>
-    <div class="gm-card"><h2>🃏 카드 설명</h2><div class="tr-help"></div><div class="gm-note">카드는 한 판에 한 장만 쓸 수 있어요. 선택 창에서 「협력/배신」을 고를 때 같이 골라요.</div></div>
+    <details class="gm-card gm-rules" id="helpIn"><summary>📖 게임 설명 · 점수표 · 카드 보기</summary><div>
+      <div class="tr-sec">진행</div>
+      <div class="tr-txt">모두 <b>6판</b>을 해요. 한 판은 ① 짝 정하기(5분) → ② 말로 협상 → ③ 「협력」 또는 「배신」을 몰래 고르기 → ④ 내 점수 확인 순서예요. 아무도 탈락하지 않고, 6판이 끝났을 때 점수가 가장 높은 사람이 이겨요.<br>게임 중에는 <b>내 점수와 내 순위만</b> 보여요. 다른 사람 점수와 전체 순위는 마지막에만 공개됩니다.</div>
+      <div class="tr-sec">짝 정하기</div>
+      <div class="tr-txt">같이 할 사람을 눌러 신청하고, 상대가 수락하면 짝이 돼요. <b>바로 전 판에 같은 조였던 사람과는 못 해요.</b> 남은 사람끼리 짝을 이룰 수 없게 되는 조합도 미리 잠겨요. 인원이 홀수면 마지막에 남은 한 명이 들어갈 조를 골라 <b>3명 조</b>가 됩니다.</div>
+      <div class="tr-sec">2명일 때 점수</div>
+      <table class="tr-tb"><tr><th>두 사람의 선택</th><th>협력한 사람</th><th>배신한 사람</th></tr>
+        <tr><td>둘 다 협력</td><td>각 +3</td><td>-</td></tr>
+        <tr><td>한 명만 배신</td><td>−2</td><td><b>+5</b></td></tr>
+        <tr><td>둘 다 배신</td><td>-</td><td>각 0</td></tr></table>
+      <div class="tr-sec">3명일 때 점수</div>
+      <table class="tr-tb"><tr><th>세 사람의 선택</th><th>협력한 사람</th><th>배신한 사람</th></tr>
+        <tr><td>3명 모두 협력</td><td>각 +4</td><td>-</td></tr>
+        <tr><td>1명만 배신</td><td>각 −2</td><td><b>+7</b></td></tr>
+        <tr><td>2명 배신</td><td>−4</td><td>각 +2</td></tr>
+        <tr><td>3명 모두 배신</td><td>-</td><td>각 0</td></tr></table>
+      <div class="tr-txt">3명 조는 다 같이 협력하면 2명 조보다 많이 받고(+4), 혼자만 배신에 성공하면 크게 먹어요(+7). 둘이 같이 배신하면 이득이 확 줄어요(+2).</div>
+      <div class="tr-sec">비밀 표적</div>
+      <div class="tr-txt">게임을 시작할 때 각자 표적 한 명이 몰래 정해져요(A→B→C→…→A 꼬리물기). 표적은 나만 볼 수 있고 게임 내내 바뀌지 않아요. <b>표적과 같은 조가 돼서 배신을 내면 그 판 내 점수가 2배</b>예요. (예: 배신 성공 +5 → +10, 3명 조에서 혼자 배신 +7 → +14)</div>
+      <div class="tr-sec">카드 받는 법</div>
+      <div class="tr-txt"><b>첫 판은 카드 없이</b> 해요. 2판부터는 매 판 시작 전에 <b>순위가 낮은 사람부터 차례로</b> 카드를 한 장씩 골라요(꼴찌가 제일 먼저). 점수가 같으면 방에 먼저 들어온 사람이 먼저 골라요. 카드는 인원수만큼만 있어서(8명이면 종류마다 2장, 10명이면 함정 3·뒤집기 3·두 배 2·예측 2) 늦게 고를수록 남은 것 중에서 골라야 해요. 고른 카드는 <b>그 판에만</b> 쓸 수 있고, 안 쓰면 사라져요.</div>
+      <div class="tr-sec">카드 4종</div>
+      <div class="tr-help"></div>
+    </div></details>
     <div class="gm-card" id="rankBox" hidden>
       <h2>🏆 최종 순위</h2>
       <div id="rank"></div>
@@ -185,16 +217,6 @@
   <div class="gm-row" id="mBtns"></div><div class="gm-note" id="mNote"></div>
 </div></div>
 
-<!-- QR 카드 인쇄 창 -->
-<div class="gm-modal" id="qrModal" hidden><div class="gm-mbox" style="max-width:560px;text-align:left;">
-  <div class="gm-mtitle" style="text-align:center;">🖨 QR 카드 만들기</div>
-  <div class="gm-mdesc">카드마다 몇 장씩 인쇄할지 정하세요. 인쇄한 QR을 폰 카메라로 찍으면 그 카드가 손에 들어와요. QR 하나는 <b>한 판(게임 한 번)에 한 번만</b> 쓸 수 있고, 다음 게임에서는 다시 쓸 수 있어요.</div>
-  <div class="gm-row" id="qrCounts" style="margin-top:14px;"></div>
-  <div class="gm-row"><button class="gm-btn pri" type="button" id="qrMake">인쇄 화면 열기</button><button class="gm-btn" type="button" id="qrClose">닫기</button></div>
-  <div class="gm-note">카메라로 찍기 어려우면 카드에 적힌 코드(예: T-AB12CD)를 게임 화면의 「카드 코드」 칸에 적어도 돼요.</div>
-</div></div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="assets/supabase-client.js"></script>
 <script>
 /* =========================================================================
@@ -204,7 +226,7 @@
      끊겨도 남은 사람이 이어받고, 다시 들어오면 그대로 이어진다(보험사기 조사단과 같은 방식).
    · 채널: "wp-game-lobby-trust"(방 목록), "wp-trust-{방번호}"(방 하나)
    · 메시지: state(방장→모두, 공개 상태) / priv(방장→한 명, 내 점수·표적·카드·결과) / toast(방장→한 명, 알림)
-             hello·req·join·pick·qr·leave(참가자→방장)
+             hello·req·join·pick·draft·leave(참가자→방장)
    · 점수는 게임이 끝날 때까지 본인 것만 보인다(공개 상태에는 점수를 넣지 않는다).
    ========================================================================= */
 (async ()=>{
@@ -215,25 +237,29 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const MAX = 16, ROUNDS = 6;
-  const T = { pair: 300, pick: 180, result: 20 };       // 단계별 시간(초). 모두 끝내면 기다리지 않고 넘어간다
+  const T = { pair: 300, pick: 180, result: 20, draft: 40 };       // 단계별 시간(초). 모두 끝내면 기다리지 않고 넘어간다
   const CARD = {
-    trap: { n: "함정",   i: "🪤", c: "T", how: "상대가 배신하면 내가 +10, 상대는 배신 점수를 못 받아요." },
-    flip: { n: "뒤집기", i: "🔄", c: "F", how: "상대와 내 선택을 서로 바꿔요. 내가 협력, 상대가 배신을 냈다면 내가 배신, 상대가 협력한 것으로 계산돼요." },
-    dbl:  { n: "두 배",  i: "✖️", c: "D", how: "이번 판 내 점수가 2배예요. 잃는 점수도 2배예요." },
-    pred: { n: "예측",   i: "🔮", c: "P", how: "상대가 협력을 낼지 배신을 낼지 맞히면 +5예요." },
+    trap: { n: "함정",   i: "🪤", how: "상대가 배신하면 내가 +10, 상대는 배신 점수를 못 받아요.",
+      more: "상대가 배신을 내면 발동해요. 배신당해서 잃을 −2 대신 내가 <b>+10</b>을 받고, 상대는 배신으로 얻을 점수를 못 받아요(0점). 상대가 협력을 내면 아무 일도 없이 카드만 사라져요. 3명 조에서는 둘 중 한 명이라도 배신하면 발동해요." },
+    flip: { n: "뒤집기", i: "🔄", how: "상대와 내 선택을 서로 바꿔요.",
+      more: "상대와 내 선택을 서로 바꿔요. 내가 협력, 상대가 배신을 냈다면 <b>내가 배신, 상대가 협력</b>한 것으로 계산돼요. 둘 다 뒤집기를 쓰면 두 번 바뀌어 원래대로 돌아와요. 3명 조에서는 바꿀 상대 한 명을 골라요." },
+    dbl:  { n: "두 배",  i: "✖️", how: "이번 판 내 점수가 2배예요. 잃는 점수도 2배예요.",
+      more: "이번 판 내 점수가 2배예요. +5면 <b>+10</b>, −2면 <b>−4</b>처럼 잃는 점수도 2배가 돼요. 표적 2배와 겹치면 4배예요." },
+    pred: { n: "예측",   i: "🔮", how: "상대가 협력을 낼지 배신을 낼지 맞히면 +5예요.",
+      more: "상대가 협력을 낼지 배신을 낼지 맞히면 <b>+5</b>예요. 상대가 처음 낸 선택으로 따져요(뒤집기로 바뀌기 전). 틀려도 손해는 없어요. +5는 2배가 적용되지 않는 고정 점수예요. 3명 조에서는 누구를 예측할지 골라요." },
   };
-  const CARD_KEYS = Object.keys(CARD), CODE2CARD = { T: "trap", F: "flip", D: "dbl", P: "pred" };
+  const CARD_KEYS = ["trap", "flip", "dbl", "pred"];   // 카드가 남을 때 한 장씩 더 늘리는 순서이기도 하다
   // 카드 설명(대기실과 방 안에 항상 보여 준다)
-  Array.prototype.forEach.call(document.querySelectorAll(".tr-help"), el=>{ el.innerHTML = CARD_KEYS.map(k=> '<div class="tr-hrow"><b>' + CARD[k].i + " " + CARD[k].n + '</b><span>' + esc(CARD[k].how) + '</span></div>').join(""); });
+  Array.prototype.forEach.call(document.querySelectorAll(".tr-help"), el=>{ el.innerHTML = CARD_KEYS.map(k=> '<div class="tr-hrow"><b>' + CARD[k].i + " " + CARD[k].n + '</b><span>' + CARD[k].more + '</span></div>').join(""); });
   const CD = { C: "협력", D: "배신" };
 
   let lobbyCh = null, ch = null, code = "", isHost = false;
   let PUB = null;                    // 공개 상태(방장이 보낸 것)
-  const PRIV0 = ()=>({ in: false, score: 0, target: "", cards: [], mates: [], gi: -1, req: "", incoming: [], locks: {}, leftover: false, joinable: [], pick: null, res: null });
+  const PRIV0 = ()=>({ in: false, rank: 0, n: 0, draft: null, score: 0, target: "", cards: [], mates: [], gi: -1, req: "", incoming: [], locks: {}, leftover: false, joinable: [], pick: null, res: null });
   let PRIV = PRIV0();
   let G = null;                      // 방장만: 전체 상태
   let lastHostSeen = 0, tick = null, hostBeat = null, rooms = {};
-  const HOSTKEY = "wp_trust_host_v1", LASTKEY = "wp_trust_last_v1", CLAIMKEY = "wp_trust_claim_v1";
+  const HOSTKEY = "wp_trust_host_v1", LASTKEY = "wp_trust_last_v1";
 
   /* ---------------- 방 저장(game_rooms 표) ---------------- */
   const TB = "game_rooms"; let dbOk = true, dbTimer = null, dbRooms = {}, taking = false, beatN = 0;
@@ -298,7 +324,7 @@
   $("btnJoinCode").addEventListener("click", ()=>{ const c = $("joinCode").value.replace(/\D/g, ""); if(c.length === 5) enterRoom(c, false); else alert("방 번호 5자리를 적어 주세요."); });
   $("btnCreate").addEventListener("click", ()=>{
     const c = String(10000 + Math.floor(Math.random() * 90000));
-    G = { code: c, title: ($("roomTitle").value.trim() || (ME.name + "의 방")).slice(0, 20), hostUid: ME.uid, phase: "lobby", round: 0, endAt: 0, phaseAt: 0, players: [], groups: [], reqs: {}, picks: {}, qrUsed: {}, autoDeal: true, noBan: false, t0: Date.now(), hostSince: Date.now(), owner: ME.uid };
+    G = { code: c, title: ($("roomTitle").value.trim() || (ME.name + "의 방")).slice(0, 20), hostUid: ME.uid, phase: "lobby", round: 0, endAt: 0, phaseAt: 0, players: [], groups: [], reqs: {}, picks: {}, draft: null, noBan: false, t0: Date.now(), hostSince: Date.now(), owner: ME.uid };
     enterRoom(c, true);
   });
 
@@ -312,7 +338,7 @@
     try{ history.replaceState(null, "", "#" + c); }catch(e){}
     ch = supabaseClient.channel("wp-trust-" + c, { config: { broadcast: { self: true }, presence: { key: ME.uid } } });
     ch.on("broadcast", { event: "state" }, m=> onState(m.payload))
-      .on("broadcast", { event: "priv" }, m=>{ if(m.payload && m.payload.to === ME.uid){ PRIV = Object.assign(PRIV0(), m.payload); draw(); tryClaim(); } })
+      .on("broadcast", { event: "priv" }, m=>{ if(m.payload && m.payload.to === ME.uid){ PRIV = Object.assign(PRIV0(), m.payload); draw(); } })
       .on("broadcast", { event: "toast" }, m=>{ if(m.payload && m.payload.to === ME.uid) toast(m.payload.text); })
       .on("broadcast", { event: "bye" }, ()=>{ if(!isHost){ alert("방장이 방을 닫았어요."); leaveRoom(); } })
       .on("broadcast", { event: "hostleft" }, ()=>{ if(!isHost) lastHostSeen = 0; })
@@ -320,7 +346,7 @@
       .on("broadcast", { event: "req" }, m=> isHost && hostReq(m.payload))
       .on("broadcast", { event: "join" }, m=> isHost && hostJoin(m.payload))
       .on("broadcast", { event: "pick" }, m=> isHost && hostPick(m.payload))
-      .on("broadcast", { event: "qr" }, m=> isHost && hostQr(m.payload))
+      .on("broadcast", { event: "draft" }, m=> isHost && hostDraft(m.payload))
       .on("broadcast", { event: "leave" }, m=> isHost && hostLeave(m.payload))
       .on("presence", { event: "leave" }, ({ key })=>{ if(isHost && G && G.phase === "lobby") hostLeave({ uid: key }); });
     ch.subscribe(st=>{
@@ -359,7 +385,7 @@
   function beat(){ if(rejoining || Date.now() - lastTick > 8000) return; beatN++; pushState(false); if(beatN % 20 === 0) dbSave(); }
   function becomeHost(state){
     G = state; G.hostUid = ME.uid; G.hostSince = Date.now(); isHost = true; taking = false;
-    if(!G.players) G.players = []; if(!G.groups) G.groups = []; if(!G.reqs) G.reqs = {}; if(!G.picks) G.picks = {}; if(!G.qrUsed) G.qrUsed = {};
+    if(!G.players) G.players = []; if(!G.groups) G.groups = []; if(!G.reqs) G.reqs = {}; if(!G.picks) G.picks = {};
     clearInterval(hostBeat); hostBeat = setInterval(beat, 3000);
     if(!pOf(ME.uid) && G.phase === "lobby") hostHello({ uid: ME.uid, name: ME.name });
     pushAll(); dbSave(true);
@@ -452,7 +478,7 @@
   // 모두에게 보여 줄 내용(점수·표적은 끝난 뒤에만 들어간다)
   function pubOf(g){
     const end = g.phase === "end", nameOf = u=> ((g.players.find(p=> p.uid === u) || {}).name || "");
-    return { code: g.code, title: g.title, hostUid: g.hostUid, hostSince: g.hostSince || 0, phase: g.phase, round: g.round || 0, endAt: g.endAt || 0, auto: !!g.autoDeal,
+    return { code: g.code, title: g.title, hostUid: g.hostUid, hostSince: g.hostSince || 0, phase: g.phase, round: g.round || 0, endAt: g.endAt || 0, di: g.draft ? g.draft.i : 0, dn: g.draft ? g.draft.order.length : 0,
       players: (g.players || []).map(p=>({ uid: p.uid, name: p.name, bot: !!p.bot, gi: giOf(g, p.uid), picked: !!(g.picks || {})[p.uid], score: end ? p.score : null, target: end ? nameOf(p.target) : "" })) };
   }
   // 한 사람만 보는 내용(내 점수·표적·카드·짝 신청·결과)
@@ -462,7 +488,11 @@
     const nameOf = u=> ((g.players.find(q=> q.uid === u) || {}).name || "");
     const gi = giOf(g, uid), R = g.phase === "pair" ? unpairedOf(g) : [];
     const left = g.phase === "pair" && gi < 0 && R.length === 1 && g.groups.length > 0;
-    return { to: uid, in: true, score: p.score || 0, target: nameOf(p.target), targetUid: p.target || "", cards: (p.cards || []).map(c=>({ id: c.id, k: c.k, a: c.a ? 1 : 0 })),
+    // 내 순위(점수는 본인 것만 보이고, 순위는 숫자만 알려 준다). 같은 점수면 같은 등수.
+    const rank = g.round > 0 || g.phase === "end" ? g.players.filter(q=> (q.score || 0) > (p.score || 0)).length + 1 : 0;
+    let draft = null;
+    if(g.phase === "draft" && g.draft){ const pos = g.draft.order.indexOf(uid); draft = { pos, i: g.draft.i, n: g.draft.order.length, turn: pos === g.draft.i, pool: pos === g.draft.i ? g.draft.pool : null }; }
+    return { to: uid, in: true, rank, n: g.players.length, draft, score: p.score || 0, target: nameOf(p.target), targetUid: p.target || "", cards: (p.cards || []).map(c=>({ id: c.id, k: c.k, a: c.a ? 1 : 0 })),
       gi, mates: gi >= 0 ? g.groups[gi].filter(u=> u !== uid).map(u=>({ uid: u, name: nameOf(u) })) : [],
       req: (g.reqs || {})[uid] || "", incoming: Object.keys(g.reqs || {}).filter(k=> g.reqs[k] === uid),
       locks: (locks || (g.phase === "pair" ? computeLocks(g) : {}))[uid] || {},
@@ -497,14 +527,46 @@
     // 비밀 표적: 무작위로 한 줄을 세워 꼬리물기(A→B→C→…→A)
     const order = shuffle(G.players.map(p=> p.uid));
     G.players.forEach(p=>{ p.score = 0; p.cards = []; p.last = []; p.res = null; p.target = order[(order.indexOf(p.uid) + 1) % n]; });
-    G.round = 0; G.qrUsed = {}; nextRound();
+    G.round = 0; G.draft = null; startRound();
   }
+  // 2판부터는 판을 시작하기 전에 카드를 고른다(첫 판은 카드 없이)
   function nextRound(){
-    if(G.round >= ROUNDS){ G.phase = "end"; G.endAt = 0; G.groups = []; G.reqs = {}; G.picks = {}; pushAll(); return; }
-    G.round++; G.groups = []; G.reqs = {}; G.picks = {}; G.noBan = false;
+    if(G.round >= ROUNDS){ G.phase = "end"; G.endAt = 0; G.groups = []; G.reqs = {}; G.picks = {}; G.draft = null; pushAll(); return; }
+    startDraft();
+  }
+  function startRound(){
+    G.round++; G.groups = []; G.reqs = {}; G.picks = {}; G.draft = null; G.noBan = false;
     if(!feasible(G, G.players.map(p=> p.uid))) G.noBan = true;      // 규칙대로는 짝을 못 이루는 드문 경우: 이번 판만 풀어 준다
-    if(G.autoDeal) G.players.forEach(p=>{ p.cards = (p.cards || []).filter(c=> !c.a); p.cards.push({ id: "a" + G.round + "_" + Math.random().toString(36).slice(2, 7), k: CARD_KEYS[Math.floor(Math.random() * CARD_KEYS.length)], a: 1 }); });
     setPhase("pair");
+  }
+  // 카드 장수: 인원수만큼. 종류마다 똑같이 나누고, 남는 만큼 함정 → 뒤집기 → 두 배 → 예측 순서로 한 장씩 더한다
+  function cardPool(n){ const pool = {}, base = Math.floor(n / CARD_KEYS.length), extra = n % CARD_KEYS.length; CARD_KEYS.forEach((k, i)=> pool[k] = base + (i < extra ? 1 : 0)); return pool; }
+  window.__trustPool = cardPool;
+  // 고르는 순서: 점수가 낮은 사람부터. 점수가 같으면 방에 먼저 들어온 사람(참가자 목록의 앞쪽)이 먼저
+  function draftOrder(){ return G.players.map((p, i)=>({ u: p.uid, s: p.score || 0, i })).sort((a, b)=> a.s - b.s || a.i - b.i).map(x=> x.u); }
+  function startDraft(){
+    G.players.forEach(p=>{ p.cards = []; });
+    G.draft = { order: draftOrder(), i: 0, pool: cardPool(G.players.length) };
+    G.groups = []; G.reqs = {}; G.picks = {};
+    setPhase("draft");
+  }
+  function giveCard(uid, k){
+    const d = G.draft, p = pOf(uid); if(!d || !p || !(d.pool[k] > 0)) return false;
+    d.pool[k]--; p.cards = [{ id: "d" + G.round + "_" + Math.random().toString(36).slice(2, 7), k, a: 1 }]; d.i++;
+    if(d.i >= d.order.length){ startRound(); return true; }
+    setPhase("draft");      // 다음 사람 차례(시간도 새로 잰다)
+    return true;
+  }
+  function hostDraft(m){
+    if(!m || !G || G.phase !== "draft" || !G.draft) return;
+    if(G.draft.order[G.draft.i] !== m.uid || CARD_KEYS.indexOf(m.k) < 0) return;
+    giveCard(m.uid, m.k);
+  }
+  function autoDraft(){      // 시간 초과·방장 넘기기: 지금 차례인 사람에게 남은 카드 가운데 하나를 무작위로 준다
+    const d = G.draft; if(!d) return;
+    const left = []; CARD_KEYS.forEach(k=>{ for(let i = 0; i < d.pool[k]; i++) left.push(k); });
+    if(!left.length){ startRound(); return; }
+    giveCard(d.order[d.i], left[Math.floor(Math.random() * left.length)]);
   }
   function purgeReqs(){
     const R = unpairedOf(G), L = computeLocks(G);
@@ -573,22 +635,12 @@
     });
     setPhase("result");
   }
-  function hostQr(m){
-    if(!m || !G) return; const p = pOf(m.uid); if(!p){ tell(m.uid, "이번 게임 참가자만 카드를 받을 수 있어요."); return; }
-    if(["pair", "pick", "result"].indexOf(G.phase) < 0){ tell(p.uid, "게임이 시작된 뒤에 카드를 받을 수 있어요."); return; }
-    const k = CODE2CARD[String(m.k || "").toUpperCase()], id = String(m.id || "").toUpperCase();
-    if(!k || !/^[A-Z0-9]{6}$/.test(id)){ tell(p.uid, "알 수 없는 카드 코드예요."); return; }
-    const key = CARD[k].c + id;
-    if(G.qrUsed[key]){ tell(p.uid, "이미 사용된 카드예요. (이번 게임에서 " + (G.qrUsed[key] === p.uid ? "내가" : "다른 사람이") + " 먼저 받았어요)"); return; }
-    G.qrUsed[key] = p.uid; p.cards.push({ id: "q" + key, k, a: 0 });
-    pushState(); pushPriv(p); tell(p.uid, CARD[k].i + " 「" + CARD[k].n + "」 카드를 받았어요!");
-  }
   function advance(){
     const ph = G.phase;
-    if(ph === "pair") autoMatch(); else if(ph === "pick") resolve(); else if(ph === "result") nextRound();
+    if(ph === "pair") autoMatch(); else if(ph === "pick") resolve(); else if(ph === "result") nextRound(); else if(ph === "draft") autoDraft();
   }
   function backToLobby(){
-    G.phase = "lobby"; G.endAt = 0; G.round = 0; G.groups = []; G.reqs = {}; G.picks = {};
+    G.phase = "lobby"; G.endAt = 0; G.round = 0; G.groups = []; G.reqs = {}; G.picks = {}; G.draft = null;
     G.players.forEach(p=>{ p.score = 0; p.cards = []; p.last = []; p.res = null; p.target = ""; });
     pushAll();
   }
@@ -604,7 +656,8 @@
   function botsMove(){
     if(!isHost || !G || !G.players.some(p=> p.bot) || Date.now() - botAt < 1200) return; botAt = Date.now();
     const age = Date.now() - (G.phaseAt || 0), isBot = u=> !!(pOf(u) || {}).bot;
-    if(G.phase === "pair" && age > 1500){
+    if(G.phase === "draft" && age > 900){ const u = G.draft && G.draft.order[G.draft.i]; if(u && isBot(u)) autoDraft(); }
+    else if(G.phase === "pair" && age > 1500){
       const R = unpairedOf(G), L = computeLocks(G);
       // 사람이 봇에게 신청했으면 받아 준다
       for(const h of Object.keys(G.reqs)){ const b = G.reqs[h]; if(isBot(b) && R.indexOf(h) >= 0 && R.indexOf(b) >= 0 && !(L[h] && L[h][b])){ formPair(h, b); return; } }
@@ -669,9 +722,10 @@
     const unp = s.players.filter(p=> p.gi < 0).length, pk = s.players.filter(p=> p.picked).length;
     const PH = {
       lobby: ["대기 중 · " + n + "/" + MAX + "명", "모두 들어오면 방장이 시작해요. 방 번호를 팀원에게 알려 주세요.", ""],
+      draft: [(s.round + 1) + "/" + ROUNDS + "판 준비 · 카드 고르기", "순위가 낮은 사람부터 차례로 카드를 한 장씩 골라요. (" + Math.min(s.dn, s.di + 1) + "/" + s.dn + "번째 사람이 고르는 중)", "night"],
       pair: [s.round + "/" + ROUNDS + "판 · 짝 정하기", "같이 할 사람을 골라 신청하세요. 상대가 수락하면 짝이 돼요. (아직 짝 없는 사람 " + unp + "명)", "day"],
       pick: [s.round + "/" + ROUNDS + "판 · 협상하고 선택하기", "말로 협상한 뒤 「협력」 또는 「배신」을 몰래 고르세요. (" + pk + "/" + n + "명 선택)", "vote"],
-      result: [s.round + "/" + ROUNDS + "판 끝", s.round >= ROUNDS ? "곧 최종 순위가 공개됩니다." : "내 점수를 확인하세요. 곧 다음 판이 시작돼요.", "night"],
+      result: [s.round + "/" + ROUNDS + "판 끝", s.round >= ROUNDS ? "곧 최종 순위가 공개됩니다." : "내 점수와 순위를 확인하세요. 곧 순위가 낮은 사람부터 카드를 골라요.", "night"],
       end: ["🏁 게임 끝", "최종 순위가 공개됐어요.", "end"],
     }[s.phase] || ["", "", ""];
     $("phaseTitle").textContent = PH[0]; $("phaseDesc").textContent = PH[1]; $("phaseBox").className = "gm-phase " + PH[2];
@@ -698,14 +752,12 @@
       let h = "";
       if(s.phase === "lobby"){
         h = '<button class="gm-btn pri" type="button" data-host="start"' + (n >= 2 ? "" : " disabled") + '>게임 시작 (' + n + '명)</button>' +
-            '<button class="gm-btn" type="button" data-host="auto">매 판 카드 1장 자동 지급: ' + (s.auto ? "켜짐" : "꺼짐") + '</button>' +
-            '<button class="gm-btn" type="button" data-host="qr">🖨 QR 카드 만들기</button>' +
             '<button class="gm-btn" type="button" data-host="bots">🤖 봇 넣기 (혼자 테스트)</button>' +
             (s.players.some(p=> p.bot) ? '<button class="gm-btn" type="button" data-host="nobots">봇 빼기</button>' : "");
         $("hostNote").textContent = n < 4 ? "4명 이상일 때 제대로 재밌어요. 지금 " + n + "명. (2명부터 시작은 돼요)" : "준비됐으면 시작하세요. 시작한 뒤에 들어온 사람은 구경만 할 수 있어요.";
-      } else if(s.phase === "end"){ h = '<button class="gm-btn pri" type="button" data-host="again">같은 사람들과 한 판 더</button><button class="gm-btn" type="button" data-host="qr">🖨 QR 카드 만들기</button>'; $("hostNote").textContent = ""; }
-      else { h = '<button class="gm-btn pri" type="button" data-host="next">다음으로 넘기기</button><button class="gm-btn" type="button" data-host="qr">🖨 QR 카드 만들기</button><button class="gm-btn red" type="button" data-host="stop">이번 게임 그만하기</button>';
-        $("hostNote").textContent = s.phase === "pair" ? "모두 짝이 되면 자동으로 넘어가요. 넘기면 짝 없는 사람은 자동으로 묶여요." : s.phase === "pick" ? "모두 고르면 자동으로 넘어가요. 넘기면 안 고른 사람은 「협력」으로 처리돼요." : "넘기면 바로 다음 판을 시작해요."; }
+      } else if(s.phase === "end"){ h = '<button class="gm-btn pri" type="button" data-host="again">같은 사람들과 한 판 더</button>'; $("hostNote").textContent = ""; }
+      else { h = '<button class="gm-btn pri" type="button" data-host="next">다음으로 넘기기</button><button class="gm-btn red" type="button" data-host="stop">이번 게임 그만하기</button>';
+        $("hostNote").textContent = s.phase === "draft" ? "차례인 사람이 고르면 자동으로 다음 사람에게 넘어가요. 넘기면 지금 차례인 사람은 남은 카드 중 하나를 무작위로 받아요." : s.phase === "pair" ? "모두 짝이 되면 자동으로 넘어가요. 넘기면 짝 없는 사람은 자동으로 묶여요." : s.phase === "pick" ? "모두 고르면 자동으로 넘어가요. 넘기면 안 고른 사람은 「협력」으로 처리돼요." : "넘기면 바로 다음 판을 시작해요."; }
       h += '<button class="gm-btn" type="button" data-host="close">방 닫기</button>';
       $("hostBtns").innerHTML = h;
     }
@@ -716,20 +768,20 @@
     const box = $("meBox"), playing = s.phase !== "lobby" && s.phase !== "end";
     if(s.phase === "lobby"){ box.hidden = true; return; }
     box.hidden = false;
-    if(!PRIV.in){ box.className = "gm-me"; $("meScore").textContent = "구경 중"; $("meInfo").textContent = "게임이 이미 시작돼서 이번 게임은 구경만 할 수 있어요. 다음 게임부터 같이 해요."; $("meCards").innerHTML = ""; $("btnReopen").hidden = true; $("qrIn").hidden = true; $("btnQr").hidden = true; $("meNote").textContent = ""; return; }
+    if(!PRIV.in){ box.className = "gm-me"; $("meScore").textContent = "구경 중"; $("meInfo").textContent = "게임이 이미 시작돼서 이번 게임은 구경만 할 수 있어요. 다음 게임부터 같이 해요."; $("meCards").innerHTML = ""; $("btnReopen").hidden = true; $("meNote").textContent = ""; return; }
     box.className = "gm-me";
-    $("meScore").textContent = "내 점수 " + PRIV.score + "점";
+    $("meScore").textContent = "내 점수 " + PRIV.score + "점" + (PRIV.rank ? " · 지금 " + PRIV.rank + "등 (" + PRIV.n + "명 중)" : "");
     $("meInfo").innerHTML = PRIV.target ? "🎯 <b>내 표적: " + esc(PRIV.target) + "</b> — 같은 조가 돼서 배신하면 그 판 내 점수가 2배예요. (표적은 나만 알아요)" : "";
-    $("meCards").innerHTML = PRIV.cards.length ? PRIV.cards.map(c=> '<span class="gm-tag" title="' + esc(CARD[c.k].how) + '">' + CARD[c.k].i + " " + CARD[c.k].n + (c.a ? " · 이번 판만" : "") + '</span>').join("") : (playing ? '<span class="gm-note" style="margin:0">지금 가진 카드가 없어요</span>' : "");
+    $("meCards").innerHTML = PRIV.cards.length ? PRIV.cards.map(c=> '<span class="gm-tag" title="' + esc(CARD[c.k].how) + '">' + CARD[c.k].i + " " + CARD[c.k].n + " · 이번 판만</span>").join("") : (playing ? '<span class="gm-note" style="margin:0">' + (s.round <= 1 && s.phase !== "draft" ? "첫 판은 카드 없이 해요" : "지금 가진 카드가 없어요") + '</span>' : "");
     const rb = $("btnReopen"); let lab = "";
     if(mClosed && playing){
-      if(s.phase === "pair") lab = PRIV.gi >= 0 ? "" : (PRIV.leftover ? "들어갈 조 고르기" : "짝 정하기 창 열기");
+      if(s.phase === "draft") lab = PRIV.draft && PRIV.draft.turn ? "카드 고르기 창 열기" : "";
+      else if(s.phase === "pair") lab = PRIV.gi >= 0 ? "" : (PRIV.leftover ? "들어갈 조 고르기" : "짝 정하기 창 열기");
       else if(s.phase === "pick") lab = PRIV.gi < 0 ? "" : (PRIV.pick ? "✔ 선택 완료 · 바꾸기" : "선택 창 열기");
       else if(s.phase === "result") lab = "이번 판 내 결과 다시 보기";
     }
     rb.hidden = !lab; rb.textContent = lab;
-    $("qrIn").hidden = !playing; $("btnQr").hidden = !playing;
-    $("meNote").textContent = playing ? "QR 카드를 받았으면 폰 카메라로 찍거나, 카드에 적힌 코드를 위 칸에 적으세요. 카드는 한 판에 한 장만 쓸 수 있어요." : "";
+    $("meNote").textContent = playing ? "카드는 2판부터, 매 판 시작 전에 순위가 낮은 사람부터 한 장씩 골라요. 고른 카드는 그 판에만 쓸 수 있어요." : "";
   }
 
   /* ---------------- 가운데 뜨는 창 ---------------- */
@@ -738,7 +790,7 @@
   function resetSel(){ sel = { c: "", card: "", pr: "", tg: "" }; }
   function drawModal(){
     const s = PUB, box = $("gmModal"); if(!s){ box.hidden = true; return; }
-    const sub = s.phase === "pair" ? (PRIV.gi >= 0 ? "g" : PRIV.leftover ? "l" : "u") : "";
+    const sub = s.phase === "pair" ? (PRIV.gi >= 0 ? "g" : PRIV.leftover ? "l" : "u") : s.phase === "draft" ? (PRIV.draft ? (PRIV.draft.turn ? "t" : PRIV.draft.pos < PRIV.draft.i ? "d" : "w") : "") : "";
     const key = s.phase + "|" + s.round + "|" + sub;
     if(key !== mKey){
       const samePhase = mKey.split("|").slice(0, 2).join("|") === s.phase + "|" + s.round;
@@ -748,7 +800,14 @@
     let o = null;   // { icon, title, html, body, btns, cls, auto }
     const closeBtn = lab => '<button class="gm-btn" type="button" data-mclose>' + lab + '</button>';
     if(!PRIV.in || s.phase === "lobby"){ box.hidden = true; mAuto = 0; drawMe(); return; }
-    if(s.phase === "pair"){
+    if(s.phase === "draft" && PRIV.draft){
+      const d = PRIV.draft, mine = PRIV.cards[0];
+      if(d.turn){
+        o = { icon: "🃏", cls: "night", title: "카드를 고르세요", html: "지금 <b>" + PRIV.rank + "등</b>이에요 (" + PRIV.n + "명 중). 순위가 낮은 사람부터 고르고, 내가 " + (d.pos + 1) + "번째예요.<br>고른 카드는 다음 판에만 쓸 수 있어요.",
+          body: '<div class="gm-grid">' + CARD_KEYS.map(k=>{ const left = (d.pool || {})[k] || 0; return '<button type="button" class="gm-p' + (left ? "" : " dead") + '" data-draft="' + k + '"' + (left ? "" : " disabled") + '><span class="nm">' + CARD[k].i + " " + CARD[k].n + '</span><small>' + esc(CARD[k].how) + '<br><b>' + (left ? "남은 카드 " + left + "장" : "다 나갔어요") + '</b></small></button>'; }).join("") + '</div>', btns: "" };
+      } else if(d.pos < d.i) o = { icon: mine ? CARD[mine.k].i : "🃏", cls: "night", title: mine ? "「" + CARD[mine.k].n + "」 카드를 골랐어요" : "카드 고르기", html: (mine ? esc(CARD[mine.k].how) + "<br><br>" : "") + "다른 사람들이 다 고르면 짝 정하기가 시작돼요.", btns: closeBtn("확인"), auto: 5000 };
+      else o = { icon: "⏳", cls: "night", title: "카드 고르는 중 · 내 차례는 " + (d.pos + 1) + "번째", html: "지금 <b>" + PRIV.rank + "등</b>이에요 (" + PRIV.n + "명 중).<br>순위가 낮은 사람부터 차례로 골라요. 지금 " + (d.i + 1) + "번째 사람이 고르는 중이에요.", btns: closeBtn("확인") };
+    } else if(s.phase === "pair"){
       if(PRIV.gi >= 0) o = { icon: "🤝", cls: "day", title: PRIV.mates.map(m=> m.name).join(", ") + "님과 같은 조예요", html: "다른 사람들이 짝을 다 정하면 선택이 시작돼요. 그동안 말로 협상하세요.", btns: closeBtn("확인"), auto: 4000 };
       else if(PRIV.leftover){
         o = { icon: "🙋", cls: "day", title: "들어갈 조를 고르세요", html: "인원이 홀수라 한 조는 3명이에요. 들어가고 싶은 조를 고르세요.",
@@ -780,7 +839,7 @@
       }
     } else if(s.phase === "result"){
       const r = PRIV.res;
-      if(r && r.r === s.round) o = { icon: r.d > 0 ? "📈" : r.d < 0 ? "📉" : "➖", cls: r.d > 0 ? "end" : r.d < 0 ? "bad" : "night", title: "이번 판 " + (r.d > 0 ? "+" : "") + r.d + "점", html: r.lines.map(esc).join("<br>") + "<br><br><b>지금 내 점수: " + PRIV.score + "점</b><br>다른 사람 점수는 게임이 끝날 때 공개돼요.", btns: closeBtn("확인") };
+      if(r && r.r === s.round) o = { icon: r.d > 0 ? "📈" : r.d < 0 ? "📉" : "➖", cls: r.d > 0 ? "end" : r.d < 0 ? "bad" : "night", title: "이번 판 " + (r.d > 0 ? "+" : "") + r.d + "점", html: r.lines.map(esc).join("<br>") + "<br><br><b>지금 내 점수: " + PRIV.score + "점 · " + PRIV.rank + "등</b> (" + PRIV.n + "명 중)<br>다른 사람 점수는 게임이 끝날 때 공개돼요." + (s.round < ROUNDS ? "<br>곧 순위가 낮은 사람부터 카드를 골라요." : ""), btns: closeBtn("확인") };
     } else if(s.phase === "end"){
       const sorted = s.players.slice().sort((a, b)=> (b.score || 0) - (a.score || 0)); const my = s.players.find(p=> p.uid === ME.uid);
       const rank = my ? sorted.filter(p=> (p.score || 0) > (my.score || 0)).length + 1 : 0;
@@ -799,6 +858,7 @@
     const t = e.target, q = a => t.closest("[" + a + "]");
     let b;
     if((b = q("data-mclose"))){ mClosed = true; draw(); return; }
+    if((b = q("data-draft"))){ if(!b.disabled) send("draft", { uid: ME.uid, k: b.dataset.draft }); return; }
     if((b = q("data-req"))){
       const lk = b.dataset.lock, who = nameOf(b.dataset.req);
       if(lk === "last"){ $("mNote").textContent = "🚫 " + who + "님은 바로 전 판에 같은 조였어서 선택할 수 없습니다."; return; }
@@ -817,38 +877,10 @@
   });
   $("btnReopen").addEventListener("click", ()=>{ mClosed = false; mSig = ""; mAt = Date.now(); draw(); });
 
-  /* ---------------- QR 카드 ---------------- */
-  // QR 하나 = "카드 종류 글자 + 6글자"(예: T-AB12CD). 어느 방에서든 쓸 수 있고, 한 게임에서는 한 번만 받아진다.
-  function parseCard(text){ const m = /([TFDP])\s*-?\s*([A-Z0-9]{6})\b/i.exec(String(text || "").toUpperCase()); return m ? { k: m[1], id: m[2] } : null; }
-  function tryClaim(){
-    let c = ""; try{ c = sessionStorage.getItem(CLAIMKEY) || ""; }catch(e){}
-    if(!c || !PUB || !PRIV.in || ["pair", "pick", "result"].indexOf(PUB.phase) < 0) return;
-    const p = parseCard(c); try{ sessionStorage.removeItem(CLAIMKEY); }catch(e){}
-    if(p) send("qr", { uid: ME.uid, k: p.k, id: p.id });
-  }
-  $("btnQr").addEventListener("click", ()=>{ const p = parseCard($("qrIn").value); if(!p){ toast("카드 코드를 다시 확인해 주세요. (예: T-AB12CD)"); return; } send("qr", { uid: ME.uid, k: p.k, id: p.id }); $("qrIn").value = ""; });
-  $("qrIn").addEventListener("keydown", e=>{ if(e.key === "Enter") $("btnQr").click(); });
-  $("qrCounts").innerHTML = CARD_KEYS.map(k=> '<label class="gm-tag n" style="display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:13px;">' + CARD[k].i + " " + CARD[k].n + ' <input class="gm-in" type="number" min="0" max="40" value="4" data-qrn="' + k + '" style="width:62px;padding:6px 8px;"> 장</label>').join("");
-  $("qrClose").addEventListener("click", ()=>{ $("qrModal").hidden = true; });
-  $("qrMake").addEventListener("click", ()=>{
-    const AB = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", base = location.origin + location.pathname, items = [];
-    Array.prototype.forEach.call(document.querySelectorAll("[data-qrn]"), inp=>{ const k = inp.dataset.qrn, n = Math.max(0, Math.min(40, Number(inp.value) || 0)); for(let i = 0; i < n; i++){ let id = ""; for(let j = 0; j < 6; j++) id += AB[Math.floor(Math.random() * AB.length)]; items.push({ k, id }); } });
-    if(!items.length){ toast("장 수를 1 이상으로 적어 주세요."); return; }
-    if(typeof qrcode !== "function"){ alert("QR을 만드는 도구를 불러오지 못했어요. 새로고침한 뒤 다시 해 주세요."); return; }
-    const cards = items.map(it=>{ const cd = CARD[it.k].c + "-" + it.id; const q = qrcode(0, "M"); q.addData(base + "#c=" + cd); q.make();
-      return '<div class="c"><div class="t">' + CARD[it.k].i + " " + CARD[it.k].n + '</div><img src="' + q.createDataURL(6, 8) + '" alt=""><div class="h">' + esc(CARD[it.k].how) + '</div><div class="k">' + cd + '</div></div>'; }).join("");
-    const w = window.open("", "_blank");
-    if(!w){ alert("새 창이 막혔어요. 주소창 오른쪽의 팝업 차단을 풀고 다시 눌러 주세요."); return; }
-    w.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>협력과 배신 · QR 카드</title><style>body{font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;margin:16px;color:#111}h1{font-size:16px;margin:0 0 4px}p{font-size:12px;color:#555;margin:0 0 12px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.c{border:1.5px dashed #888;border-radius:10px;padding:10px;text-align:center;break-inside:avoid}.t{font-size:18px;font-weight:800}.c img{width:150px;height:150px;image-rendering:pixelated}.h{font-size:11.5px;line-height:1.4;min-height:32px}.k{font-family:Consolas,monospace;font-size:15px;font-weight:700;letter-spacing:1px;margin-top:4px}@media print{.no{display:none}body{margin:8mm}}</style></head><body><div class="no"><h1>협력과 배신 · QR 카드 ' + items.length + '장</h1><p>인쇄해서 잘라 쓰세요. 폰 카메라로 찍거나, 아래 코드를 게임 화면의 「카드 코드」 칸에 적으면 카드가 들어와요. 한 게임에서 QR 하나는 한 번만 쓸 수 있어요. <button onclick="print()">인쇄하기</button></p></div><div class="g">' + cards + '</div></body></html>');
-    w.document.close(); $("qrModal").hidden = true;
-  });
-
   $("hostBtns").addEventListener("click", e=>{
     const b = e.target.closest("[data-host]"); if(!b || !isHost || !G) return;
     const k = b.dataset.host;
-    if(k === "qr"){ $("qrModal").hidden = false; return; }
     if(k === "start") startGame(); else if(k === "next") advance();
-    else if(k === "auto"){ G.autoDeal = !G.autoDeal; pushAll(); }
     else if(k === "close"){ if(confirm("방을 닫으면 모두 나가게 되고 이 게임의 내용이 지워져요. 닫을까요?")) leaveRoom(true); }
     else if(k === "bots") addBots(); else if(k === "nobots") removeBots();
     else if(k === "again") backToLobby(); else if(k === "stop"){ if(confirm("이번 게임을 그만하고 대기 화면으로 돌아갈까요? 점수는 지워져요.")) backToLobby(); }
@@ -856,12 +888,9 @@
 
   /* ---------------- 시작 ---------------- */
   openLobby();
-  // QR을 찍어서 들어온 경우(#c=T-AB12CD): 카드 코드를 기억해 두고, 방에 들어가 있으면 바로 받는다
   const rawHash = decodeURIComponent(location.hash || "");
-  const cm = /c=([A-Za-z]-?[A-Za-z0-9]{6})/.exec(rawHash);
-  if(cm){ try{ sessionStorage.setItem(CLAIMKEY, cm[1].toUpperCase()); history.replaceState(null, "", location.pathname); }catch(e){} }
   let restored = null; try{ restored = JSON.parse(sessionStorage.getItem(HOSTKEY) || "null"); }catch(e){}
-  const hashCode = cm ? "" : rawHash.replace(/\D/g, "");
+  const hashCode = rawHash.replace(/\D/g, "");
   if(restored && restored.hostUid === ME.uid && restored.code && (!hashCode || hashCode === restored.code)){ G = restored; enterRoom(G.code, true); }
   else if(hashCode.length === 5) enterRoom(hashCode, false);
   else {
@@ -870,9 +899,8 @@
       if(code) return;
       const st = row && row.state, inIt = st && (row.host === ME.uid || st.owner === ME.uid || (st.players || []).some(q=> q.uid === ME.uid));
       if(inIt) enterRoom(last, false);
-      else { try{ localStorage.removeItem(LASTKEY); }catch(e){} if(cm) toast("카드를 받으려면 먼저 게임 방에 들어가 주세요. 들어가면 바로 받아져요."); }
+      else { try{ localStorage.removeItem(LASTKEY); }catch(e){} }
     });
-    else if(cm) toast("카드를 받으려면 먼저 게임 방에 들어가 주세요. 들어가면 바로 받아져요.");
   }
 })();
 </script>
