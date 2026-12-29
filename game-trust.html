@@ -255,7 +255,8 @@
 
   let lobbyCh = null, ch = null, code = "", isHost = false;
   let PUB = null;                    // 공개 상태(방장이 보낸 것)
-  const PRIV0 = ()=>({ in: false, rank: 0, n: 0, draft: null, score: 0, target: "", cards: [], mates: [], gi: -1, req: "", incoming: [], locks: {}, leftover: false, joinable: [], pick: null, res: null });
+  const rankTxt = ()=> (PRIV.tie ? "공동 " : "") + PRIV.rank + "등";
+  const PRIV0 = ()=>({ in: false, tie: false, rank: 0, n: 0, draft: null, score: 0, target: "", cards: [], mates: [], gi: -1, req: "", incoming: [], locks: {}, leftover: false, joinable: [], pick: null, res: null });
   let PRIV = PRIV0();
   let G = null;                      // 방장만: 전체 상태
   let lastHostSeen = 0, tick = null, hostBeat = null, rooms = {};
@@ -490,9 +491,10 @@
     const left = g.phase === "pair" && gi < 0 && R.length === 1 && g.groups.length > 0;
     // 내 순위(점수는 본인 것만 보이고, 순위는 숫자만 알려 준다). 같은 점수면 같은 등수.
     const rank = g.round > 0 || g.phase === "end" ? g.players.filter(q=> (q.score || 0) > (p.score || 0)).length + 1 : 0;
+    const tie = rank > 0 && g.players.filter(q=> (q.score || 0) === (p.score || 0)).length > 1;   // 같은 점수가 또 있으면 「공동」
     let draft = null;
     if(g.phase === "draft" && g.draft){ const pos = g.draft.order.indexOf(uid); draft = { pos, i: g.draft.i, n: g.draft.order.length, turn: pos === g.draft.i, pool: pos === g.draft.i ? g.draft.pool : null }; }
-    return { to: uid, in: true, rank, n: g.players.length, draft, score: p.score || 0, target: nameOf(p.target), targetUid: p.target || "", cards: (p.cards || []).map(c=>({ id: c.id, k: c.k, a: c.a ? 1 : 0 })),
+    return { to: uid, in: true, rank, tie, n: g.players.length, draft, score: p.score || 0, target: nameOf(p.target), targetUid: p.target || "", cards: (p.cards || []).map(c=>({ id: c.id, k: c.k, a: c.a ? 1 : 0 })),
       gi, mates: gi >= 0 ? g.groups[gi].filter(u=> u !== uid).map(u=>({ uid: u, name: nameOf(u) })) : [],
       req: (g.reqs || {})[uid] || "", incoming: Object.keys(g.reqs || {}).filter(k=> g.reqs[k] === uid),
       locks: (locks || (g.phase === "pair" ? computeLocks(g) : {}))[uid] || {},
@@ -744,7 +746,7 @@
     const rb = $("rankBox"); rb.hidden = s.phase !== "end";
     if(s.phase === "end"){
       const sorted = s.players.slice().sort((a, b)=> (b.score || 0) - (a.score || 0)); let rank = 0, prev = null;
-      $("rank").innerHTML = sorted.map((p, i)=>{ if(p.score !== prev){ rank = i + 1; prev = p.score; } return '<div class="gm-room"' + (p.uid === ME.uid ? ' style="border-color:#ff3b57"' : "") + '><span class="gm-tag ' + (rank === 1 ? "r" : "n") + '">' + rank + '등</span><b>' + esc(p.name) + (p.uid === ME.uid ? " (나)" : "") + '</b><span class="gm-tag n">표적 ' + esc(p.target || "-") + '</span><span class="gm-tag g">' + (p.score || 0) + '점</span></div>'; }).join("");
+      $("rank").innerHTML = sorted.map((p, i)=>{ if(p.score !== prev){ rank = i + 1; prev = p.score; } return '<div class="gm-room"' + (p.uid === ME.uid ? ' style="border-color:#ff3b57"' : "") + '><span class="gm-tag ' + (rank === 1 ? "r" : "n") + '">' + (sorted.filter(q=> q.score === p.score).length > 1 ? "공동 " : "") + rank + '등</span><b>' + esc(p.name) + (p.uid === ME.uid ? " (나)" : "") + '</b><span class="gm-tag n">표적 ' + esc(p.target || "-") + '</span><span class="gm-tag g">' + (p.score || 0) + '점</span></div>'; }).join("");
     }
     // 방장 메뉴
     const hb = $("hostBox"); hb.hidden = !isHost;
@@ -770,7 +772,7 @@
     box.hidden = false;
     if(!PRIV.in){ box.className = "gm-me"; $("meScore").textContent = "구경 중"; $("meInfo").textContent = "게임이 이미 시작돼서 이번 게임은 구경만 할 수 있어요. 다음 게임부터 같이 해요."; $("meCards").innerHTML = ""; $("btnReopen").hidden = true; $("meNote").textContent = ""; return; }
     box.className = "gm-me";
-    $("meScore").textContent = "내 점수 " + PRIV.score + "점" + (PRIV.rank ? " · 지금 " + PRIV.rank + "등 (" + PRIV.n + "명 중)" : "");
+    $("meScore").textContent = "내 점수 " + PRIV.score + "점" + (PRIV.rank ? " · 지금 " + rankTxt() + " (" + PRIV.n + "명 중)" : "");
     $("meInfo").innerHTML = PRIV.target ? "🎯 <b>내 표적: " + esc(PRIV.target) + "</b> — 같은 조가 돼서 배신하면 그 판 내 점수가 2배예요. (표적은 나만 알아요)" : "";
     $("meCards").innerHTML = PRIV.cards.length ? PRIV.cards.map(c=> '<span class="gm-tag" title="' + esc(CARD[c.k].how) + '">' + CARD[c.k].i + " " + CARD[c.k].n + " · 이번 판만</span>").join("") : (playing ? '<span class="gm-note" style="margin:0">' + (s.round <= 1 && s.phase !== "draft" ? "첫 판은 카드 없이 해요" : "지금 가진 카드가 없어요") + '</span>' : "");
     const rb = $("btnReopen"); let lab = "";
@@ -803,10 +805,10 @@
     if(s.phase === "draft" && PRIV.draft){
       const d = PRIV.draft, mine = PRIV.cards[0];
       if(d.turn){
-        o = { icon: "🃏", cls: "night", title: "카드를 고르세요", html: "지금 <b>" + PRIV.rank + "등</b>이에요 (" + PRIV.n + "명 중). 순위가 낮은 사람부터 고르고, 내가 " + (d.pos + 1) + "번째예요.<br>고른 카드는 다음 판에만 쓸 수 있어요.",
+        o = { icon: "🃏", cls: "night", title: "카드를 고르세요", html: "지금 <b>" + rankTxt() + "</b>이에요 (" + PRIV.n + "명 중). 순위가 낮은 사람부터 고르고, 내가 " + (d.pos + 1) + "번째예요.<br>고른 카드는 다음 판에만 쓸 수 있어요.",
           body: '<div class="gm-grid">' + CARD_KEYS.map(k=>{ const left = (d.pool || {})[k] || 0; return '<button type="button" class="gm-p' + (left ? "" : " dead") + '" data-draft="' + k + '"' + (left ? "" : " disabled") + '><span class="nm">' + CARD[k].i + " " + CARD[k].n + '</span><small>' + esc(CARD[k].how) + '<br><b>' + (left ? "남은 카드 " + left + "장" : "다 나갔어요") + '</b></small></button>'; }).join("") + '</div>', btns: "" };
       } else if(d.pos < d.i) o = { icon: mine ? CARD[mine.k].i : "🃏", cls: "night", title: mine ? "「" + CARD[mine.k].n + "」 카드를 골랐어요" : "카드 고르기", html: (mine ? esc(CARD[mine.k].how) + "<br><br>" : "") + "다른 사람들이 다 고르면 짝 정하기가 시작돼요.", btns: closeBtn("확인"), auto: 5000 };
-      else o = { icon: "⏳", cls: "night", title: "카드 고르는 중 · 내 차례는 " + (d.pos + 1) + "번째", html: "지금 <b>" + PRIV.rank + "등</b>이에요 (" + PRIV.n + "명 중).<br>순위가 낮은 사람부터 차례로 골라요. 지금 " + (d.i + 1) + "번째 사람이 고르는 중이에요.", btns: closeBtn("확인") };
+      else o = { icon: "⏳", cls: "night", title: "카드 고르는 중 · 내 차례는 " + (d.pos + 1) + "번째", html: "지금 <b>" + rankTxt() + "</b>이에요 (" + PRIV.n + "명 중).<br>순위가 낮은 사람부터 차례로 골라요. 지금 " + (d.i + 1) + "번째 사람이 고르는 중이에요.", btns: closeBtn("확인") };
     } else if(s.phase === "pair"){
       if(PRIV.gi >= 0) o = { icon: "🤝", cls: "day", title: PRIV.mates.map(m=> m.name).join(", ") + "님과 같은 조예요", html: "다른 사람들이 짝을 다 정하면 선택이 시작돼요. 그동안 말로 협상하세요.", btns: closeBtn("확인"), auto: 4000 };
       else if(PRIV.leftover){
@@ -839,11 +841,13 @@
       }
     } else if(s.phase === "result"){
       const r = PRIV.res;
-      if(r && r.r === s.round) o = { icon: r.d > 0 ? "📈" : r.d < 0 ? "📉" : "➖", cls: r.d > 0 ? "end" : r.d < 0 ? "bad" : "night", title: "이번 판 " + (r.d > 0 ? "+" : "") + r.d + "점", html: r.lines.map(esc).join("<br>") + "<br><br><b>지금 내 점수: " + PRIV.score + "점 · " + PRIV.rank + "등</b> (" + PRIV.n + "명 중)<br>다른 사람 점수는 게임이 끝날 때 공개돼요." + (s.round < ROUNDS ? "<br>곧 순위가 낮은 사람부터 카드를 골라요." : ""), btns: closeBtn("확인") };
+      if(r && r.r === s.round) o = { icon: r.d > 0 ? "📈" : r.d < 0 ? "📉" : "➖", cls: r.d > 0 ? "end" : r.d < 0 ? "bad" : "night", title: "이번 판 " + (r.d > 0 ? "+" : "") + r.d + "점", html: r.lines.map(esc).join("<br>") + "<br><br><b>지금 내 점수: " + PRIV.score + "점 · " + rankTxt() + "</b> (" + PRIV.n + "명 중)<br>다른 사람 점수는 게임이 끝날 때 공개돼요." + (s.round < ROUNDS ? "<br>곧 순위가 낮은 사람부터 카드를 골라요." : ""), btns: closeBtn("확인") };
     } else if(s.phase === "end"){
       const sorted = s.players.slice().sort((a, b)=> (b.score || 0) - (a.score || 0)); const my = s.players.find(p=> p.uid === ME.uid);
       const rank = my ? sorted.filter(p=> (p.score || 0) > (my.score || 0)).length + 1 : 0;
-      o = { icon: rank === 1 ? "🏆" : "🏁", cls: rank === 1 ? "end" : "night", title: "게임 끝! " + (my ? rank + "등 · " + (my.score || 0) + "점" : ""), html: "1등: <b>" + esc((sorted[0] || {}).name || "") + "</b> (" + ((sorted[0] || {}).score || 0) + "점)<br>전체 순위와 각자의 표적은 화면 아래에서 볼 수 있어요.", btns: closeBtn("확인") };
+      const tieE = my && sorted.filter(p=> (p.score || 0) === (my.score || 0)).length > 1;
+      const tops = sorted.filter(p=> (p.score || 0) === ((sorted[0] || {}).score || 0));
+      o = { icon: rank === 1 ? "🏆" : "🏁", cls: rank === 1 ? "end" : "night", title: "게임 끝! " + (my ? (tieE ? "공동 " : "") + rank + "등 · " + (my.score || 0) + "점" : ""), html: (tops.length > 1 ? "공동 1등: " : "1등: ") + "<b>" + tops.map(p=> esc(p.name || "")).join(", ") + "</b> (" + ((sorted[0] || {}).score || 0) + "점)<br>전체 순위와 각자의 표적은 화면 아래에서 볼 수 있어요.", btns: closeBtn("확인") };
     }
     if(!o){ box.hidden = true; mAuto = 0; drawMe(); return; }
     mAuto = o.auto || 0; box.hidden = mClosed; drawMe();
