@@ -140,6 +140,20 @@
   .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2f2f2f;color:#fff;padding:9px 16px;border-radius:8px;font-size:13.5px;
       z-index:60;opacity:0;transition:opacity .15s;pointer-events:none;}
   .toast.on{opacity:1;}
+  /* 청구서류 · 가상팩스번호 (체크하면 안내 문구가 만들어지고 복사) */
+  .cp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start;}
+  @media (max-width:820px){.cp-grid{grid-template-columns:1fr;}}
+  .cp-box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;}
+  .cp-box h2{margin:0 0 10px;font-size:16px;}
+  .cp-list{display:grid;gap:8px;} .cp-list.two{grid-template-columns:1fr 1fr;} @media (max-width:420px){.cp-list.two{grid-template-columns:1fr;}}
+  .cp-item{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff;}
+  .cp-item:hover{background:var(--paper);} .cp-item.on{border-color:var(--navy-900);box-shadow:inset 0 0 0 1px var(--navy-900);background:#f4f7fc;}
+  .cp-item input{margin:3px 0 0;width:17px;height:17px;flex:none;accent-color:var(--navy-900);}
+  .cp-item b{display:block;font-size:14.5px;} .cp-item small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:2px;}
+  .cp-out{width:100%;box-sizing:border-box;min-height:230px;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;font-size:14.5px;line-height:1.6;resize:vertical;background:#fbfcfe;color:var(--ink);}
+  .cp-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;} .cp-msg{font-size:13px;color:#1a7f4b;font-weight:600;}
+  .cp-edit{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;font-size:14px;line-height:1.5;resize:vertical;margin:4px 0 10px;}
+  .cp-lab{font-size:12.5px;color:var(--muted);font-weight:600;}
 </style>
 </head>
 <body>
@@ -167,6 +181,16 @@
       <div class="icon">💬</div>
       <h3>카톡방이미지</h3>
       <p>AFG 배경에 글씨 넣어 방 사진 만들기</p>
+    </a>
+    <a href="convenience.html?v=claim" class="feature-card">
+      <div class="icon">📑</div>
+      <h3>청구서류</h3>
+      <p>해당 항목만 체크해서 서류 안내 복사</p>
+    </a>
+    <a href="convenience.html?v=fax" class="feature-card">
+      <div class="icon">📠</div>
+      <h3>가상팩스번호</h3>
+      <p>보험사 고객센터 번호 안내 복사</p>
     </a>
     <!-- 새 항목은 여기에 같은 모양의 <a class="feature-card"> 를 추가하면 됩니다 -->
   </div>
@@ -296,6 +320,36 @@
     <p class="bc-hint" style="margin-top:8px">매니저 번호는 팀 전체가 같이 써요. 고치기·지우기는 올린 사람과 관리자만 할 수 있어요.</p>
   </div>
 
+</div>
+
+<!-- 청구서류 -->
+<div class="dash-wrap bc-wide" id="claimView" style="display:none">
+  <a class="back" href="convenience.html">← 뒤로가기</a>
+  <h1>청구서류</h1>
+  <p class="bc-hint">해당되는 항목을 체크하면 필요한 서류가 오른쪽(휴대폰은 아래)에 정리돼요. 「복사」를 눌러 카톡 등에 붙여 넣으세요. 여러 항목에 겹치는 서류는 한 번만 적혀요.</p>
+  <div class="cp-grid">
+    <div class="cp-box"><h2>청구 항목</h2><div class="cp-list" id="claimList"></div>
+      <div class="cp-row"><button class="bc-btn" type="button" id="claimClear">체크 모두 풀기</button></div></div>
+    <div class="cp-box"><h2>안내 문구</h2><textarea class="cp-out" id="claimOut" spellcheck="false"></textarea>
+      <div class="cp-row"><button class="bc-btn pri" type="button" id="claimCopy">복사</button><span class="cp-msg" id="claimMsg"></span></div></div>
+  </div>
+</div>
+
+<!-- 가상팩스번호 -->
+<div class="dash-wrap bc-wide" id="faxView" style="display:none">
+  <a class="back" href="convenience.html">← 뒤로가기</a>
+  <h1>가상팩스번호</h1>
+  <p class="bc-hint">보험사를 체크하면 고객센터 번호가 안내 문구 가운데에 들어가요. 「복사」를 눌러 붙여 넣으세요. 위·아래 문구는 고치면 그대로 기억돼요(이 기기에 저장).</p>
+  <div class="cp-grid">
+    <div class="cp-box"><h2>보험사</h2><div class="cp-list two" id="faxList"></div>
+      <div class="cp-row"><button class="bc-btn" type="button" id="faxClear">체크 모두 풀기</button></div>
+      <h2 style="margin-top:20px">문구 고치기</h2>
+      <div class="cp-lab">맨 위 문구</div><textarea class="cp-edit" id="faxHead" rows="1" spellcheck="false"></textarea>
+      <div class="cp-lab">맨 아래 문구</div><textarea class="cp-edit" id="faxFoot" rows="3" spellcheck="false"></textarea>
+      <button class="bc-btn" type="button" id="faxReset">처음 문구로 되돌리기</button></div>
+    <div class="cp-box"><h2>안내 문구</h2><textarea class="cp-out" id="faxOut" spellcheck="false"></textarea>
+      <div class="cp-row"><button class="bc-btn pri" type="button" id="faxCopy">복사</button><span class="cp-msg" id="faxMsg"></span></div></div>
+  </div>
 </div>
 
 <!-- 카톡방이미지 -->
@@ -1588,12 +1642,81 @@ document.getElementById('kkNew').addEventListener('click', () => {
   toast('새로 만들기 — 저장하면 새 항목으로 들어가요');
 });
 
+/* =========================================================================
+   편의 > 청구서류 · 가상팩스번호
+   - 항목을 체크하면 안내 문구가 만들어지고, 「복사」로 클립보드에 넣는다.
+   - 청구서류: 체크한 항목의 서류를 위에서부터 나열(겹치는 서류는 한 번만).
+   - 가상팩스번호: 위·아래 문구는 고치면 이 기기(localStorage)에 기억한다. 가운데에 체크한 보험사 번호가 들어간다.
+   ========================================================================= */
+const CLAIM_HEAD = '✅청구서류';
+const CLAIM_ITEMS = [
+  { n: '실비',                 d: ['진료비세부내역서', '진료비영수증', '초진차트'] },
+  { n: '진단비',               d: ['진단서'] },
+  { n: '암진단비',             d: ['진단서', '조직검사결과지'] },
+  { n: '입원비',               d: ['입퇴원확인서'] },
+  { n: '수술비',               d: ['수술확인서'] },
+  { n: '검사비용 10만원이상',  d: ['진료확인서(진단코드 기재서류)', '소견서'] },
+];
+const FAX_DEF = { head: '✅가상팩스번호', foot: '전화하셔서 가상팩스번호 발급후 남겨주시면 바로 청구 도와드리겠습니다 ! 😊' };
+const FAX_KEY = 'wp_conv_fax_text_v1';
+const FAX_ITEMS = [
+  ['AXA손해', '1566-1566'], ['수협공제', '1588-4119'], ['우체국보험', '1599-0100'], ['IM라이프', '1588-4770'],
+  ['교보생명', '1588-1001'], ['메트라이프생명', '1588-9600'], ['미래에셋생명', '1588-0220'], ['삼성생명', '1588-3114'],
+  ['신한라이프', '1588-5580'], ['하나생명', '1577-1112'], ['한화생명', '1588-6363'], ['흥국생명', '1588-2288'],
+];
+function cpEsc(t){ return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function cpCopy(ta, msg){
+  const text = ta.value;
+  const done = ok => { msg.style.color = ok ? '' : '#c0392b'; msg.textContent = ok ? '복사했어요. 붙여 넣기 하세요.' : '복사가 안 됐어요. 글을 길게 눌러 직접 복사해 주세요.'; clearTimeout(msg._t); msg._t = setTimeout(() => { msg.textContent = ''; }, 3000); };
+  const manual = () => { let ok = false; try{ ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); ok = document.execCommand('copy'); }catch(_){} done(ok); };
+  try{ if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), manual); else manual(); }catch(_){ manual(); }
+}
+function cpBind(listId, clearId, build){
+  const list = document.getElementById(listId);
+  list.addEventListener('change', e => { const lab = e.target.closest('.cp-item'); if(lab) lab.classList.toggle('on', e.target.checked); build(); });
+  document.getElementById(clearId).addEventListener('click', () => { list.querySelectorAll('input').forEach(i => { i.checked = false; i.closest('.cp-item').classList.remove('on'); }); build(); });
+  return () => Array.prototype.map.call(list.querySelectorAll('input:checked'), i => Number(i.value));
+}
+function claimText(idx){
+  const out = [];
+  idx.forEach(i => CLAIM_ITEMS[i].d.forEach(d => { if(out.indexOf(d) < 0) out.push(d); }));
+  return CLAIM_HEAD + (out.length ? '\n' + out.join('\n') : '');
+}
+function claimInit(){
+  document.getElementById('claimList').innerHTML = CLAIM_ITEMS.map((it, i) => '<label class="cp-item"><input type="checkbox" value="' + i + '"><span><b>' + cpEsc(it.n) + '</b><small>' + it.d.map(cpEsc).join(' · ') + '</small></span></label>').join('');
+  const out = document.getElementById('claimOut');
+  const picked = cpBind('claimList', 'claimClear', () => { out.value = claimText(picked()); });
+  out.value = claimText([]);
+  document.getElementById('claimCopy').addEventListener('click', () => cpCopy(out, document.getElementById('claimMsg')));
+}
+function faxText(idx, head, foot){
+  const mid = idx.map(i => FAX_ITEMS[i][0] + ' ' + FAX_ITEMS[i][1]).join('\n');
+  return [head.trim(), mid, foot.trim()].filter(x => x).join('\n\n');
+}
+function faxInit(){
+  document.getElementById('faxList').innerHTML = FAX_ITEMS.map((it, i) => '<label class="cp-item"><input type="checkbox" value="' + i + '"><span><b>' + cpEsc(it[0]) + '</b><small>' + cpEsc(it[1]) + '</small></span></label>').join('');
+  const out = document.getElementById('faxOut'), head = document.getElementById('faxHead'), foot = document.getElementById('faxFoot');
+  const saved = Object.assign({}, FAX_DEF, lsGet(FAX_KEY, {}));
+  head.value = saved.head; foot.value = saved.foot;
+  let picked = () => [];
+  const build = () => { out.value = faxText(picked(), head.value, foot.value); };
+  picked = cpBind('faxList', 'faxClear', build);
+  const keep = () => { lsSet(FAX_KEY, { head: head.value, foot: foot.value }); build(); };
+  head.addEventListener('input', keep); foot.addEventListener('input', keep);
+  document.getElementById('faxReset').addEventListener('click', () => { head.value = FAX_DEF.head; foot.value = FAX_DEF.foot; lsDel(FAX_KEY); build(); });
+  document.getElementById('faxCopy').addEventListener('click', () => cpCopy(out, document.getElementById('faxMsg')));
+  build();
+}
+window.__cp = { claimText, faxText };
+
 document.getElementById('logoutLink').addEventListener('click', async e => { e.preventDefault(); await logout(); });
 
 (async () => {
   const session = await requireLogin();
   if(!session) return;
   const v = new URLSearchParams(location.search).get('v');
+  if(v === 'claim'){ document.getElementById('claimView').style.display = ''; claimInit(); return; }
+  if(v === 'fax'){ document.getElementById('faxView').style.display = ''; faxInit(); return; }
   if(v === 'kakao'){
     document.getElementById('kakaoView').style.display = '';
     ME = await getMyProfile() || { id: session.user.id, email: session.user.email };
